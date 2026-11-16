@@ -1,0 +1,80 @@
+4U GPU server
+
+Estimated time: 50 minutes
+People: 1
+
+Tools
+
+- Anti-static wrist strap
+- Phillips screwdriver, size 1, with a torque setting
+- Torx T30 screwdriver with a torque setting
+
+Mainboard
+
+1. Lower the mainboard (P/N MBD-X13DEG-QT) onto its nine posts and screw it down. Hold the board by its edges and lower it straight down. Each of the nine posts must show through its hole before any screw goes in. The two blocks of memory slots run from front to rear, with the two processor sockets side by side between them. Secure with nine (9) M3 x 4 mm screws (P/N MS-0304-ZN). Tighten them in this order: start with the middle screw. Then left, right, front and rear. Then the four corners: front left, rear right, rear left, front right. Tighten to 0.6 N·m. Use an anti-static wrist strap. Use a Phillips screwdriver, size 1, with a torque setting.
+WARNING: Static can damage the boards. Put on the wrist strap and clip it to bare metal on the case before you touch any board.
+CAUTION: Fit all nine screws loosely first. Then tighten them in the same order.
+Check: All nine posts show through their holes.
+Check: The board does not rock.
+Check: All nine screws are tightened to 0.6 N·m.
+
+Processors and memory
+
+2. Seat both processors (P/N PK8071305072902). Hold each processor by its edges and lower it straight into its socket. Do not press. The small gold triangle on the processor goes to the triangle marked on the socket.
+WARNING: Do not touch the gold pins in the socket or the gold pads under the processor. A bent pin cannot be repaired.
+Check: Each processor sits flat in its socket.
+3. Put thermal paste on both processors. Put one dot the size of a pea in the middle of each processor. Do not spread it: the heatsink does that.
+NOTE: Skip this step if your heatsinks already have a grey pad on the underside.
+Check: Both processors have a dot of paste.
+4. Fit both heatsinks (P/N SNK-P0088AP4). The arrow on the heatsink label points to the rear. Tighten to 0.9 N·m. Four nuts on each heatsink, a little at a time, in the order 1 to 4 printed on it. Use a Torx T30 screwdriver with a torque setting.
+CAUTION: Lower each heatsink straight down. Do not slide it about: that smears the paste.
+Check: Each heatsink sits level and does not rock.
+Check: All eight nuts are tightened to 0.9 N·m.
+5. Push in the 16 memory modules (P/N M321R8GA0BB0-CQKZJ). Push each module straight down until both latches click shut. The notch in the gold edge is off-centre, so a module fits only one way round.
+NOTE: Open both latches of a slot before you push a module in.
+Check: Both latches have clicked shut on all 16 modules.
+
+Cables
+
+6. Connect the drive data cable (P/N CBL-SAST-0953). Run the cable along the gap between the fan wall and the right-hand side of the case. Connect the drive data cable from DATA 1, front edge, right-hand end on the mainboard to DATA, right-hand end, facing the side of the case on the drive board.
+Check: Both plugs have clicked in.
+7. Connect the fan cable. The plug on the fan wall is on its back, the side that faces the mainboard. Connect the fan cable from FAN, front edge, left-hand end on the mainboard to FAN IN, on the back of the fan wall, left of the middle on the fan wall.
+Check: Both plugs are pushed fully home.
+8. Connect the two cables that run along the floor. Both cables start at the rear edge of the mainboard and run back along the floor of the case. Connect the mainboard power cable (P/N CBL-PWEX-1136) from MB PWR, left-hand end, on the side facing the front on the power board to PWR 1, rear edge, right of the middle on the mainboard. Connect the network card cable from NIC, rear edge, right-hand end on the mainboard to SIDEBAND, front edge of the card on the network card.
+CAUTION: Lay both cables flat on the floor of the case. The GPU board goes in over them later.
+Check: All four plugs have clicked in.
+Check: Both cables lie flat on the floor.
+
+Air cover and GPUs
+
+9. Fit the air cover over the processors and memory.
+Check: The cover sits level.
+Check: No cable is trapped under its edge.
+10. Lower the GPU board and plug in its two power cables. Lower the board straight down onto its two side brackets. Then run each power cable from the power board, forward under the board, up past its front edge and into the socket on top. The two power sockets are on the front edge of the board, the edge nearest the mainboard. Connect the GPU power cable (P/N CBL-PWEX-1040) from GPU PWR 1, on the side facing the front on the power board to PWR IN 1, front edge, on top on the GPU board. Connect the GPU power cable (P/N CBL-PWEX-1040) from GPU PWR 2, on the side facing the front on the power board to PWR IN 2, front edge, on top on the GPU board.
+WARNING: Static can damage the boards. Put on the wrist strap and clip it to bare metal on the case before you touch any board.
+CAUTION: Keep the two floor cables flat as the board comes down, so that neither is trapped.
+Check: The board rests on both side brackets.
+Check: All four plugs have clicked in.
+11. Push in the eight GPU modules (P/N 900-21010-0040). Push each module straight down into its slot, working from left to right. The metal bracket of each module faces the rear of the case.
+WARNING: Static can damage the boards. Put on the wrist strap and clip it to bare metal on the case before you touch any board.
+CAUTION: Each GPU module is heavy. Hold it in both hands by the metal bracket and the far edge, never by the cover.
+NOTE: Each module comes ready built. Do not take it apart.
+Check: Every bracket sits flush with the rear of the case.
+
+Close up
+
+12. Close the lid and fit its 16 screws. Lower the lid, start every screw by hand, then tighten them all. Secure with sixteen (16) M3 x 4 mm screws (P/N MS-0304-ZN). Tighten to 0.6 N·m. Use a Phillips screwdriver, size 1, with a torque setting.
+CAUTION: Look inside before you close the lid: no tools, no loose screws, no cable across an edge.
+Check: All 16 screws are in and tightened to 0.6 N·m.
+Check: Nothing rattles when the case is tilted gently.
+
+Drives and power
+
+13. Slide in the eight drives (P/N MZWLO1T9HCJR-00A07) from the front. Push each drive into its bay through the opening in the front panel until its latch clicks. Work from left to right. The end with the gold connector goes in first.
+CAUTION: Push each drive in straight and do not force it. If it stops early, pull it out and try again.
+Check: All eight drives sit flush with the front panel.
+Check: Every latch has clicked.
+14. Slide in the four power supplies (P/N PWS-3K01A-1R) from the rear. Push each power supply into its bay at the rear of the case until its latch clicks. The handle and the power socket face out of the rear of the case.
+WARNING: Do not plug in any power cord yet. Every power supply must be pushed fully in, with its latch clicked, before it gets a cord.
+Check: All four power supplies sit flush with the rear of the case.
+Check: No power cord is plugged in.

@@ -1,0 +1,13 @@
+.venv/
+node_modules/
+dist/
+__pycache__/
+*.pyc
+
+# Real CAD and guides never enter the repo.
+guides-private/
+
+# Converter scratch and caches.
+.cache/
+tools/spike/out/
+shots/

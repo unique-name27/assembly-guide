@@ -1,0 +1,33 @@
+{
+  "v": 1,
+  "id": "spike",
+  "units": "mm",
+  "up": "+Z",
+  "front": "-Y",
+  "source": {"file":"spike.step","sha256":"593a47755239c9a478e31ad3fda63d69d485676423bd651f02d7c4fe23eb1c73","schema":"AUTOMOTIVE_DESIGN { 1 0 10303 214 1 1 1 1 }","sourceUnits":"mm","converter":"read_ocp@2+pack@5"},
+  "bbox": [[0,0,0],[200,120,44]],
+  "totals": {"parts":9,"groups":2,"geos":6,"tris":620,"verts":704,"glbBytes":8080},
+  "geos": [
+    {"g":"g0000","tris":12,"verts":24,"bbox":[[0,0,0],[200,120,4]]},
+    {"g":"g0001","tris":12,"verts":24,"bbox":[[0,0,0],[100,4,40]]},
+    {"g":"g0002","tris":12,"verts":24,"bbox":[[0,0,0],[30,6,20]]},
+    {"g":"g0002m","tris":12,"verts":24,"bbox":[[-30,0,0],[0,6,20]]},
+    {"g":"g0003","tris":12,"verts":24,"bbox":[[170,0,0],[200,6,20]]},
+    {"g":"g0004","tris":140,"verts":146,"bbox":[[-2,-2,0],[2,2,8]]}
+  ],
+  "groups": [
+    {"id":"spike-assy#0","name":"SPIKE-ASSY","inst":null,"parent":null},
+    {"id":"spike-assy#0/tray#0","name":"TRAY-SUBASSY","inst":"tray","parent":"spike-assy#0"}
+  ],
+  "parts": [
+    {"id":"spike-assy#0/base#0","name":"BASE-PLATE","inst":"base","pn":null,"parent":"spike-assy#0","g":"g0000","m":[1,0,0,0,0,1,0,0,0,0,1,0],"colour":"#c4c7cb","class":"sheet","bbox":[[0,0,0],[200,120,4]],"mirrored":false,"explode":{"axis":[0,0,1],"layer":0,"dist":0,"unit":null,"source":"auto"}},
+    {"id":"spike-assy#0/tray#0/card#0","name":"CARD","inst":"card","pn":null,"parent":"spike-assy#0/tray#0","g":"g0001","m":[1,0,0,50,0,1,0,60,0,0,1,4],"colour":null,"class":"pcb","bbox":[[50,60,4],[150,64,44]],"mirrored":false,"explode":{"axis":[0,0,1],"layer":1,"dist":28.482,"unit":null,"source":"auto"}},
+    {"id":"spike-assy#0/tray#0/bracket-left#0","name":"BRACKET-L","inst":"bracket-left","pn":null,"parent":"spike-assy#0/tray#0","g":"g0002","m":[1,0,0,10,0,1,0,10,0,0,1,4],"colour":"#f3bc59","class":"sheet","bbox":[[10,10,4],[40,16,24]],"mirrored":false,"explode":{"axis":[0,0,1],"layer":1,"dist":28.482,"unit":null,"source":"auto"}},
+    {"id":"spike-assy#0/tray#0/bracket-right-geometry#0","name":"BRACKET-R","inst":"bracket-right-geometry","pn":null,"parent":"spike-assy#0/tray#0","g":"g0003","m":[1,0,0,0,0,1,0,10,0,0,1,4],"colour":"#f3bc59","class":"sheet","bbox":[[170,10,4],[200,16,24]],"mirrored":false,"explode":{"axis":[0,0,1],"layer":1,"dist":28.482,"unit":null,"source":"auto"}},
+    {"id":"spike-assy#0/tray#0/bracket-mirrored-placement#0","name":"BRACKET-L","inst":"bracket-mirrored-placement","pn":null,"parent":"spike-assy#0/tray#0","g":"g0002m","m":[1,0,0,200,0,1,0,0,0,0,1,4],"colour":"#f3bc59","class":"sheet","bbox":[[170,0,4],[200,6,24]],"mirrored":true,"explode":{"axis":[0,-1,0],"layer":1,"dist":28.482,"unit":null,"source":"auto"}},
+    {"id":"spike-assy#0/screw-0#0","name":"SCREW-M3","inst":"screw-0","pn":null,"parent":"spike-assy#0","g":"g0004","m":[1,0,0,10,0,1,0,5,0,0,1,4],"colour":"#e7e7ea","class":"fastener","bbox":[[8,3,4],[12,7,12]],"mirrored":false,"explode":{"axis":[0,0,1],"layer":1,"dist":11.56,"unit":null,"host":null,"source":"auto"}},
+    {"id":"spike-assy#0/screw-1#0","name":"SCREW-M3","inst":"screw-1","pn":null,"parent":"spike-assy#0","g":"g0004","m":[1,0,0,70,0,1,0,5,0,0,1,4],"colour":"#e7e7ea","class":"fastener","bbox":[[68,3,4],[72,7,12]],"mirrored":false,"explode":{"axis":[0,0,1],"layer":1,"dist":11.56,"unit":null,"host":null,"source":"auto"}},
+    {"id":"spike-assy#0/screw-2#0","name":"SCREW-M3","inst":"screw-2","pn":null,"parent":"spike-assy#0","g":"g0004","m":[1,0,0,130,0,1,0,5,0,0,1,4],"colour":"#e7e7ea","class":"fastener","bbox":[[128,3,4],[132,7,12]],"mirrored":false,"explode":{"axis":[0,0,1],"layer":1,"dist":11.56,"unit":null,"host":null,"source":"auto"}},
+    {"id":"spike-assy#0/screw-3#0","name":"SCREW-M3","inst":"screw-3","pn":null,"parent":"spike-assy#0","g":"g0004","m":[1,0,0,190,0,1,0,5,0,0,1,4],"colour":"#e7e7ea","class":"fastener","bbox":[[188,3,4],[192,7,12]],"mirrored":false,"explode":{"axis":[0,0,1],"layer":2,"dist":11.56,"unit":null,"host":null,"source":"auto"}}
+  ]
+}

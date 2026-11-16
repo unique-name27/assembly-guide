@@ -1,0 +1,140 @@
+/**
+ * The sentences of the notes a reader makes (IntakeNote.message). Each is a plain, whole sentence
+ * about one thing in the author's file. The place is not in the sentence: it is in the note's
+ * `at`, and the page shows it beside the sentence.
+ */
+import type { Torque } from '../schema/guide';
+import { unitValues } from './values';
+
+const q = (text: string) => `"${text}"`;
+
+/** A unit as people read it: "N·m" for Nm. */
+export function unitWords(unit: Torque['unit']): string {
+  return unit === 'Nm' ? 'N·m' : unit === 'cNm' ? 'cN·m' : unit === 'kgf-cm' ? 'kgf·cm' : unit;
+}
+
+/** "row 14", "rows 14 to 16", "rows 3, 7 and 9". */
+export function rowsWords(rows: readonly number[]): string {
+  const sorted = [...rows].sort((a, b) => a - b);
+  if (sorted.length === 0) return 'no rows';
+  if (sorted.length === 1) return `row ${sorted[0]}`;
+  const first = sorted[0] ?? 0;
+  const last = sorted[sorted.length - 1] ?? 0;
+  if (sorted.length >= 3 && last - first === sorted.length - 1) return `rows ${first} to ${last}`;
+  return `rows ${sorted.slice(0, -1).join(', ')} and ${last}`;
+}
+
+/** The sentence for a quantity that was refused. */
+export function qtyRefused(code: string, seen: string): string {
+  switch (code) {
+    case 'QTY_UNCLEAR':
+      // "2 x 4": two of them, or two times four.
+      if (/^\d+\s*[x×]\s*\d+$/.test(seen)) {
+        const [first, second] = seen.split(/\s*[x×]\s*/).map(Number);
+        return `${q(seen)} could be ${first ?? 0} or ${(first ?? 0) * (second ?? 0)}. Type the number.`;
+      }
+      // "1 000": a 1 and then something else, or one thousand.
+      if (/^\d+\s+\d+$/.test(seen)) return `${q(seen)} could be ${seen.split(/\s+/)[0] ?? ''} or ${seen.replace(/\s+/g, '')}. Type the number.`;
+      // The two real readings: "1,234" is 1.234 to one reader and 1234 to another ("1,000": 1 or 1000).
+      return `${q(seen)} could be ${String(Number(seen.replace(',', '.')))} or ${seen.replace(/[.,]/, '')}. Type the number.`;
+    case 'QTY_ZERO':
+      return `${q(seen)} is no parts at all. Type the number, or leave this row out.`;
+    case 'QTY_NOT_COUNT':
+      return `${q(seen)} is not a number of parts.`;
+    case 'QTY_NOT_FITTED':
+      return `${q(seen)} says this part is not fitted.`;
+    case 'QTY_RANGE':
+      return `${q(seen)} is a range, not one number. Type the number.`;
+    case 'QTY_PER':
+      return `${q(seen)} is a number for each of something else, not a total. Type the total.`;
+    case 'QTY_TWO_VALUES':
+      return `${q(seen)} gives two quantities. Type the right one.`;
+    default:
+      return `${q(seen)} could not be read as a number of parts. Type the number.`;
+  }
+}
+
+const IN_NM: Readonly<Record<Torque['unit'], number>> = { Nm: 1, cNm: 0.01, 'in-lb': 0.1129848, 'ft-lb': 1.355818, 'kgf-cm': 0.0980665 };
+
+/** The sentence for a torque that was refused. */
+export function torqueRefused(code: string, seen: string): string {
+  switch (code) {
+    case 'TORQUE_RANGE':
+      return `${q(seen)} is a range. Type the one value to show, or remove the torque.`;
+    case 'TORQUE_NO_UNIT':
+      return `The torque ${q(seen)} has no unit.`;
+    case 'TORQUE_UNIT_UNKNOWN':
+      return `${q(seen)} uses a unit this tool does not carry.`;
+    case 'TORQUE_UNCLEAR': {
+      if (seen.includes(',')) return `${q(seen)} could be read two ways, because of the comma. Type the value.`;
+      if (/\d\s+\d/.test(seen)) return `${q(seen)} could be read two ways, because of the space in the number. Type the value.`;
+      // A mark in or against the number that is not a digit: a raised dot, an apostrophe, a raised digit, a second point.
+      const number = seen.replace(/\s*[A-Za-z][A-Za-z\s.·•-]*$/, '');
+      const mark = /[^\d.,\s]/u.exec(number)?.[0] ?? /[.,]/.exec(number)?.[0];
+      return mark ? `${q(seen)} could be read two ways, because of the ${q(mark)} in the number. Type the value.` : `${q(seen)} could be read two ways. Type the value.`;
+    }
+    case 'TORQUE_FRACTION':
+      return `${q(seen)} is written as a fraction. Type the value with a decimal point, such as 0.5, or remove the torque.`;
+    case 'TORQUE_SIGN':
+      return `${q(seen)} has a sign in front of the value that this tool does not read. Type the one value to show, or remove the torque.`;
+    case 'TORQUE_ZERO':
+      return `${q(seen)} is a torque of nothing. Type the value, or remove the torque.`;
+    case 'TORQUE_UNITS_DISAGREE': {
+      // "0.6 N·m (6.3 in-lb)", whatever joins the two: say the first and the one that is not the same, and what the first is in that one's unit.
+      const values = unitValues(seen);
+      const first = values[0];
+      const firstUnit = first?.unit ?? null;
+      if (first && firstUnit) {
+        const a = Number(first.number.replace(',', '.'));
+        for (const other of values.slice(1)) {
+          if (!other.unit || other.unit === firstUnit) continue;
+          const same = (a * IN_NM[firstUnit]) / IN_NM[other.unit];
+          const b = Number(other.number.replace(',', '.'));
+          if (Math.abs(same - b) <= 0.03 * Math.max(same, b)) continue;
+          const shown = same >= 100 ? same.toFixed(0) : same >= 10 ? same.toFixed(1).replace(/\.0$/, '') : same.toFixed(same >= 1 ? 1 : 2);
+          return `Your file says ${first.number} ${unitWords(firstUnit)} and ${other.number} ${unitWords(other.unit)}. Those are not the same: ${first.number} ${unitWords(firstUnit)} is ${shown} ${unitWords(other.unit)}.`;
+        }
+      }
+      return `${q(seen)} gives two torques that are not the same.`;
+    }
+    default:
+      return `${q(seen)} could not be read as a torque. Type the value and its unit, or remove the torque.`;
+  }
+}
+
+export const NOTE_WORDS = {
+  decimalComma: (seen: string, value: number) => `${seen} was read as ${value}.`,
+  hiddenRows: (rows: readonly number[]) => `${rows.length === 1 ? '1 hidden row was' : `${rows.length} hidden rows were`} left out (${rowsWords(rows)}).`,
+  hiddenCols: (letters: readonly string[]) => `${letters.length === 1 ? `1 hidden column was left out (column ${letters[0]})` : `${letters.length} hidden columns were left out (columns ${letters.join(', ')})`}.`,
+  unusedCols: (count: number) => `${count === 1 ? '1 column is' : `${count} columns are`} not used and not kept.`,
+  skipped: (row: number, why: string) => `Row ${row} was skipped: ${why}.`,
+  wholeProduct: (row: number) => `Row ${row} is the whole product. It was left out.`,
+  rowsAdded: (rows: readonly number[], total: number) => `Rows ${rows.slice(0, -1).join(', ')} and ${rows[rows.length - 1]} have the same part number and name. They were added together: ${total}.`,
+  noQuantities: () => 'Your file gives no quantities, so they could not be checked against the model.',
+  cellIsDate: (row: number, column: string, shown: string) => `Row ${row}, ${column} shows a date (${shown}). Excel may have changed what was typed. Type it again here.`,
+  cellError: (row: number, column: string, shown: string) => `Row ${row}, ${column} shows an Excel error (${shown}).`,
+  noShapeUnclear: (row: number, seen: string) => `Row ${row}, Not in the 3D model says ${q(seen)}. That is not yes or no, so it was not used.`,
+  manyParts: (row: number) => `Row ${row} names several parts in one cell. Give each part its own row.`,
+  pnWasNumber: () => 'Excel stored this part number as a number, so zeros at the front may be missing.',
+  pnShortened: (shown: string) => `Excel shortened this part number to ${shown}. Type the whole number here.`,
+  numberingRestarts: (row: number, steps: number) => `The step numbers start again at row ${row}. The steps are kept in the order of the file and numbered 1 to ${steps} here.`,
+  numberRepeats: (label: string, first: number, again: number) => `Step number ${label} is used at row ${first} and again at row ${again}. They are two steps here. Join them if they are one.`,
+  valueDiffers: (step: string, what: string, rows: readonly number[], appended: boolean) =>
+    `Step ${step} has two different ${what} (${rowsWords(rows)}). ${appended ? 'The second was added to the details.' : 'The first is used.'}`,
+  torqueUnitCell: (torque: string, unit: string) => `The torque says ${q(torque)}, but the Torque unit column says ${q(unit)}. Type the value and its unit, or remove the torque.`,
+  sideUnreadable: (seen: string) => `${q(seen)} is not a side. Write above, below, front, rear, left or right.`,
+  noStepsFound: () => 'No numbered steps were found. Number the steps (1., 2., 3.) or use a numbered list, then read it again.',
+  stepsNumbered: (steps: number) => `The steps are numbered 1 to ${steps} here, in the order of your document.`,
+  picturesLeftOut: (count: number) => `${count === 1 ? '1 picture was' : `${count} pictures were`} left out. Pictures are not read.`,
+  tableAsText: (para: number) => `The table at paragraph ${para} is not a parts list or a step table. It was read as plain paragraphs.`,
+  notEnglish: () => 'This does not look like English, so nothing was picked out of the sentences. The steps arrive as plain text.',
+  encodingGuessed: () => 'This text file does not say how it is encoded. It was read as Windows-1252 (Western European).',
+  encodingDamaged: (places: number) =>
+    `${places === 1 ? '1 place in this text file is' : `${places} places in this text file are`} damaged and ${places === 1 ? 'shows' : 'show'} as "\uFFFD". Look for that sign in the names and words here, or save the file again as UTF-8 and read it again.`,
+  headerNotFound: () => 'No row of column headings was found in the first 30 rows. Say which row holds them.',
+  sheetEmpty: (sheet: string) => (sheet === '' ? 'The file has no rows.' : `The sheet ${q(sheet)} has no rows.`),
+  sheetTooLong: (sheet: string, rows: number, most: number) => `${sheet === '' ? 'The file' : `The sheet ${q(sheet)}`} has ${rows.toLocaleString('en-GB')} rows. The most this tool reads is ${most.toLocaleString('en-GB')}.`,
+  // ("The last heading that was read": true of a stray cell far to the right, and true of headings that stand beyond a wide gap.)
+  sheetTooWide: (sheet: string, lastColumn: string, readTo: string, known: boolean, gap = 16) =>
+    `${sheet === '' ? 'The file' : `The sheet ${q(sheet)}`} has something as far right as column ${lastColumn}${known ? `, more than ${gap} columns past the last heading that was read` : ''}. Columns after ${readTo} were not read.`,
+} as const;

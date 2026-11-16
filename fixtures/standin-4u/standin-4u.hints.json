@@ -1,0 +1,11 @@
+{
+  "units": [
+    [
+      "standin-4u#0/mainboard#0/mainboard-pcb#0",
+      "standin-4u#0/mainboard#0/socket-0#0",
+      "standin-4u#0/mainboard#0/socket-1#0",
+      "standin-4u#0/mainboard#0/dimm-slots-a#0",
+      "standin-4u#0/mainboard#0/dimm-slots-b#0"
+    ]
+  ]
+}

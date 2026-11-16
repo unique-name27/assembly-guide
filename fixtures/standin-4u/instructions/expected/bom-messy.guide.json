@@ -1,0 +1,1734 @@
+{
+  "v": 1,
+  "id": "standin-4u",
+  "title": "4U GPU server",
+  "builtFor": {
+    "sha256": "f83d4da9621f2f2956ea4e149601f6318676474ebdff8385eaa6b66e86f88780",
+    "parts": 143
+  },
+  "meta": {
+    "tools": {}
+  },
+  "callouts": {},
+  "bindings": {
+    "case": {
+      "name": "Case",
+      "pieces": [
+        "standin-4u#0/chassis#0"
+      ],
+      "_source": {
+        "where": "row 4",
+        "name": "Case",
+        "qty": 1
+      },
+      "_review": {
+        "how": "author",
+        "which": "all",
+        "by": "author"
+      },
+      "_seen": [
+        {
+          "cad": "CHASSIS-TUB",
+          "pn": null,
+          "class": "sheet",
+          "parts": 1
+        }
+      ]
+    },
+    "mainboard-post": {
+      "name": "Mainboard post",
+      "pieces": [
+        "standin-4u#0/standoff-0#0",
+        "standin-4u#0/standoff-1#0",
+        "standin-4u#0/standoff-2#0",
+        "standin-4u#0/standoff-3#0",
+        "standin-4u#0/standoff-4#0",
+        "standin-4u#0/standoff-5#0",
+        "standin-4u#0/standoff-6#0",
+        "standin-4u#0/standoff-7#0",
+        "standin-4u#0/standoff-8#0"
+      ],
+      "_source": {
+        "where": "row 5",
+        "name": "Mainboard post",
+        "qty": 9
+      },
+      "_review": {
+        "how": "author",
+        "which": "all",
+        "by": "author"
+      },
+      "_seen": [
+        {
+          "cad": "STANDOFF-M3X8",
+          "pn": null,
+          "class": "fastener",
+          "parts": 9
+        }
+      ]
+    },
+    "rack-rail": {
+      "name": "Rack rail",
+      "pieces": [
+        "standin-4u#0/rail-left#0",
+        "standin-4u#0/rail-right#0"
+      ],
+      "_source": {
+        "where": "row 6",
+        "name": "Rack rail",
+        "qty": 2
+      },
+      "_review": {
+        "how": "name",
+        "score": 0.5,
+        "which": "all",
+        "by": "author"
+      },
+      "_seen": [
+        {
+          "cad": "RAIL-BRACKET",
+          "pn": null,
+          "class": "sheet",
+          "parts": 2
+        }
+      ]
+    },
+    "lifting-handle": {
+      "name": "Lifting handle",
+      "pieces": [
+        "standin-4u#0/handle-left#0",
+        "standin-4u#0/handle-right#0"
+      ],
+      "_source": {
+        "where": "row 7",
+        "name": "Lifting handle",
+        "qty": 2
+      },
+      "_review": {
+        "how": "name",
+        "score": 0.9,
+        "which": "all",
+        "by": "tool"
+      },
+      "_seen": [
+        {
+          "cad": "LIFT-HANDLE",
+          "pn": null,
+          "class": "plastic",
+          "parts": 2
+        }
+      ]
+    },
+    "front-panel": {
+      "name": "Front panel",
+      "pn": "MCP-210-41808-0B",
+      "pieces": [
+        "standin-4u#0/bezel#0"
+      ],
+      "_source": {
+        "where": "row 8",
+        "pn": "MCP-21O-41808-0B",
+        "name": "Front panel",
+        "qty": 1
+      },
+      "_review": {
+        "how": "author",
+        "which": "all",
+        "by": "author",
+        "said": {
+          "pn": "MCP-21O-41808-0B"
+        }
+      },
+      "_seen": [
+        {
+          "cad": "MCP-210-41808-0B_FRONT-BEZEL",
+          "pn": "MCP-210-41808-0B",
+          "class": "sheet",
+          "parts": 1
+        }
+      ]
+    },
+    "orange-tab-at-the-front": {
+      "name": "Orange tab at the front left corner",
+      "pieces": [
+        "standin-4u#0/orientation-tab#0"
+      ],
+      "_source": {
+        "where": "row 9",
+        "name": "Orange tab at the front left corner",
+        "qty": 1
+      },
+      "_review": {
+        "how": "author",
+        "which": "all",
+        "by": "author"
+      },
+      "_seen": [
+        {
+          "cad": "ORIENTATION-TAB",
+          "pn": null,
+          "class": "plastic",
+          "parts": 1
+        }
+      ]
+    },
+    "small-block-on-the-floor": {
+      "name": "Small block on the floor (it has no name in the CAD file)",
+      "pieces": [
+        "standin-4u#0/unnamed-031b6c#0"
+      ],
+      "_source": {
+        "where": "row 10",
+        "name": "Small block on the floor (it has no name in the CAD file)",
+        "qty": 1
+      },
+      "_review": {
+        "how": "author",
+        "which": "all",
+        "by": "author"
+      },
+      "_seen": [
+        {
+          "cad": null,
+          "pn": null,
+          "class": "other",
+          "parts": 1
+        }
+      ]
+    },
+    "bracket": {
+      "name": "Bracket",
+      "pieces": [
+        "standin-4u#0/gpu-support-left#0",
+        "standin-4u#0/gpu-support-right#0"
+      ],
+      "_source": {
+        "where": "row 11",
+        "name": "Bracket",
+        "qty": 2
+      },
+      "_review": {
+        "how": "author",
+        "which": "all",
+        "by": "author"
+      },
+      "_seen": [
+        {
+          "cad": "BRACKET",
+          "pn": null,
+          "class": "sheet",
+          "parts": 2
+        }
+      ]
+    },
+    "bracket-2": {
+      "name": "Bracket",
+      "pieces": [
+        "standin-4u#0/nic-cradle#0"
+      ],
+      "_source": {
+        "where": "row 12",
+        "name": "Bracket",
+        "qty": 1
+      },
+      "_review": {
+        "how": "author",
+        "which": "all",
+        "by": "author"
+      },
+      "_seen": [
+        {
+          "cad": "BRACKET",
+          "pn": null,
+          "class": "sheet",
+          "parts": 1
+        }
+      ]
+    },
+    "network-card": {
+      "name": "Network card",
+      "pn": "MCX623106AN-CDAT",
+      "pieces": [
+        "standin-4u#0/nic#0"
+      ],
+      "_source": {
+        "where": "row 13",
+        "pn": "MCX623106AN-CDAT",
+        "name": "Network card",
+        "qty": 1
+      },
+      "_review": {
+        "how": "pn",
+        "which": "all",
+        "by": "tool"
+      },
+      "_seen": [
+        {
+          "cad": "MCX623106AN-CDAT_NIC-CARD",
+          "pn": "MCX623106AN-CDAT",
+          "class": "pcb",
+          "parts": 1
+        }
+      ]
+    },
+    "power-board": {
+      "name": "Power board",
+      "pn": "PDB-4U8G-R2",
+      "pieces": [
+        "standin-4u#0/power#0/pdb#0"
+      ],
+      "_source": {
+        "where": "row 14",
+        "pn": "PDB-4U8G-R2",
+        "name": "Power board",
+        "qty": 1
+      },
+      "_review": {
+        "how": "pn",
+        "which": "all",
+        "by": "tool"
+      },
+      "_seen": [
+        {
+          "cad": "PDB-4U8G-R2_PWR-DIST-BOARD",
+          "pn": "PDB-4U8G-R2",
+          "class": "pcb",
+          "parts": 1
+        }
+      ]
+    },
+    "drive-cage": {
+      "name": "Drive cage",
+      "pieces": [
+        "standin-4u#0/drive-bay#0/drive-cage#0"
+      ],
+      "_source": {
+        "where": "row 15",
+        "name": "Drive cage",
+        "qty": 1
+      },
+      "_review": {
+        "how": "name",
+        "score": 1,
+        "which": "all",
+        "by": "tool"
+      },
+      "_seen": [
+        {
+          "cad": "DRIVE-CAGE",
+          "pn": null,
+          "class": "sheet",
+          "parts": 1
+        }
+      ]
+    },
+    "drive-board": {
+      "name": "Drive board",
+      "pn": "BPN-NVME5-208N",
+      "pieces": [
+        "standin-4u#0/drive-bay#0/drive-backplane#0"
+      ],
+      "_source": {
+        "where": "row 16",
+        "pn": "BPN-NVME5-208N",
+        "name": "Drive board",
+        "qty": 1
+      },
+      "_review": {
+        "how": "pn",
+        "which": "all",
+        "by": "tool"
+      },
+      "_seen": [
+        {
+          "cad": "BPN-NVME5-208N_DRIVE-BACKPLANE",
+          "pn": "BPN-NVME5-208N",
+          "class": "pcb",
+          "parts": 1
+        }
+      ]
+    },
+    "screw-m3-x-4-mm": {
+      "name": "Screw M3 x 4 mm",
+      "pn": "MS-0304-ZN",
+      "pieces": [
+        "standin-4u#0/screw-25#0",
+        "standin-4u#0/screw-26#0",
+        "standin-4u#0/screw-27#0",
+        "standin-4u#0/screw-28#0",
+        "standin-4u#0/screw-29#0",
+        "standin-4u#0/screw-30#0"
+      ],
+      "_source": {
+        "where": "row 17",
+        "pn": "MS-0304-ZN",
+        "name": "Screw M3 x 4 mm",
+        "qty": 25
+      },
+      "_review": {
+        "how": "pn",
+        "which": "all",
+        "by": "author",
+        "said": {
+          "qty": 25
+        }
+      },
+      "_seen": [
+        {
+          "cad": "MS-0304-ZN_SCREW-M3X4",
+          "pn": "MS-0304-ZN",
+          "class": "fastener",
+          "parts": 6
+        }
+      ]
+    },
+    "fan-wall": {
+      "name": "Fan wall",
+      "pieces": [
+        "standin-4u#0/fan-wall#0/fan-cage#0"
+      ],
+      "_source": {
+        "where": "row 20",
+        "name": "Fan wall",
+        "qty": 1
+      },
+      "_review": {
+        "how": "author",
+        "which": "all",
+        "by": "author"
+      },
+      "_seen": [
+        {
+          "cad": "FAN-CAGE",
+          "pn": null,
+          "class": "sheet",
+          "parts": 1
+        }
+      ]
+    },
+    "screw-m3-x-4-mm-step-17": {
+      "name": "Screw M3 x 4 mm",
+      "pn": "MS-0304-ZN",
+      "pieces": [
+        "standin-4u#0/screw-31#0",
+        "standin-4u#0/screw-32#0",
+        "standin-4u#0/screw-33#0",
+        "standin-4u#0/screw-34#0",
+        "standin-4u#0/screw-35#0",
+        "standin-4u#0/screw-36#0",
+        "standin-4u#0/screw-37#0",
+        "standin-4u#0/screw-38#0",
+        "standin-4u#0/screw-39#0"
+      ],
+      "_source": {
+        "where": "row 17"
+      },
+      "_review": {
+        "how": "pn",
+        "which": "holds",
+        "by": "author"
+      },
+      "_seen": [
+        {
+          "cad": "MS-0304-ZN_SCREW-M3X4",
+          "pn": "MS-0304-ZN",
+          "class": "fastener",
+          "parts": 9
+        }
+      ]
+    },
+    "fan": {
+      "name": "Fan",
+      "pn": "FAN-0218L4",
+      "pieces": [
+        "standin-4u#0/fan-wall#0/fan-0#0",
+        "standin-4u#0/fan-wall#0/fan-1#0",
+        "standin-4u#0/fan-wall#0/fan-2#0",
+        "standin-4u#0/fan-wall#0/fan-3#0",
+        "standin-4u#0/fan-wall#0/fan-4#0",
+        "standin-4u#0/fan-wall#0/fan-5#0"
+      ],
+      "_source": {
+        "where": "row 21",
+        "pn": "FAN-0218L4",
+        "name": "Fan"
+      },
+      "_review": {
+        "how": "pn",
+        "which": "all",
+        "by": "author"
+      },
+      "_seen": [
+        {
+          "cad": "FAN-0218L4_FAN-MODULE",
+          "pn": "FAN-0218L4",
+          "class": "module",
+          "parts": 6
+        }
+      ]
+    },
+    "corner-air-guide": {
+      "name": "Corner air guide",
+      "pieces": [
+        "standin-4u#0/air-duct#0"
+      ],
+      "_source": {
+        "where": "row 22",
+        "name": "Corner air guide",
+        "qty": 1
+      },
+      "_review": {
+        "how": "author",
+        "which": "all",
+        "by": "author"
+      },
+      "_seen": [
+        {
+          "cad": "AIR-DUCT-MOUNT",
+          "pn": null,
+          "class": "plastic",
+          "parts": 1
+        },
+        {
+          "cad": "AIR-DUCT-VANE",
+          "pn": null,
+          "class": "plastic",
+          "parts": 1
+        },
+        {
+          "cad": "MS-0304-ZN_SCREW-M3X4",
+          "pn": "MS-0304-ZN",
+          "class": "fastener",
+          "parts": 2
+        }
+      ]
+    },
+    "mainboard": {
+      "name": "Mainboard",
+      "pn": "MBD-X13DEG-QT",
+      "pieces": [
+        "standin-4u#0/mainboard#0"
+      ],
+      "_source": {
+        "where": "row 23",
+        "pn": "MBD-X13DEG-QT",
+        "name": "Mainboard",
+        "qty": 1
+      },
+      "_review": {
+        "how": "pn",
+        "which": "all",
+        "by": "tool"
+      },
+      "_seen": [
+        {
+          "cad": "MBD-X13DEG-QT_MAINBOARD-PCB",
+          "pn": "MBD-X13DEG-QT",
+          "class": "pcb",
+          "parts": 1
+        },
+        {
+          "cad": "CPU-SOCKET-LGA4677",
+          "pn": null,
+          "class": "pcb",
+          "parts": 2
+        },
+        {
+          "cad": "DIMM-SLOT-BLOCK",
+          "pn": null,
+          "class": "pcb",
+          "parts": 2
+        }
+      ]
+    },
+    "screw-m3-x-4-mm-step-1": {
+      "name": "Screw M3 x 4 mm",
+      "pn": "MS-0304-ZN",
+      "pieces": [
+        "standin-4u#0/screw-16#0",
+        "standin-4u#0/screw-17#0",
+        "standin-4u#0/screw-18#0",
+        "standin-4u#0/screw-19#0",
+        "standin-4u#0/screw-20#0",
+        "standin-4u#0/screw-21#0",
+        "standin-4u#0/screw-22#0",
+        "standin-4u#0/screw-23#0",
+        "standin-4u#0/screw-24#0"
+      ],
+      "_source": {
+        "where": "row 17"
+      },
+      "_review": {
+        "how": "pn",
+        "which": "holds",
+        "by": "author"
+      },
+      "_seen": [
+        {
+          "cad": "MS-0304-ZN_SCREW-M3X4",
+          "pn": "MS-0304-ZN",
+          "class": "fastener",
+          "parts": 9
+        }
+      ]
+    },
+    "processor": {
+      "name": "Processor",
+      "pn": "PK8071305072902",
+      "pieces": [
+        "standin-4u#0/cpu-0#0",
+        "standin-4u#0/cpu-1#0"
+      ],
+      "_source": {
+        "where": "row 24",
+        "pn": "PK8071305072902",
+        "name": "Processor",
+        "qty": 2
+      },
+      "_review": {
+        "how": "pn",
+        "which": "all",
+        "by": "tool"
+      },
+      "_seen": [
+        {
+          "cad": "PK8071305072902_CPU",
+          "pn": "PK8071305072902",
+          "class": "module",
+          "parts": 2
+        }
+      ]
+    },
+    "thermal-paste": {
+      "name": "Thermal paste",
+      "noShape": {
+        "qty": 1,
+        "unit": "syringe"
+      },
+      "_source": {
+        "where": "row 25",
+        "name": "Thermal paste",
+        "qty": 1
+      },
+      "_review": {
+        "how": "author",
+        "by": "author"
+      }
+    },
+    "heatsink": {
+      "name": "Heatsink",
+      "pn": "SNK-P0088AP4",
+      "pieces": [
+        "standin-4u#0/heatsink-0#0",
+        "standin-4u#0/heatsink-1#0"
+      ],
+      "_source": {
+        "where": "row 26",
+        "pn": "SNK-P0088AP4",
+        "name": "Heatsink",
+        "qty": 2
+      },
+      "_review": {
+        "how": "pn",
+        "which": "all",
+        "by": "tool"
+      },
+      "_seen": [
+        {
+          "cad": "SNK-P0088AP4_HEATSINK",
+          "pn": "SNK-P0088AP4",
+          "class": "module",
+          "parts": 2
+        }
+      ]
+    },
+    "memory-module": {
+      "name": "Memory module",
+      "pn": "M321R8GA0BB0-CQKZJ",
+      "pieces": [
+        "standin-4u#0/m321r8ga0bb0-cqkzj-dimm-64gb#0",
+        "standin-4u#0/m321r8ga0bb0-cqkzj-dimm-64gb#1",
+        "standin-4u#0/m321r8ga0bb0-cqkzj-dimm-64gb#2",
+        "standin-4u#0/m321r8ga0bb0-cqkzj-dimm-64gb#3",
+        "standin-4u#0/m321r8ga0bb0-cqkzj-dimm-64gb#4",
+        "standin-4u#0/m321r8ga0bb0-cqkzj-dimm-64gb#5",
+        "standin-4u#0/m321r8ga0bb0-cqkzj-dimm-64gb#6",
+        "standin-4u#0/m321r8ga0bb0-cqkzj-dimm-64gb#7",
+        "standin-4u#0/m321r8ga0bb0-cqkzj-dimm-64gb#8",
+        "standin-4u#0/m321r8ga0bb0-cqkzj-dimm-64gb#9",
+        "standin-4u#0/m321r8ga0bb0-cqkzj-dimm-64gb#10",
+        "standin-4u#0/m321r8ga0bb0-cqkzj-dimm-64gb#11",
+        "standin-4u#0/m321r8ga0bb0-cqkzj-dimm-64gb#12",
+        "standin-4u#0/m321r8ga0bb0-cqkzj-dimm-64gb#13",
+        "standin-4u#0/m321r8ga0bb0-cqkzj-dimm-64gb#14",
+        "standin-4u#0/m321r8ga0bb0-cqkzj-dimm-64gb#15"
+      ],
+      "_source": {
+        "where": "row 27",
+        "pn": "M321R8GA0BB0-CQKZJ",
+        "name": "Memory module",
+        "qty": 12
+      },
+      "_review": {
+        "how": "pn",
+        "which": "all",
+        "by": "author",
+        "said": {
+          "qty": 12
+        }
+      },
+      "_seen": [
+        {
+          "cad": "M321R8GA0BB0-CQKZJ_DIMM-64GB",
+          "pn": "M321R8GA0BB0-CQKZJ",
+          "class": "pcb",
+          "parts": 16
+        }
+      ]
+    },
+    "drive-data-cable": {
+      "name": "Drive data cable",
+      "pn": "CBL-SAST-0953",
+      "pieces": [
+        "standin-4u#0/backplane-data#0"
+      ],
+      "_source": {
+        "where": "row 28",
+        "pn": "CBL-SAST-0953",
+        "name": "Drive data cable",
+        "qty": 1
+      },
+      "_review": {
+        "how": "pn",
+        "which": "all",
+        "by": "author"
+      },
+      "_seen": [
+        {
+          "cad": "CBL-SAST-0953_CABLE-BACKPLANE-DATA",
+          "pn": "CBL-SAST-0953",
+          "class": "cable",
+          "parts": 1
+        }
+      ]
+    },
+    "fan-cable": {
+      "name": "Fan cable",
+      "pieces": [
+        "standin-4u#0/fan-harness#0"
+      ],
+      "_source": {
+        "where": "row 29",
+        "name": "Fan cable",
+        "qty": 1
+      },
+      "_review": {
+        "how": "name",
+        "score": 1,
+        "which": "all",
+        "by": "author"
+      },
+      "_seen": [
+        {
+          "cad": "CABLE-FAN-HARNESS",
+          "pn": null,
+          "class": "cable",
+          "parts": 1
+        }
+      ]
+    },
+    "mainboard-power-cable": {
+      "name": "Mainboard power cable",
+      "pn": "CBL-PWEX-1136",
+      "noShape": {
+        "qty": 1
+      },
+      "_source": {
+        "where": "row 30",
+        "pn": "CBL-PWEX-1136",
+        "name": "Mainboard power cable",
+        "qty": 1
+      },
+      "_review": {
+        "how": "author",
+        "by": "author"
+      }
+    },
+    "network-card-cable": {
+      "name": "Network card cable",
+      "noShape": {
+        "qty": 1
+      },
+      "_source": {
+        "where": "row 31",
+        "name": "Network card cable",
+        "qty": 1
+      },
+      "_review": {
+        "how": "author",
+        "by": "author"
+      }
+    },
+    "air-cover": {
+      "name": "Air cover",
+      "pieces": [
+        "standin-4u#0/air-shroud#0"
+      ],
+      "_source": {
+        "where": "row 32",
+        "name": "Air cover",
+        "qty": 1
+      },
+      "_review": {
+        "how": "name",
+        "score": 0.5,
+        "which": "all",
+        "by": "author"
+      },
+      "_seen": [
+        {
+          "cad": "AIR-SHROUD",
+          "pn": null,
+          "class": "plastic",
+          "parts": 1
+        }
+      ]
+    },
+    "gpu-board": {
+      "name": "GPU board",
+      "pieces": [
+        "standin-4u#0/gpu-tray#0/gpu-baseboard#0"
+      ],
+      "_source": {
+        "where": "row 33",
+        "name": "GPU board",
+        "qty": 1
+      },
+      "_review": {
+        "how": "author",
+        "which": "all",
+        "by": "author"
+      },
+      "_seen": [
+        {
+          "cad": "GPU-BASEBOARD",
+          "pn": null,
+          "class": "pcb",
+          "parts": 1
+        }
+      ]
+    },
+    "gpu-power-cable": {
+      "name": "GPU power cable",
+      "pn": "CBL-PWEX-1040",
+      "pieces": [
+        "standin-4u#0/gpu-power-0#0"
+      ],
+      "_source": {
+        "where": "row 34",
+        "pn": "CBL-PWEX-1040",
+        "name": "GPU power cable",
+        "qty": 2
+      },
+      "_review": {
+        "how": "pn",
+        "which": "author",
+        "by": "author",
+        "said": {
+          "qty": 2
+        }
+      },
+      "_seen": [
+        {
+          "cad": "CBL-PWEX-1040_CABLE-GPU-POWER",
+          "pn": "CBL-PWEX-1040",
+          "class": "cable",
+          "parts": 1
+        }
+      ]
+    },
+    "gpu-power-cable-step-31": {
+      "name": "GPU power cable",
+      "pn": "CBL-PWEX-1040",
+      "pieces": [
+        "standin-4u#0/gpu-power-1#0"
+      ],
+      "_source": {
+        "where": "row 34"
+      },
+      "_review": {
+        "how": "pn",
+        "which": "author",
+        "by": "author"
+      },
+      "_seen": [
+        {
+          "cad": "CBL-PWEX-1040_CABLE-GPU-POWER",
+          "pn": "CBL-PWEX-1040",
+          "class": "cable",
+          "parts": 1
+        }
+      ]
+    },
+    "gpu-module": {
+      "name": "GPU module",
+      "pn": "900-21010-0040",
+      "pieces": [
+        "standin-4u#0/gpu-tray#0/gpu-0#0",
+        "standin-4u#0/gpu-tray#0/gpu-1#0",
+        "standin-4u#0/gpu-tray#0/gpu-2#0",
+        "standin-4u#0/gpu-tray#0/gpu-3#0",
+        "standin-4u#0/gpu-tray#0/gpu-4#0",
+        "standin-4u#0/gpu-tray#0/gpu-5#0",
+        "standin-4u#0/gpu-tray#0/gpu-6#0",
+        "standin-4u#0/gpu-tray#0/gpu-7#0"
+      ],
+      "_source": {
+        "where": "row 35",
+        "pn": "900-21010-0040",
+        "name": "GPU module",
+        "qty": 8
+      },
+      "_review": {
+        "how": "pn",
+        "which": "all",
+        "by": "tool"
+      },
+      "_seen": [
+        {
+          "cad": "GPU-PCB",
+          "pn": null,
+          "class": "pcb",
+          "parts": 8
+        },
+        {
+          "cad": "GPU-SHROUD",
+          "pn": null,
+          "class": "module",
+          "parts": 8
+        },
+        {
+          "cad": "GPU-IO-BRACKET",
+          "pn": null,
+          "class": "module",
+          "parts": 8
+        }
+      ]
+    },
+    "lid": {
+      "name": "Lid",
+      "pieces": [
+        "standin-4u#0/lid#0"
+      ],
+      "_source": {
+        "where": "row 36",
+        "name": "Lid"
+      },
+      "_review": {
+        "how": "name",
+        "score": 0.75,
+        "which": "all",
+        "by": "author"
+      },
+      "_seen": [
+        {
+          "cad": "TOP-LID",
+          "pn": null,
+          "class": "sheet",
+          "parts": 1
+        }
+      ]
+    },
+    "screw-m3-x-4-mm-step-36": {
+      "name": "Screw M3 x 4 mm",
+      "pn": "MS-0304-ZN",
+      "pieces": [
+        "standin-4u#0/screw-00#0",
+        "standin-4u#0/screw-01#0",
+        "standin-4u#0/screw-02#0",
+        "standin-4u#0/screw-03#0",
+        "standin-4u#0/screw-04#0",
+        "standin-4u#0/screw-05#0",
+        "standin-4u#0/screw-06#0",
+        "standin-4u#0/screw-07#0",
+        "standin-4u#0/screw-08#0",
+        "standin-4u#0/screw-09#0",
+        "standin-4u#0/screw-10#0",
+        "standin-4u#0/screw-11#0",
+        "standin-4u#0/screw-12#0",
+        "standin-4u#0/screw-13#0",
+        "standin-4u#0/screw-14#0",
+        "standin-4u#0/screw-15#0"
+      ],
+      "_source": {
+        "where": "row 17"
+      },
+      "_review": {
+        "how": "pn",
+        "which": "holds",
+        "by": "author"
+      },
+      "_seen": [
+        {
+          "cad": "MS-0304-ZN_SCREW-M3X4",
+          "pn": "MS-0304-ZN",
+          "class": "fastener",
+          "parts": 16
+        }
+      ]
+    },
+    "drive": {
+      "name": "Drive",
+      "pn": "MZWLO1T9HCJR-00A07",
+      "pieces": [
+        "standin-4u#0/drive-bay#0/drive-0#0",
+        "standin-4u#0/drive-bay#0/drive-1#0",
+        "standin-4u#0/drive-bay#0/drive-2#0",
+        "standin-4u#0/drive-bay#0/drive-3#0",
+        "standin-4u#0/drive-bay#0/drive-4#0",
+        "standin-4u#0/drive-bay#0/drive-5#0",
+        "standin-4u#0/drive-bay#0/drive-6#0",
+        "standin-4u#0/drive-bay#0/drive-7#0"
+      ],
+      "_source": {
+        "where": "row 37",
+        "pn": "MZWLO1T9HCJR-00A07",
+        "name": "Drive",
+        "qty": 8
+      },
+      "_review": {
+        "how": "pn",
+        "which": "all",
+        "by": "tool"
+      },
+      "_seen": [
+        {
+          "cad": "MZWLO1T9HCJR-00A07_NVME-DRIVE",
+          "pn": "MZWLO1T9HCJR-00A07",
+          "class": "module",
+          "parts": 8
+        }
+      ]
+    },
+    "power-supply": {
+      "name": "Power supply",
+      "pn": "PWS-3K01A-1R",
+      "pieces": [
+        "standin-4u#0/power#0/psu-0#0",
+        "standin-4u#0/power#0/psu-1#0",
+        "standin-4u#0/power#0/psu-2#0",
+        "standin-4u#0/power#0/psu-3#0"
+      ],
+      "_source": {
+        "where": "row 38",
+        "pn": "PWS-3K01A-1R",
+        "name": "Power supply",
+        "qty": 4
+      },
+      "_review": {
+        "how": "pn",
+        "which": "all",
+        "by": "tool"
+      },
+      "_seen": [
+        {
+          "cad": "PWS-3K01A-1R_PSU-3000W",
+          "pn": "PWS-3K01A-1R",
+          "class": "module",
+          "parts": 4
+        }
+      ]
+    }
+  },
+  "base": [
+    "case"
+  ],
+  "steps": [
+    {
+      "id": "step-1",
+      "title": "Mainboard",
+      "items": [
+        {
+          "use": "mainboard",
+          "qty": 1,
+          "_source": {
+            "where": "row 23",
+            "rule": "cell.name"
+          }
+        },
+        {
+          "use": "screw-m3-x-4-mm-step-1",
+          "qty": 9,
+          "_source": {
+            "where": "row 17",
+            "rule": "cell.name"
+          }
+        }
+      ],
+      "_review": {
+        "from": "suggested",
+        "confirmed": true
+      }
+    },
+    {
+      "id": "step-2",
+      "title": "Mainboard post",
+      "items": [
+        {
+          "use": "mainboard-post",
+          "qty": 9,
+          "_source": {
+            "where": "row 5",
+            "rule": "cell.name"
+          }
+        }
+      ],
+      "_review": {
+        "from": "suggested",
+        "confirmed": true
+      }
+    },
+    {
+      "id": "step-3",
+      "title": "Processor",
+      "items": [
+        {
+          "use": "processor",
+          "qty": 2,
+          "_source": {
+            "where": "row 24",
+            "rule": "cell.name"
+          }
+        }
+      ],
+      "_review": {
+        "from": "suggested",
+        "confirmed": true
+      }
+    },
+    {
+      "id": "step-4",
+      "title": "Heatsink",
+      "items": [
+        {
+          "use": "heatsink",
+          "qty": 2,
+          "_source": {
+            "where": "row 26",
+            "rule": "cell.name"
+          }
+        }
+      ],
+      "_review": {
+        "from": "suggested",
+        "confirmed": true
+      }
+    },
+    {
+      "id": "step-5",
+      "title": "Thermal paste",
+      "items": [
+        {
+          "use": "thermal-paste",
+          "qty": 1,
+          "_source": {
+            "where": "row 25",
+            "rule": "cell.name"
+          }
+        }
+      ],
+      "at": [
+        "processor"
+      ],
+      "_review": {
+        "from": "suggested",
+        "confirmed": true
+      }
+    },
+    {
+      "id": "step-6",
+      "title": "Memory module",
+      "items": [
+        {
+          "use": "memory-module",
+          "qty": 16,
+          "_source": {
+            "where": "row 27",
+            "rule": "cell.name"
+          }
+        }
+      ],
+      "_review": {
+        "from": "suggested",
+        "confirmed": true
+      }
+    },
+    {
+      "id": "step-7",
+      "title": "Drive cage",
+      "items": [
+        {
+          "use": "drive-cage",
+          "qty": 1,
+          "_source": {
+            "where": "row 15",
+            "rule": "cell.name"
+          }
+        }
+      ],
+      "_review": {
+        "from": "suggested",
+        "confirmed": true
+      }
+    },
+    {
+      "id": "step-8",
+      "title": "Bracket",
+      "items": [
+        {
+          "use": "bracket",
+          "qty": 2,
+          "_source": {
+            "where": "row 11",
+            "rule": "cell.name"
+          }
+        }
+      ],
+      "_review": {
+        "from": "suggested",
+        "confirmed": true
+      }
+    },
+    {
+      "id": "step-9",
+      "title": "Bracket",
+      "items": [
+        {
+          "use": "bracket-2",
+          "qty": 1,
+          "_source": {
+            "where": "row 12",
+            "rule": "cell.name"
+          }
+        }
+      ],
+      "_review": {
+        "from": "suggested",
+        "confirmed": true
+      }
+    },
+    {
+      "id": "step-10",
+      "title": "GPU module",
+      "items": [
+        {
+          "use": "gpu-module",
+          "qty": 8,
+          "_source": {
+            "where": "row 35",
+            "rule": "cell.name"
+          }
+        }
+      ],
+      "_review": {
+        "from": "suggested",
+        "confirmed": true
+      }
+    },
+    {
+      "id": "step-11",
+      "title": "GPU board",
+      "items": [
+        {
+          "use": "gpu-board",
+          "qty": 1,
+          "_source": {
+            "where": "row 33",
+            "rule": "cell.name"
+          }
+        }
+      ],
+      "_review": {
+        "from": "suggested",
+        "confirmed": true
+      }
+    },
+    {
+      "id": "step-12",
+      "title": "Power board",
+      "items": [
+        {
+          "use": "power-board",
+          "qty": 1,
+          "_source": {
+            "where": "row 14",
+            "rule": "cell.name"
+          }
+        }
+      ],
+      "_review": {
+        "from": "suggested",
+        "confirmed": true
+      }
+    },
+    {
+      "id": "step-13",
+      "title": "Drive board",
+      "items": [
+        {
+          "use": "drive-board",
+          "qty": 1,
+          "_source": {
+            "where": "row 16",
+            "rule": "cell.name"
+          }
+        }
+      ],
+      "_review": {
+        "from": "suggested",
+        "confirmed": true
+      }
+    },
+    {
+      "id": "step-14",
+      "title": "Fan",
+      "items": [
+        {
+          "use": "fan",
+          "qty": 6,
+          "_source": {
+            "where": "row 21",
+            "rule": "cell.name"
+          }
+        }
+      ],
+      "_review": {
+        "from": "suggested",
+        "confirmed": true
+      }
+    },
+    {
+      "id": "step-15",
+      "title": "Drive",
+      "items": [
+        {
+          "use": "drive",
+          "qty": 8,
+          "_source": {
+            "where": "row 37",
+            "rule": "cell.name"
+          }
+        }
+      ],
+      "_review": {
+        "from": "suggested",
+        "confirmed": true
+      }
+    },
+    {
+      "id": "step-16",
+      "title": "Power supply",
+      "items": [
+        {
+          "use": "power-supply",
+          "qty": 4,
+          "_source": {
+            "where": "row 38",
+            "rule": "cell.name"
+          }
+        }
+      ],
+      "_review": {
+        "from": "suggested",
+        "confirmed": true
+      }
+    },
+    {
+      "id": "step-17",
+      "title": "Fan wall",
+      "items": [
+        {
+          "use": "fan-wall",
+          "qty": 1,
+          "_source": {
+            "where": "row 20",
+            "rule": "cell.name"
+          }
+        },
+        {
+          "use": "screw-m3-x-4-mm-step-17",
+          "qty": 9,
+          "_source": {
+            "where": "row 17",
+            "rule": "cell.name"
+          }
+        }
+      ],
+      "_review": {
+        "from": "suggested",
+        "confirmed": true
+      }
+    },
+    {
+      "id": "step-19",
+      "title": "Screw M3 x 4 mm",
+      "items": [
+        {
+          "use": "screw-m3-x-4-mm",
+          "qty": 6,
+          "_source": {
+            "where": "row 17",
+            "rule": "cell.name"
+          }
+        }
+      ],
+      "_review": {
+        "from": "suggested",
+        "confirmed": true
+      }
+    },
+    {
+      "id": "step-20",
+      "title": "Lifting handle",
+      "items": [
+        {
+          "use": "lifting-handle",
+          "qty": 2,
+          "_source": {
+            "where": "row 7",
+            "rule": "cell.name"
+          }
+        }
+      ],
+      "_review": {
+        "from": "suggested",
+        "confirmed": true
+      }
+    },
+    {
+      "id": "step-21",
+      "title": "Network card",
+      "items": [
+        {
+          "use": "network-card",
+          "qty": 1,
+          "_source": {
+            "where": "row 13",
+            "rule": "cell.name"
+          }
+        }
+      ],
+      "_review": {
+        "from": "suggested",
+        "confirmed": true
+      }
+    },
+    {
+      "id": "step-22",
+      "title": "Rack rail",
+      "items": [
+        {
+          "use": "rack-rail",
+          "qty": 2,
+          "_source": {
+            "where": "row 6",
+            "rule": "cell.name"
+          }
+        }
+      ],
+      "_review": {
+        "from": "suggested",
+        "confirmed": true
+      }
+    },
+    {
+      "id": "step-23",
+      "title": "Front panel",
+      "items": [
+        {
+          "use": "front-panel",
+          "qty": 1,
+          "_source": {
+            "where": "row 8",
+            "rule": "cell.name"
+          }
+        }
+      ],
+      "_review": {
+        "from": "suggested",
+        "confirmed": true
+      }
+    },
+    {
+      "id": "step-24",
+      "title": "Orange tab at the front left corner",
+      "items": [
+        {
+          "use": "orange-tab-at-the-front",
+          "qty": 1,
+          "_source": {
+            "where": "row 9",
+            "rule": "cell.name"
+          }
+        }
+      ],
+      "_review": {
+        "from": "suggested",
+        "confirmed": true
+      }
+    },
+    {
+      "id": "step-25",
+      "title": "Small block on the floor (it has no name in the CAD file)",
+      "items": [
+        {
+          "use": "small-block-on-the-floor",
+          "qty": 1,
+          "_source": {
+            "where": "row 10",
+            "rule": "cell.name"
+          }
+        }
+      ],
+      "_review": {
+        "from": "suggested",
+        "confirmed": true
+      }
+    },
+    {
+      "id": "step-28",
+      "title": "Corner air guide",
+      "items": [
+        {
+          "use": "corner-air-guide",
+          "qty": 1,
+          "_source": {
+            "where": "row 22",
+            "rule": "cell.name"
+          }
+        }
+      ],
+      "_review": {
+        "from": "suggested",
+        "confirmed": true
+      }
+    },
+    {
+      "id": "step-29",
+      "title": "Air cover",
+      "items": [
+        {
+          "use": "air-cover",
+          "qty": 1,
+          "_source": {
+            "where": "row 32",
+            "rule": "cell.name"
+          }
+        }
+      ],
+      "_review": {
+        "from": "suggested",
+        "confirmed": true
+      }
+    },
+    {
+      "id": "step-31",
+      "title": "GPU power cable",
+      "items": [
+        {
+          "use": "gpu-power-cable",
+          "qty": 1,
+          "cable": {
+            "from": {
+              "on": "power-board",
+              "label": "GPU PWR 1, on the side facing the front"
+            },
+            "to": {
+              "on": "gpu-board",
+              "label": "PWR IN 1, front edge, on top"
+            }
+          },
+          "_source": {
+            "where": "row 34",
+            "rule": "cell.name"
+          }
+        },
+        {
+          "use": "gpu-power-cable-step-31",
+          "qty": 1,
+          "cable": {
+            "from": {
+              "on": "power-board",
+              "label": "GPU PWR 2, on the side facing the front"
+            },
+            "to": {
+              "on": "gpu-board",
+              "label": "PWR IN 2, front edge, on top"
+            }
+          },
+          "_source": {
+            "where": "row 34",
+            "rule": "cell.name"
+          }
+        }
+      ],
+      "_review": {
+        "from": "suggested",
+        "confirmed": true
+      }
+    },
+    {
+      "id": "step-32",
+      "title": "Drive data cable",
+      "items": [
+        {
+          "use": "drive-data-cable",
+          "qty": 1,
+          "cable": {
+            "from": {
+              "on": "mainboard",
+              "label": "DATA 1, front edge, right-hand end"
+            },
+            "to": {
+              "on": "drive-board",
+              "label": "DATA, right-hand end, facing the side of the case"
+            }
+          },
+          "_source": {
+            "where": "row 28",
+            "rule": "cell.name"
+          }
+        }
+      ],
+      "_review": {
+        "from": "suggested",
+        "confirmed": true
+      }
+    },
+    {
+      "id": "step-33",
+      "title": "Fan cable",
+      "items": [
+        {
+          "use": "fan-cable",
+          "qty": 1,
+          "cable": {
+            "from": {
+              "on": "mainboard",
+              "label": "FAN, front edge, left-hand end"
+            },
+            "to": {
+              "on": "fan-wall",
+              "label": "FAN IN, on the back of the fan wall, left of the middle"
+            }
+          },
+          "_source": {
+            "where": "row 29",
+            "rule": "cell.name"
+          }
+        }
+      ],
+      "_review": {
+        "from": "suggested",
+        "confirmed": true
+      }
+    },
+    {
+      "id": "step-34",
+      "title": "Mainboard power cable",
+      "items": [
+        {
+          "use": "mainboard-power-cable",
+          "qty": 1,
+          "cable": {
+            "from": {
+              "on": "power-board",
+              "label": "MB PWR, left-hand end, on the side facing the front"
+            },
+            "to": {
+              "on": "mainboard",
+              "label": "PWR 1, rear edge, right of the middle"
+            }
+          },
+          "_source": {
+            "where": "row 30",
+            "rule": "cell.name"
+          }
+        }
+      ],
+      "_review": {
+        "from": "suggested",
+        "confirmed": true
+      }
+    },
+    {
+      "id": "step-35",
+      "title": "Network card cable",
+      "items": [
+        {
+          "use": "network-card-cable",
+          "qty": 1,
+          "cable": {
+            "from": {
+              "on": "mainboard",
+              "label": "NIC, rear edge, right-hand end"
+            },
+            "to": {
+              "on": "network-card",
+              "label": "SIDEBAND, front edge of the card"
+            }
+          },
+          "_source": {
+            "where": "row 31",
+            "rule": "cell.name"
+          }
+        }
+      ],
+      "_review": {
+        "from": "suggested",
+        "confirmed": true
+      }
+    },
+    {
+      "id": "step-36",
+      "title": "Lid",
+      "items": [
+        {
+          "use": "lid",
+          "_source": {
+            "where": "row 36",
+            "rule": "cell.name"
+          }
+        },
+        {
+          "use": "screw-m3-x-4-mm-step-36",
+          "qty": 16,
+          "_source": {
+            "where": "row 17",
+            "rule": "cell.name"
+          }
+        }
+      ],
+      "_review": {
+        "from": "suggested",
+        "confirmed": true
+      }
+    }
+  ],
+  "_source": {
+    "notes": 1,
+    "tool": "write@1",
+    "input": "bom",
+    "readAt": "2026-11-14"
+  },
+  "_review": {
+    "state": "ready",
+    "open": 0,
+    "rows": 37,
+    "byNumber": 18,
+    "byName": 6,
+    "byAuthor": 13,
+    "leftOut": 4,
+    "at": "2026-11-14"
+  }
+}

@@ -1,0 +1,40 @@
+{
+  "_how": "Typed by hand from the rule of section 1.13 of the milestone 5 specification, before the code that makes the order existed. Each row is named by its Description in bom-clean. A row counts as matched when the tool finds its part with no question: by its part number, or by a name that is sure.",
+  "fitted": [
+    "Case"
+  ],
+  "steps": [
+    { "slot": 2, "row": "Mainboard", "why": "mainboard; matched by number, peel layer 6" },
+    { "slot": 2, "row": "Mainboard post", "why": "mainboard is its last word with a slot; not matched, so last in the slot" },
+    { "slot": 3, "row": "Processor", "why": "processor comes first in slot 3" },
+    { "slot": 3, "row": "Heatsink", "why": "heatsink comes second in slot 3" },
+    { "slot": 3, "row": "Thermal paste", "why": "paste comes third in slot 3" },
+    { "slot": 4, "row": "Memory module", "why": "memory" },
+    { "slot": 5, "row": "Drive cage", "why": "cage is its last word with a slot; matched by name, peel layer 4" },
+    { "slot": 5, "row": "Cradle for the network card", "why": "cradle; not matched" },
+    { "slot": 6, "row": "GPU module", "why": "gpu; matched by number, peel layer 3" },
+    { "slot": 6, "row": "Side bracket for the GPU board", "why": "gpu is its last word with a slot; not matched; row 8 of the file" },
+    { "slot": 6, "row": "GPU board", "why": "gpu; not matched; row 28 of the file" },
+    { "slot": 7, "row": "Power board", "why": "power; matched by number, peel layer 6" },
+    { "slot": 7, "row": "Drive board", "why": "drive; matched by number, peel layer 5" },
+    { "slot": 7, "row": "Fan", "why": "fan; matched by number, peel layer 3" },
+    { "slot": 7, "row": "Drive", "why": "drive; matched by number, peel layer 1; row 32 of the file" },
+    { "slot": 7, "row": "Power supply", "why": "power supply; matched by number, peel layer 1; row 33 of the file" },
+    { "slot": 7, "row": "Fan wall", "why": "fan; not matched" },
+    { "slot": 8, "row": "Screw M3 x 4 mm", "why": "a fastener stays one row in slot 8; matched by number, highest peel layer of its parts is 4" },
+    { "slot": 8, "row": "Front panel", "why": "no word with a slot, and FRONT-BEZEL has none; peel layer 2" },
+    { "slot": 8, "row": "Lifting handle", "why": "no slot word; matched by name, peel layer 1; row 4 of the file" },
+    { "slot": 8, "row": "Network card", "why": "no slot word; matched by number, peel layer 1; row 10 of the file" },
+    { "slot": 8, "row": "Rack rail", "why": "no slot word; not matched; row 3" },
+    { "slot": 8, "row": "Orange tab at the front left corner", "why": "no slot word; not matched; row 6" },
+    { "slot": 8, "row": "Small block on the floor (it has no name in the CAD file)", "why": "no slot word; not matched; row 7" },
+    { "slot": 8, "row": "Corner air guide", "why": "no slot word; not matched; row 17" },
+    { "slot": 8, "row": "Air cover", "why": "no slot word (cover alone is not one); not matched; row 27" },
+    { "slot": 9, "row": "GPU power cable", "why": "a cable; matched by number, peel layer 4" },
+    { "slot": 9, "row": "Drive data cable", "why": "a cable; matched by number, peel layer 3; row 23" },
+    { "slot": 9, "row": "Fan cable", "why": "a cable; matched by name, peel layer 3; row 24" },
+    { "slot": 9, "row": "Mainboard power cable", "why": "a cable; its number is not in the model; row 25" },
+    { "slot": 9, "row": "Network card cable", "why": "a cable; not matched; row 26" },
+    { "slot": 10, "row": "Lid", "why": "lid" }
+  ]
+}

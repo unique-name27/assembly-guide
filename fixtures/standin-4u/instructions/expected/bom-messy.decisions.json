@@ -1,0 +1,527 @@
+[
+  {
+    "type": "fitted-ok"
+  },
+  {
+    "type": "bind",
+    "row": "r:csv!4",
+    "kind": "k:name|CHASSIS-TUB|g0000"
+  },
+  {
+    "type": "bind",
+    "row": "r:csv!5",
+    "kind": "k:name|STANDOFF-M3X8|g0010"
+  },
+  {
+    "type": "yes",
+    "row": "r:csv!6"
+  },
+  {
+    "type": "bind",
+    "row": "r:csv!9",
+    "kind": "k:name|ORIENTATION-TAB|g0009"
+  },
+  {
+    "type": "bind",
+    "row": "r:csv!10",
+    "kind": "k:none|g0008"
+  },
+  {
+    "type": "bind",
+    "row": "r:csv!11",
+    "kind": "k:name|BRACKET|g0006"
+  },
+  {
+    "type": "bind",
+    "row": "r:csv!12",
+    "kind": "k:name|BRACKET|g0007"
+  },
+  {
+    "type": "bind",
+    "row": "r:csv!8",
+    "kind": "k:pn|MCP-210-41808-0B",
+    "pn": "model"
+  },
+  {
+    "type": "use-all",
+    "row": "r:csv!27"
+  },
+  {
+    "type": "use-all",
+    "row": "r:csv!21"
+  },
+  {
+    "type": "remove-step",
+    "step": "step-26"
+  },
+  {
+    "type": "remove-step",
+    "step": "step-27"
+  },
+  {
+    "type": "remove-step",
+    "step": "step-30"
+  },
+  {
+    "type": "remove-step",
+    "step": "step-18"
+  },
+  {
+    "type": "bind",
+    "row": "r:csv!20",
+    "kind": "k:name|FAN-CAGE|g0022"
+  },
+  {
+    "type": "bind-group",
+    "row": "r:csv!22",
+    "group": "standin-4u#0/air-duct#0"
+  },
+  {
+    "type": "yes",
+    "row": "r:csv!32"
+  },
+  {
+    "type": "bind",
+    "row": "r:csv!33",
+    "kind": "k:name|GPU-BASEBOARD|g0024"
+  },
+  {
+    "type": "yes",
+    "row": "r:csv!36"
+  },
+  {
+    "type": "no-shape",
+    "row": "r:csv!25",
+    "qty": 1,
+    "unit": "syringe"
+  },
+  {
+    "type": "step-at",
+    "step": "step-5",
+    "rows": [
+      "r:csv!24"
+    ]
+  },
+  {
+    "type": "cable-end",
+    "row": "r:csv!28",
+    "side": "from",
+    "on": "r:csv!23",
+    "label": "DATA 1, front edge, right-hand end"
+  },
+  {
+    "type": "cable-end",
+    "row": "r:csv!28",
+    "side": "to",
+    "on": "r:csv!16",
+    "label": "DATA, right-hand end, facing the side of the case"
+  },
+  {
+    "type": "cable-end",
+    "row": "r:csv!29",
+    "side": "from",
+    "on": "r:csv!23",
+    "label": "FAN, front edge, left-hand end"
+  },
+  {
+    "type": "cable-end",
+    "row": "r:csv!29",
+    "side": "to",
+    "on": "r:csv!20",
+    "label": "FAN IN, on the back of the fan wall, left of the middle"
+  },
+  {
+    "type": "no-shape",
+    "row": "r:csv!30",
+    "qty": 1
+  },
+  {
+    "type": "is-cable",
+    "row": "r:csv!30",
+    "value": true
+  },
+  {
+    "type": "cable-end",
+    "row": "r:csv!30",
+    "side": "from",
+    "on": "r:csv!14",
+    "label": "MB PWR, left-hand end, on the side facing the front"
+  },
+  {
+    "type": "cable-end",
+    "row": "r:csv!30",
+    "side": "to",
+    "on": "r:csv!23",
+    "label": "PWR 1, rear edge, right of the middle"
+  },
+  {
+    "type": "no-shape",
+    "row": "r:csv!31",
+    "qty": 1
+  },
+  {
+    "type": "is-cable",
+    "row": "r:csv!31",
+    "value": true
+  },
+  {
+    "type": "cable-end",
+    "row": "r:csv!31",
+    "side": "from",
+    "on": "r:csv!23",
+    "label": "NIC, rear edge, right-hand end"
+  },
+  {
+    "type": "cable-end",
+    "row": "r:csv!31",
+    "side": "to",
+    "on": "r:csv!13",
+    "label": "SIDEBAND, front edge of the card"
+  },
+  {
+    "type": "split-cables",
+    "row": "r:csv!34"
+  },
+  {
+    "type": "pieces",
+    "row": "r:csv!34",
+    "pieces": [
+      "standin-4u#0/gpu-power-0#0"
+    ]
+  },
+  {
+    "type": "pieces",
+    "row": "a:1",
+    "pieces": [
+      "standin-4u#0/gpu-power-1#0"
+    ]
+  },
+  {
+    "type": "cable-end",
+    "row": "r:csv!34",
+    "side": "from",
+    "on": "r:csv!14",
+    "label": "GPU PWR 1, on the side facing the front"
+  },
+  {
+    "type": "cable-end",
+    "row": "r:csv!34",
+    "side": "to",
+    "on": "r:csv!33",
+    "label": "PWR IN 1, front edge, on top"
+  },
+  {
+    "type": "cable-end",
+    "row": "a:1",
+    "side": "from",
+    "on": "r:csv!14",
+    "label": "GPU PWR 2, on the side facing the front"
+  },
+  {
+    "type": "cable-end",
+    "row": "a:1",
+    "side": "to",
+    "on": "r:csv!33",
+    "label": "PWR IN 2, front edge, on top"
+  },
+  {
+    "type": "use-all",
+    "row": "r:csv!17"
+  },
+  {
+    "type": "split-by-holds",
+    "row": "r:csv!17"
+  },
+  {
+    "type": "about",
+    "title": "4U GPU server"
+  },
+  {
+    "type": "title-from-part",
+    "step": "step-1"
+  },
+  {
+    "type": "confirm-step",
+    "step": "step-1",
+    "value": true
+  },
+  {
+    "type": "title-from-part",
+    "step": "step-2"
+  },
+  {
+    "type": "confirm-step",
+    "step": "step-2",
+    "value": true
+  },
+  {
+    "type": "title-from-part",
+    "step": "step-3"
+  },
+  {
+    "type": "confirm-step",
+    "step": "step-3",
+    "value": true
+  },
+  {
+    "type": "title-from-part",
+    "step": "step-4"
+  },
+  {
+    "type": "confirm-step",
+    "step": "step-4",
+    "value": true
+  },
+  {
+    "type": "title-from-part",
+    "step": "step-5"
+  },
+  {
+    "type": "confirm-step",
+    "step": "step-5",
+    "value": true
+  },
+  {
+    "type": "title-from-part",
+    "step": "step-6"
+  },
+  {
+    "type": "confirm-step",
+    "step": "step-6",
+    "value": true
+  },
+  {
+    "type": "title-from-part",
+    "step": "step-7"
+  },
+  {
+    "type": "confirm-step",
+    "step": "step-7",
+    "value": true
+  },
+  {
+    "type": "title-from-part",
+    "step": "step-8"
+  },
+  {
+    "type": "confirm-step",
+    "step": "step-8",
+    "value": true
+  },
+  {
+    "type": "title-from-part",
+    "step": "step-9"
+  },
+  {
+    "type": "confirm-step",
+    "step": "step-9",
+    "value": true
+  },
+  {
+    "type": "title-from-part",
+    "step": "step-10"
+  },
+  {
+    "type": "confirm-step",
+    "step": "step-10",
+    "value": true
+  },
+  {
+    "type": "title-from-part",
+    "step": "step-11"
+  },
+  {
+    "type": "confirm-step",
+    "step": "step-11",
+    "value": true
+  },
+  {
+    "type": "title-from-part",
+    "step": "step-12"
+  },
+  {
+    "type": "confirm-step",
+    "step": "step-12",
+    "value": true
+  },
+  {
+    "type": "title-from-part",
+    "step": "step-13"
+  },
+  {
+    "type": "confirm-step",
+    "step": "step-13",
+    "value": true
+  },
+  {
+    "type": "title-from-part",
+    "step": "step-14"
+  },
+  {
+    "type": "confirm-step",
+    "step": "step-14",
+    "value": true
+  },
+  {
+    "type": "title-from-part",
+    "step": "step-15"
+  },
+  {
+    "type": "confirm-step",
+    "step": "step-15",
+    "value": true
+  },
+  {
+    "type": "title-from-part",
+    "step": "step-16"
+  },
+  {
+    "type": "confirm-step",
+    "step": "step-16",
+    "value": true
+  },
+  {
+    "type": "title-from-part",
+    "step": "step-17"
+  },
+  {
+    "type": "confirm-step",
+    "step": "step-17",
+    "value": true
+  },
+  {
+    "type": "title-from-part",
+    "step": "step-19"
+  },
+  {
+    "type": "confirm-step",
+    "step": "step-19",
+    "value": true
+  },
+  {
+    "type": "title-from-part",
+    "step": "step-20"
+  },
+  {
+    "type": "confirm-step",
+    "step": "step-20",
+    "value": true
+  },
+  {
+    "type": "title-from-part",
+    "step": "step-21"
+  },
+  {
+    "type": "confirm-step",
+    "step": "step-21",
+    "value": true
+  },
+  {
+    "type": "title-from-part",
+    "step": "step-22"
+  },
+  {
+    "type": "confirm-step",
+    "step": "step-22",
+    "value": true
+  },
+  {
+    "type": "title-from-part",
+    "step": "step-23"
+  },
+  {
+    "type": "confirm-step",
+    "step": "step-23",
+    "value": true
+  },
+  {
+    "type": "title-from-part",
+    "step": "step-24"
+  },
+  {
+    "type": "confirm-step",
+    "step": "step-24",
+    "value": true
+  },
+  {
+    "type": "title-from-part",
+    "step": "step-25"
+  },
+  {
+    "type": "confirm-step",
+    "step": "step-25",
+    "value": true
+  },
+  {
+    "type": "title-from-part",
+    "step": "step-28"
+  },
+  {
+    "type": "confirm-step",
+    "step": "step-28",
+    "value": true
+  },
+  {
+    "type": "title-from-part",
+    "step": "step-29"
+  },
+  {
+    "type": "confirm-step",
+    "step": "step-29",
+    "value": true
+  },
+  {
+    "type": "title-from-part",
+    "step": "step-31"
+  },
+  {
+    "type": "confirm-step",
+    "step": "step-31",
+    "value": true
+  },
+  {
+    "type": "title-from-part",
+    "step": "step-32"
+  },
+  {
+    "type": "confirm-step",
+    "step": "step-32",
+    "value": true
+  },
+  {
+    "type": "title-from-part",
+    "step": "step-33"
+  },
+  {
+    "type": "confirm-step",
+    "step": "step-33",
+    "value": true
+  },
+  {
+    "type": "title-from-part",
+    "step": "step-34"
+  },
+  {
+    "type": "confirm-step",
+    "step": "step-34",
+    "value": true
+  },
+  {
+    "type": "title-from-part",
+    "step": "step-35"
+  },
+  {
+    "type": "confirm-step",
+    "step": "step-35",
+    "value": true
+  },
+  {
+    "type": "title-from-part",
+    "step": "step-36"
+  },
+  {
+    "type": "confirm-step",
+    "step": "step-36",
+    "value": true
+  }
+]

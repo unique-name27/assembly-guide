@@ -1,0 +1,235 @@
+[
+  {
+    "type": "set-qty",
+    "row": "p:11#2",
+    "qty": 9
+  },
+  {
+    "type": "yes",
+    "row": "p:11#2"
+  },
+  {
+    "type": "pieces",
+    "row": "p:11#2",
+    "pieces": [
+      "standin-4u#0/screw-20#0",
+      "standin-4u#0/screw-17#0",
+      "standin-4u#0/screw-23#0",
+      "standin-4u#0/screw-19#0",
+      "standin-4u#0/screw-21#0",
+      "standin-4u#0/screw-16#0",
+      "standin-4u#0/screw-24#0",
+      "standin-4u#0/screw-18#0",
+      "standin-4u#0/screw-22#0"
+    ],
+    "ordered": true
+  },
+  {
+    "type": "answer",
+    "code": "STEP_REFERS",
+    "about": "f:seat-both-processors:0"
+  },
+  {
+    "type": "no-shape",
+    "row": "p:21#1",
+    "qty": 1
+  },
+  {
+    "type": "bind",
+    "row": "p:28#1",
+    "kind": "k:pn|M321R8GA0BB0-CQKZJ",
+    "pn": "model"
+  },
+  {
+    "type": "use-all",
+    "row": "p:28#1"
+  },
+  {
+    "type": "cable-end",
+    "row": "p:34#1",
+    "side": "to",
+    "on": {
+      "part": "k:pn|BPN-NVME5-208N",
+      "name": "Drive board"
+    },
+    "label": "DATA, right-hand end, facing the side of the case"
+  },
+  {
+    "type": "cable-end",
+    "row": "p:36#1",
+    "side": "to",
+    "on": {
+      "part": "k:name|FAN-CAGE|g0022",
+      "name": "Fan wall"
+    },
+    "label": "FAN IN, on the back of the fan wall, left of the middle"
+  },
+  {
+    "type": "no-shape",
+    "row": "p:38#1",
+    "qty": 1
+  },
+  {
+    "type": "cable-end",
+    "row": "p:38#1",
+    "side": "from",
+    "on": {
+      "part": "k:pn|PDB-4U8G-R2",
+      "name": "Power board"
+    },
+    "label": "MB PWR, left-hand end, on the side facing the front"
+  },
+  {
+    "type": "no-shape",
+    "row": "p:38#2",
+    "qty": 1
+  },
+  {
+    "type": "cable-end",
+    "row": "p:38#2",
+    "side": "to",
+    "on": {
+      "part": "k:pn|MCX623106AN-CDAT",
+      "name": "Network card"
+    },
+    "label": "SIDEBAND, front edge of the card"
+  },
+  {
+    "type": "yes",
+    "row": "p:43#1"
+  },
+  {
+    "type": "bind",
+    "row": "p:46#1",
+    "kind": "k:name|GPU-BASEBOARD|g0024"
+  },
+  {
+    "type": "pieces",
+    "row": "p:46#2",
+    "pieces": [
+      "standin-4u#0/gpu-power-0#0"
+    ]
+  },
+  {
+    "type": "pieces",
+    "row": "p:46#3",
+    "pieces": [
+      "standin-4u#0/gpu-power-1#0"
+    ]
+  },
+  {
+    "type": "yes",
+    "row": "p:57#1"
+  },
+  {
+    "type": "yes",
+    "row": "p:57#2"
+  },
+  {
+    "type": "torque",
+    "step": "close-lid-and-fit",
+    "index": 0,
+    "value": {
+      "value": 0.6,
+      "unit": "Nm",
+      "row": "p:57#2"
+    }
+  },
+  {
+    "type": "bind",
+    "row": "p:62#1",
+    "kind": "k:pn|MZWLO1T9HCJR-00A07"
+  },
+  {
+    "type": "yes",
+    "row": "p:67#1"
+  },
+  {
+    "type": "callout-place",
+    "key": "do-not-plug-in",
+    "step": "slide-in-four-power"
+  },
+  {
+    "type": "answer",
+    "code": "MENTIONED",
+    "about": "k:name|BRACKET|g0006|lower-gpu-board-and"
+  },
+  {
+    "type": "answer",
+    "code": "MENTIONED",
+    "about": "k:name|BRACKET|g0007|lower-gpu-board-and"
+  },
+  {
+    "type": "rest-fitted"
+  },
+  {
+    "type": "confirm-step",
+    "step": "lower-mainboard-onto-its",
+    "value": true
+  },
+  {
+    "type": "confirm-step",
+    "step": "seat-both-processors",
+    "value": true
+  },
+  {
+    "type": "confirm-step",
+    "step": "put-thermal-paste-on",
+    "value": true
+  },
+  {
+    "type": "confirm-step",
+    "step": "fit-both-heatsinks",
+    "value": true
+  },
+  {
+    "type": "confirm-step",
+    "step": "push-in-12-memory",
+    "value": true
+  },
+  {
+    "type": "confirm-step",
+    "step": "connect-drive-data-cable",
+    "value": true
+  },
+  {
+    "type": "confirm-step",
+    "step": "connect-fan-cable",
+    "value": true
+  },
+  {
+    "type": "confirm-step",
+    "step": "connect-two-cables-that",
+    "value": true
+  },
+  {
+    "type": "confirm-step",
+    "step": "fit-air-cover-over",
+    "value": true
+  },
+  {
+    "type": "confirm-step",
+    "step": "lower-gpu-board-and",
+    "value": true
+  },
+  {
+    "type": "confirm-step",
+    "step": "push-in-eight-gpu",
+    "value": true
+  },
+  {
+    "type": "confirm-step",
+    "step": "close-lid-and-fit",
+    "value": true
+  },
+  {
+    "type": "confirm-step",
+    "step": "slide-in-eight-drives",
+    "value": true
+  },
+  {
+    "type": "confirm-step",
+    "step": "slide-in-four-power",
+    "value": true
+  }
+]

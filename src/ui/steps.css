@@ -1,0 +1,1831 @@
+/*
+ * Styling for building step by step: the way in ("Build it step by step" and the start card), the
+ * step panel and its card, the slider "This step", and the dialogs (Steps, Kit, Find, More).
+ * It comes after app.css and uses the same custom properties, so every look restyles it too.
+ *
+ * Two layouts, chosen by the page (html[data-steps], see App.tsx and state.ts):
+ *   side      the step panel is a column beside the picture (a wide window, or a narrower one that
+ *             is wider than it is tall: a phone held sideways)
+ *   stacked   the step panel is a card under the picture (a phone held upright)
+ *
+ * Nothing here says anything by colour alone: a warning, a caution and a note differ by their word
+ * and the shape of their mark; a control that has nothing to do has a dashed edge and its reason in
+ * words; the chosen row of a list has a bar and heavier words.
+ */
+
+h3,
+ol {
+  margin: 0;
+}
+
+.soft {
+  color: var(--ink-soft);
+  font-weight: 400;
+}
+
+/* ---- Buttons of the step panel and the dialogs ---- */
+
+:where(.step-panel, .dialog, .peek, .view-pad-inline) button {
+  min-width: var(--target);
+  min-height: var(--target);
+  padding: 0 12px;
+  background: none;
+  border: 1px solid var(--button-line);
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+:where(.step-panel, .dialog, .peek) button:hover {
+  background: var(--surface-2);
+}
+
+/* The one to press next: filled. */
+:where(.step-panel, .dialog, .panel) button.primary,
+.build-open {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--surface);
+  font-weight: 700;
+}
+
+:where(.step-panel, .dialog, .panel) button.primary:hover,
+.build-open:hover {
+  background: var(--accent);
+  filter: brightness(1.12);
+}
+
+/* The ring of a filled button sits outside it, where it shows against the panel. */
+button.primary:focus-visible,
+.build-open:focus-visible {
+  outline-offset: 2px;
+}
+
+/* A control with nothing to do stays where it is: a dashed edge, softer words, and its reason in words beside it. */
+:where(.step-panel, .dialog, .dock) [aria-disabled='true'] {
+  cursor: default;
+}
+
+:where(.step-panel, .dialog) button[aria-disabled='true'] {
+  background: none;
+  border: 1px dashed var(--button-line);
+  color: var(--ink-soft);
+  font-weight: 600;
+  filter: none;
+}
+
+/* ---- The way in: the button in the panel head, and the start card ---- */
+
+.build-open {
+  display: block;
+  width: 100%;
+  min-height: var(--target);
+  margin-top: 10px;
+  padding: 0 12px;
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.start {
+  display: grid;
+  gap: 10px;
+  padding: 12px 16px 14px;
+}
+
+.start-title {
+  font-size: 1.2rem;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.start-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+}
+
+.start-facts div {
+  display: flex;
+  gap: 6px;
+}
+
+.start-facts dt {
+  color: var(--ink-soft);
+}
+
+.start-facts dd {
+  font-weight: 650;
+}
+
+.start h3 {
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.start-tools {
+  padding-left: 18px;
+}
+
+.start-fitted summary {
+  display: flex;
+  align-items: center;
+  min-height: var(--target);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.start-fitted ul {
+  padding: 0 0 4px 18px;
+  columns: 2;
+  column-gap: 24px;
+  font-size: 0.9rem;
+}
+
+.start-note {
+  padding: 8px 10px;
+  background: var(--warn-bg);
+  border: 1px solid var(--warn-ink);
+  border-radius: 8px;
+}
+
+.start-actions {
+  display: grid;
+  gap: 6px;
+}
+
+.start-actions button {
+  min-height: 48px;
+  padding: 4px 12px;
+  font-weight: 650;
+}
+
+/* ---- The step panel ---- */
+
+.step-panel {
+  position: fixed;
+  left: var(--edge);
+  top: var(--edge);
+  bottom: var(--edge);
+  width: var(--panel-width);
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+
+.step-head {
+  flex: none;
+  padding: 10px 10px 8px;
+  border-bottom: 1px solid var(--line);
+}
+
+.step-guide {
+  padding: 0 2px;
+  font-size: 1.1rem;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.step-progress {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 4px 2px 8px;
+  font-size: 0.9rem;
+  font-weight: 650;
+}
+
+.step-progress p {
+  flex: none;
+  white-space: nowrap;
+}
+
+.step-progress progress {
+  flex: 1;
+  min-width: 40px;
+  height: 8px;
+  accent-color: var(--accent);
+}
+
+/*
+ * The step's title, on one line beside the step count, while the card is scrolled so that its own
+ * title is out of sight above it (a short card starts at its first warning: see cardStart.ts and
+ * StepPanel.tsx). Cut with "..." where the line ends. The bar gives it its room: the count beside
+ * it says the same in words (the bar stays in the page for a screen reader).
+ */
+.step-progress .step-head-title {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.step-progress progress[data-short='true'] {
+  position: absolute;
+  width: 1px;
+  min-width: 0;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.step-menu {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+}
+
+.step-menu button {
+  padding: 0 4px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* Looking at another step than the saved place. */
+.peek {
+  flex: none;
+  padding: 7px 10px 8px;
+  background: var(--accent-soft);
+  border-bottom: 1px solid var(--line);
+  font-size: 0.9rem;
+}
+
+.peek-notice {
+  font-weight: 600;
+}
+
+.peek-notice + .peek-words {
+  margin-top: 4px;
+}
+
+/* Always side by side; in a narrow panel their words take two lines. */
+.peek-actions {
+  display: flex;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.peek-actions button {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 2px 6px;
+  background: var(--surface);
+  font-size: 0.9rem;
+  font-weight: 600;
+  line-height: 1.15;
+}
+
+/* ---- The step card: one scrolling area ---- */
+
+.step-card {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 8px 10px 0;
+  font-size: 0.9rem;
+  line-height: 1.35;
+}
+
+/* The room under the last line is a piece of the content, not padding: the band with the tool and the torque then rests flush with the bottom edge. */
+.step-card::after {
+  content: '';
+  display: block;
+  height: 10px;
+}
+
+.step-card:focus-visible {
+  outline-offset: -3px;
+}
+
+.callouts {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+/* A warning: its word and mark on the left, "I have read this" on the right, the text under both. */
+.callout {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  column-gap: 8px;
+  padding: 5px 6px 7px 8px;
+  background: var(--surface-2);
+  border: 1px solid var(--ink-soft);
+  border-left-width: 5px;
+  border-radius: 8px;
+}
+
+.callout {
+  --mark: var(--ink-soft);
+}
+
+.callout[data-level='warning'] {
+  --mark: var(--fail-ink);
+  background: var(--fail-bg);
+  border-color: var(--fail-ink);
+}
+
+.callout[data-level='caution'] {
+  --mark: var(--warn-ink);
+  background: var(--warn-bg);
+  border-color: var(--warn-ink);
+  border-left-style: double;
+}
+
+.callout-heading {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--mark);
+  font-size: 0.9rem;
+  font-weight: 800;
+}
+
+/* The mark: a triangle for a warning, a disc for a caution, a square for a note. */
+.callout-mark {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  background: var(--mark);
+  color: var(--surface);
+  border-radius: 3px;
+  font-size: 0.72rem;
+  font-weight: 900;
+  line-height: 1;
+}
+
+.callout[data-level='warning'] .callout-mark {
+  width: 20px;
+  padding-top: 5px;
+  border-radius: 0;
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+}
+
+.callout[data-level='caution'] .callout-mark {
+  border-radius: 50%;
+}
+
+.callout-ack {
+  grid-column: 2;
+  grid-row: 1;
+  padding: 0 10px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.callout-text {
+  grid-column: 1 / -1;
+  margin-top: 3px;
+}
+
+/* A caution or a note is one run of words: its name, then its text. */
+.callout:not([data-level='warning']) {
+  display: block;
+  padding: 5px 8px 6px;
+}
+
+.callout:not([data-level='warning']) .callout-heading {
+  display: inline-flex;
+  margin-right: 6px;
+  vertical-align: bottom;
+}
+
+.callout:not([data-level='warning']) .callout-text {
+  display: inline;
+}
+
+/*
+ * Next was pressed before this warning was confirmed: it is pointed at. The keyboard is on its
+ * heading (which shows the ring), and the box gets a second edge, drawn outside it so that nothing
+ * in the card moves. The sentence that says what to do is just above Back, the play button and Next.
+ */
+.callout[data-nudged='true'] {
+  outline: 2px solid var(--fail-ink);
+  outline-offset: 1px;
+}
+
+.step-title {
+  margin: 2px 0 6px;
+  font-size: 1.05rem;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.step-title:focus-visible {
+  outline-offset: 3px;
+}
+
+/* The facts: each is its name and then its words on the same line, which keeps the tool and the torque in view. */
+.step-facts {
+  display: grid;
+  gap: 4px;
+  margin: 0 0 8px;
+}
+
+.fact dt {
+  display: inline;
+  margin-right: 6px;
+  font-weight: 750;
+}
+
+.fact dd,
+.fact ul,
+.fact li {
+  display: inline;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fact li + li::before {
+  content: '; ';
+}
+
+.need-what {
+  font-weight: 600;
+}
+
+/*
+ * The tool and the torque: a band of their own. On a card too short to show it, it rests along the
+ * bottom edge of the card (over whatever is under it) until the card is scrolled to where it belongs.
+ */
+.facts-key {
+  margin-left: -10px;
+  margin-right: -10px;
+  padding: 4px 10px 5px;
+  background: var(--surface-2);
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+
+.step-card[data-pin='true'] .facts-key {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  /* A soft edge above it, so that what it rests over reads as passing under it. */
+  box-shadow: 0 -8px 8px -8px rgb(0 0 0 / 28%);
+}
+
+.step-card[data-pin='true'] {
+  scroll-padding-bottom: calc(var(--band, 64px) + 6px);
+}
+
+/*
+ * What shows above the resting band ends on a whole line: when the band's top edge would cut a
+ * line of letters (or a button) through the middle, a strip of the card's own colour covers that
+ * line, from its top down to the band (--band-lift, measured by the card when it is put at its
+ * start: see StepCard.tsx). The soft edge then sits on top of the strip.
+ */
+/*
+ * The same at the card's own bottom edge, when the card has more to read than it shows and no band
+ * rests there: a piece of no height keeps to the bottom edge and carries the cover (--foot-lift).
+ */
+.step-card-foot {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  height: 0;
+  margin: 0 -10px;
+}
+
+.step-card-foot::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: var(--foot-lift, 0px);
+  background: var(--surface);
+  box-shadow: 0 -8px 8px -8px rgb(0 0 0 / 28%);
+}
+
+.step-card[data-pin='true'] .facts-key::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 100%;
+  height: var(--band-lift, 0px);
+  background: var(--surface);
+  box-shadow: 0 -8px 8px -8px rgb(0 0 0 / 28%);
+}
+
+/* A cable: "A From" and "B To", each on its own line. */
+.fact.cable-ends {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 3px 8px;
+  align-items: baseline;
+}
+
+.fact.cable-ends dt {
+  margin: 0;
+  white-space: nowrap;
+}
+
+.fact.cable-ends .cable-name {
+  grid-column: 1 / -1;
+}
+
+.end-mark {
+  display: inline-grid;
+  place-items: center;
+  /* Room for "A", and for "1A" when a step has several cables. */
+  min-width: 18px;
+  height: 18px;
+  padding: 0 2px;
+  margin-right: 5px;
+  border: 2px solid var(--ink);
+  font-size: 0.72rem;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.end-mark[data-end='a'] {
+  border-radius: 9px;
+}
+
+.step-text {
+  margin: 0 0 8px;
+}
+
+.step-checks {
+  min-width: 0;
+  margin: 0;
+  padding: 6px 0 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+}
+
+.step-checks legend,
+.more-settings legend {
+  padding: 0;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.check-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: var(--target);
+  padding: 4px 0;
+  cursor: pointer;
+}
+
+/*
+ * A tick box is drawn here, not by the browser: an empty box is a clear square with an edge that
+ * stands out on the panel in every look, and a ticked one is filled and holds a tick. (The
+ * browser's own box is a filled dark square in a dark look, which reads as ticked or switched off.)
+ */
+.check-row input {
+  flex: none;
+  display: grid;
+  place-content: center;
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  appearance: none;
+  border: 2px solid var(--field-line);
+  border-radius: 4px;
+  background: transparent;
+  cursor: pointer;
+  /* When the Tab key brings the keyboard to a box, its whole row is brought into view, not only the box. */
+  scroll-margin-block: 12px;
+}
+
+.check-row input::before {
+  content: '';
+  width: 12px;
+  height: 7px;
+  border-left: 3px solid var(--surface);
+  border-bottom: 3px solid var(--surface);
+  transform: translateY(-2px) rotate(-45deg);
+  visibility: hidden;
+}
+
+.check-row input:checked {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+.check-row input:checked::before {
+  visibility: visible;
+}
+
+.done {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+}
+
+/* ---- Back, the play button, Next: always here, always this size ---- */
+
+.step-nav {
+  flex: none;
+  padding: 6px 10px 10px;
+  border-top: 1px solid var(--line);
+}
+
+/*
+ * Shown when Next was pressed before a warning was confirmed: the sentence, and beside it the one
+ * way on without reading. A row of its own just above the three buttons (which keep their place),
+ * and not in the card: the card stays as it was, with the warning, the tool and the torque in view.
+ * It is marked as the warning is (the same edge and mark), and says what it is in words.
+ */
+.step-nudge {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+  padding: 3px 3px 3px 8px;
+  background: var(--fail-bg);
+  border: 1px solid var(--fail-ink);
+  border-left-width: 5px;
+  border-radius: 8px;
+  font-size: 0.8rem;
+  font-weight: 650;
+  line-height: 1.25;
+}
+
+/* "Skip this step" on two lines: the sentence beside it keeps the width, so the row stays low. */
+.step-nudge button {
+  width: 5.4rem;
+  padding: 2px 6px;
+  background: var(--surface);
+  font-size: 0.9rem;
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.step-why {
+  padding: 0 2px 5px;
+  color: var(--ink-soft);
+  font-size: 0.8rem;
+  line-height: 1.25;
+}
+
+.step-why:empty {
+  display: none;
+}
+
+.step-nav-row {
+  display: grid;
+  grid-template-columns: 72px 104px minmax(0, 1fr);
+  gap: 6px;
+}
+
+.step-nav-row button {
+  min-width: 0;
+  height: 48px;
+  padding: 0 4px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* ---- The dock while building: the slider "This step", "Frame this step", "Move view" ---- */
+
+.step-scrub input[aria-disabled='true'] {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.dock .step-frame {
+  font-weight: 600;
+}
+
+/* The slider and its two buttons share one row whenever they fit. */
+html[data-mode='build'] .dock .explode-slide {
+  flex: 1 1 150px;
+}
+
+html[data-mode='build'] .dock-main > button {
+  flex: 0 1 auto;
+}
+
+/* ---- Dialogs ---- */
+
+.dialog {
+  position: fixed;
+  inset: 0 0 0 var(--free-left);
+  width: min(460px, calc(100vw - var(--free-left) - var(--edge) * 2));
+  max-width: none;
+  max-height: calc(100dvh - var(--edge) * 2);
+  margin: auto;
+  padding: 0;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+
+.dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+/* Light enough that the picture and the step card stay readable behind it. */
+.dialog::backdrop {
+  background: rgb(0 0 0 / 22%);
+}
+
+.dialog-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 6px 6px 16px;
+  border-bottom: 1px solid var(--line);
+}
+
+.dialog-head h2 {
+  font-size: 1.05rem;
+  line-height: 1.25;
+}
+
+.dialog-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+}
+
+/* A list that is one Tab stop: Steps and Kit. */
+.pick-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  margin: 0;
+  padding: 4px 6px 8px;
+  list-style: none;
+  scroll-padding: 8px;
+}
+
+.pick-heading h3 {
+  padding: 10px 12px 2px;
+  color: var(--ink-soft);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.pick-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: var(--target);
+  padding: 5px 10px 5px 8px;
+  text-align: left;
+  background: none;
+  border: 0;
+  border-left: 4px solid transparent;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.pick-row:hover {
+  background: var(--surface-2);
+}
+
+.pick-row:focus-visible {
+  outline-offset: -3px;
+}
+
+/* On screen (Steps) or chosen (Kit): a bar, a fill and heavier words. */
+.pick-row[aria-current],
+.pick-row[aria-pressed='true'] {
+  background: var(--accent-soft);
+  border-left-color: var(--accent);
+}
+
+.pick-row[aria-current] .pick-title,
+.pick-row[aria-pressed='true'] .pick-title {
+  font-weight: 750;
+}
+
+.pick-number {
+  flex: none;
+  min-width: 1.7rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.pick-words {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.pick-title {
+  font-weight: 550;
+  overflow-wrap: anywhere;
+}
+
+.pick-status {
+  color: var(--ink-soft);
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}
+
+.kit {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.kit-foot {
+  flex: none;
+  display: grid;
+  gap: 6px;
+  padding: 8px 12px 10px;
+  border-top: 1px solid var(--line);
+}
+
+.kit-chosen {
+  font-size: 0.9rem;
+}
+
+/* More */
+.more {
+  display: grid;
+  gap: 10px;
+  padding: 10px 0 12px;
+}
+
+.more > * {
+  margin: 0 12px;
+}
+
+.more > .look-pick,
+.more > .check {
+  margin: 0;
+}
+
+.more > .look-pick {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+
+.more > .check {
+  max-height: none;
+}
+
+.more-lists {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+}
+
+.more-lists button {
+  font-weight: 650;
+}
+
+.more-settings {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+}
+
+.more-keys h3 {
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.more-keys dl {
+  display: grid;
+  gap: 3px;
+  margin-top: 4px;
+  font-size: 0.9rem;
+}
+
+.more-keys dl div {
+  display: grid;
+  grid-template-columns: 3.2rem 1fr;
+  gap: 8px;
+  align-items: baseline;
+}
+
+.more-keys kbd {
+  display: inline-block;
+  min-width: 1.7rem;
+  padding: 1px 6px;
+  border: 1px solid var(--button-line);
+  border-radius: 5px;
+  font: inherit;
+  font-weight: 700;
+  text-align: center;
+}
+
+.share-box {
+  display: grid;
+  gap: 4px;
+  margin-top: 8px;
+}
+
+.share-box label {
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.share-row {
+  display: flex;
+  gap: 6px;
+}
+
+.share-row input {
+  flex: 1;
+  min-width: 0;
+  min-height: var(--target);
+  padding: 0 10px;
+  background: var(--field);
+  border: 1px solid var(--field-line);
+  border-radius: 8px;
+}
+
+.share-said:empty {
+  display: none;
+}
+
+/* The code is black on white in every look, never scaled down. */
+.share-code {
+  display: block;
+  flex: none;
+  margin-top: 6px;
+  border-radius: 4px;
+}
+
+.more .leave {
+  justify-self: start;
+  font-weight: 650;
+}
+
+/* ================================================================================================
+ * The step panel beside the picture
+ * ============================================================================================== */
+
+/* Not a tall window: the guide's name gives its line to the card (it is the page's title too). */
+@media (max-height: 620px) {
+  html[data-steps='side'] .step-guide {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  html[data-steps='side'] .step-progress {
+    margin-top: 0;
+  }
+}
+
+/* A short window (a phone held sideways): the dock is one row, and the view presets move in with the move buttons. */
+@media (max-height: 480px) {
+  html[data-steps='side'] .dock > .view-bar {
+    display: none;
+  }
+
+  html[data-steps='side'] .view-pad {
+    display: grid;
+    gap: 6px;
+    width: min(100%, 320px);
+    max-height: calc(100dvh - 84px);
+    overflow-y: auto;
+  }
+
+  html[data-steps='side'] .pad-views {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 4px;
+    padding-bottom: 6px;
+    border-bottom: 1px solid var(--line);
+  }
+
+  html[data-steps='side'] .pad-views .fit {
+    margin-left: 0;
+    grid-column: span 2;
+  }
+
+  html[data-steps='side'] .pad-moves {
+    grid-template-columns: repeat(3, 1fr);
+  }
+
+  html[data-steps='side'] .view-pad button {
+    min-width: var(--target);
+    padding: 0 6px;
+  }
+
+  html[data-steps='side'] .step-head {
+    padding: 6px 8px;
+  }
+
+  html[data-steps='side'] .step-progress {
+    margin-bottom: 5px;
+  }
+
+  html[data-steps='side'] .step-nav {
+    padding: 4px 8px 6px;
+  }
+
+  /*
+   * The head is one thin line (which step of how many); "Menu" stands first in the row of Back, the
+   * play button and Next (see StepPanel.tsx). With the head's row of buttons gone the card shows a
+   * warning with its button, the tool and the torque at once, also while the sentence that follows
+   * Next at a warning is on show.
+   */
+  html[data-steps='side'] .step-panel[data-low='true'] .step-head {
+    padding: 5px 10px 4px;
+  }
+
+  html[data-steps='side'] .step-panel[data-low='true'] .step-progress {
+    margin: 0 2px;
+  }
+
+  /* A little less air round the card's first line and under the line of reasons: at 812 x 375 the title then shows with the warning and the band. */
+  html[data-steps='side'] .step-panel[data-low='true'] .step-card {
+    padding-top: 6px;
+  }
+
+  html[data-steps='side'] .step-panel[data-low='true'] .step-why {
+    padding-bottom: 2px;
+  }
+
+  html[data-steps='side'] .step-nav-row[data-menu='true'] {
+    grid-template-columns: 58px 56px 100px minmax(0, 1fr);
+    gap: 5px;
+  }
+
+  /*
+   * While the sentence that follows Next at a warning is on show it says what to do, so the line of
+   * reasons above it is not drawn (it is still in the page for a screen reader, which is told by it
+   * why Back or the play button has nothing to do).
+   */
+  html[data-steps='side'] .step-panel[data-low='true'] .step-nav[data-nudged='true'] .step-why {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+/*
+ * A short window that is also not wide (a phone held sideways, 667 x 375): the panel keeps its full
+ * width while building. In the narrower one a warning takes a line more, and the warning, the tool
+ * and the torque no longer fit the card together.
+ */
+@media (max-height: 480px) and (max-width: 800px) {
+  html[data-steps='side'] {
+    --panel-width: 304px;
+  }
+
+  /*
+   * ...which leaves the dock 32 px less: so that the slider, "Frame this step" and "Move view" still
+   * share one row (a second row costs the picture a fifth of its height here), the two buttons have
+   * less air at their sides, "Move view" does without its small arrow, and the slider may be narrower.
+   */
+  html[data-steps='side'] .dock-main > button {
+    min-width: 0;
+    padding: 0 7px;
+  }
+
+  html[data-steps='side'] .dock .pad-toggle .caret {
+    display: none;
+  }
+
+  html[data-steps='side'] .dock .explode-slide {
+    flex: 1 1 120px;
+    min-width: 120px;
+  }
+
+  /*
+   * The one row follows the room the dock really has beside the panel, not a width of the window:
+   * the slider and the two buttons need 335 px side by side. A dock with less than that (640 x 360:
+   * 312 px) sets the words of its two buttons a little smaller and closer to their edges, so the
+   * three still share the row and the picture keeps its height. The slider keeps its width.
+   */
+  html[data-mode='build'][data-steps='side'] .dock {
+    container: step-dock / inline-size;
+  }
+}
+
+@container step-dock (max-width: 336px) {
+  html[data-mode='build'][data-steps='side'] .dock .dock-main > button {
+    padding: 0 4px;
+    font-size: 0.84rem;
+  }
+}
+
+/*
+ * Narrower than the side-panel layout usually is, but wider than tall (a phone held sideways):
+ * the step panel still stands at the side. The selected part's strip runs along the top of the
+ * picture and the dock along its bottom.
+ */
+@media (max-width: 720px) {
+  html[data-steps='side'] {
+    --free-left: calc(var(--panel-width) + var(--edge) * 2);
+  }
+
+  html[data-steps='side'] .details {
+    position: fixed;
+    top: var(--edge);
+    left: var(--free-left);
+    right: var(--edge);
+    max-height: max(96px, calc(var(--card-floor, 100dvh) - var(--edge) * 2));
+  }
+
+  html[data-steps='side'] .dock {
+    position: fixed;
+    left: var(--free-left);
+    right: var(--edge);
+    bottom: var(--edge);
+    width: auto;
+    transform: none;
+  }
+}
+
+/* ================================================================================================
+ * The step panel under the picture (a phone held upright)
+ * ============================================================================================== */
+
+.build[data-layout='stacked'] {
+  position: fixed;
+  left: var(--edge);
+  right: var(--edge);
+  bottom: var(--edge);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: calc(100dvh - var(--edge) * 2);
+  pointer-events: none; /* the gaps between the pieces still turn the model */
+}
+
+.build[data-layout='stacked'] > * {
+  pointer-events: auto;
+}
+
+/*
+ * As tall as the step needs and no taller than 46% of the window: the picture keeps the rest.
+ * A step whose title, warnings and band with the tool and the torque would not show together in
+ * that may take more, so that they do, without scrolling: exactly as much as shows them
+ * (--panel-need, measured by the card: see StepCard.tsx), and never more than 62% of the window
+ * (what the first step of the stand-in needs while the banner "You are looking at step 1" is on
+ * show above its title, its warning, the tools and the torque).
+ */
+html[data-steps='stacked'] .step-panel {
+  position: relative;
+  left: auto;
+  top: auto;
+  bottom: auto;
+  width: auto;
+  flex: 0 1 auto;
+  min-height: 0;
+  max-height: clamp(46dvh, var(--panel-need, 46dvh), 62dvh);
+}
+
+/*
+ * A small phone (down to 320 x 568, the smallest that is promised): 62% of so short a window does
+ * not show the title, a warning with its button, the tool and the torque together, so there a
+ * step that needs it may take what it needs, as long as a strip of picture is left above it
+ * (96 px less the page's edge). Only the first step of the stand-in needs it: the picture then
+ * keeps about a third of a 360 x 640 window and about a fifth of a 320 x 568 one.
+ */
+@media (max-height: 700px) {
+  html[data-steps='stacked'] .step-panel {
+    max-height: clamp(46dvh, var(--panel-need, 46dvh), max(62dvh, calc(100dvh - 96px)));
+  }
+}
+
+/* While the move buttons are open the card gives way: they are for looking at the picture, so the picture keeps its room. */
+html[data-steps='stacked'] .view-pad-inline ~ .step-panel {
+  max-height: max(34dvh, 15rem);
+}
+
+/* The head is one row: which step, "Move view" and "Menu". */
+html[data-steps='stacked'] .step-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 4px 4px 12px;
+}
+
+html[data-steps='stacked'] .step-guide {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+html[data-steps='stacked'] .step-progress {
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 3px;
+  margin: 0;
+}
+
+html[data-steps='stacked'] .step-progress progress {
+  flex: none;
+  width: 100%;
+  height: 6px;
+}
+
+/*
+ * Under the picture the head is one row with "Move view" and "Menu" in it: beside the step count
+ * there is room for a word or two at most, so the title is not repeated there (the card keeps to
+ * its own rule: its title is whole, or one line up). The bar stays as it is.
+ */
+html[data-steps='stacked'] .step-progress .step-head-title {
+  display: none;
+}
+
+html[data-steps='stacked'] .step-progress progress[data-short='true'] {
+  position: static;
+  width: 100%;
+  height: 6px;
+  overflow: visible;
+  clip-path: none;
+}
+
+html[data-steps='stacked'] .step-menu {
+  display: flex;
+  flex: none;
+  gap: 4px;
+}
+
+html[data-steps='stacked'] .step-menu button {
+  padding: 0 10px;
+}
+
+html[data-steps='stacked'] .step-menu .caret {
+  display: none;
+}
+
+html[data-steps='stacked'] .step-card {
+  padding: 6px 10px 0;
+}
+
+html[data-steps='stacked'] .step-card::after {
+  height: 8px;
+}
+
+/*
+ * The slider sits in the card, just above Back, the play button and Next. Its line of words also
+ * says why Back or the play button has nothing to do, so the card needs no line of its own for that.
+ */
+.step-panel > .step-scrub {
+  flex: none;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 10px;
+  align-items: baseline;
+  min-width: 0;
+  height: auto;
+  margin: 0;
+  padding: 5px 12px 0;
+  border-top: 1px solid var(--line);
+}
+
+.step-panel > .step-scrub label,
+.step-panel > .step-scrub .explode-amount {
+  position: static;
+  line-height: 1.25;
+}
+
+.step-panel > .step-scrub .explode-amount {
+  text-align: right;
+}
+
+/* The slider's box is 44 px high for a finger; its line is in the middle, so the box may reach up under the words above it. */
+.step-panel > .step-scrub input {
+  position: static;
+  grid-column: 1 / -1;
+  width: 100%;
+  margin: -10px 0 -2px;
+}
+
+html[data-steps='stacked'] .callouts {
+  gap: 4px;
+  margin-bottom: 6px;
+}
+
+html[data-steps='stacked'] .step-title {
+  margin: 0 0 4px;
+}
+
+html[data-steps='stacked'] .step-nav {
+  padding: 4px 6px 6px;
+  border-top: 0;
+}
+
+html[data-steps='stacked'] .step-nav-row {
+  grid-template-columns: 88px 116px minmax(0, 1fr);
+}
+
+/* The move buttons: a block of their own above the card, so they never lie over anything. */
+.view-pad-inline {
+  position: relative;
+  right: auto;
+  bottom: auto;
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  width: auto;
+}
+
+.view-pad-inline .pad-views,
+.view-pad-inline .pad-moves {
+  display: contents;
+}
+
+.view-pad-inline button {
+  flex: 1 1 auto;
+  padding: 0 8px;
+}
+
+.view-pad-inline .step-frame {
+  font-weight: 650;
+}
+
+/*
+ * Too short for a card under a picture (a small window zoomed in): the page becomes an ordinary
+ * scrolling column under a strip of picture. Everything can still be reached; nothing else is promised.
+ */
+@media (max-height: 359.98px) {
+  html[data-steps='stacked'] .build {
+    top: 120px;
+    bottom: 0;
+    max-height: none;
+    overflow-y: auto;
+    padding-bottom: var(--edge);
+    pointer-events: auto;
+  }
+
+  /* (Every rule above that gives the panel a height is named here: a taller step and the open move buttons each have one of their own, and would otherwise outrank this and leave the card's words outside its panel.) */
+  html[data-steps='stacked'] .step-panel,
+  html[data-steps='stacked'] .view-pad-inline ~ .step-panel {
+    flex: none;
+    max-height: none;
+    overflow: visible;
+  }
+
+  html[data-steps='stacked'] .step-card {
+    flex: none;
+    overflow: visible;
+  }
+
+  /* The band with the tool and the torque has no bottom edge to rest on here: it stays in its place in the column. */
+  html[data-steps='stacked'] .step-card[data-pin='true'] .facts-key {
+    position: static;
+    box-shadow: none;
+  }
+
+  /* The picture is the strip above the column: its marks stop where the strip does, and never lie over the column. */
+  html[data-steps='stacked'] .picture-marks {
+    bottom: auto;
+    height: 120px;
+  }
+
+  html[data-steps='stacked'] .build > * {
+    flex: none;
+  }
+}
+
+/*
+ * ---- Short, with the panel at the side (a bigger phone held sideways) ----
+ * The way in is a compact button beside the guide's name, not a row of its own, so the parts list
+ * under it keeps two whole rows.
+ */
+@media (min-width: 720.02px) and (max-height: 480px) {
+  .panel-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .panel-head .panel-title {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .build-open {
+    flex: none;
+    width: auto;
+    max-width: 8.6rem;
+    margin: 0;
+    padding: 2px 8px;
+    font-size: 0.82rem;
+    line-height: 1.15;
+  }
+}
+
+/* ---- Narrow windows: the way in is a compact button beside the sheet's handle; dialogs use the whole width ---- */
+
+@media (max-width: 720px) {
+  .build-open {
+    flex: none;
+    width: auto;
+    max-width: 8.6rem;
+    margin: 0;
+    padding: 2px 8px;
+    font-size: 0.82rem;
+    line-height: 1.15;
+  }
+
+  .start-fitted ul {
+    columns: 1;
+  }
+}
+
+/* ---- The marks of a step over the picture: numbers, A and B, "Here" (see PictureMarks.tsx) ---- */
+
+.picture-marks {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.pm {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+  font-family: var(--label-font);
+  font-weight: 800;
+  font-size: 0.8rem;
+  line-height: 1;
+}
+
+.pm[hidden] {
+  display: none;
+}
+
+/* A number or a letter: a badge whose middle sits on the spot. */
+.pm[data-kind='number'],
+.pm[data-kind='end'] {
+  display: grid;
+  grid-auto-flow: column;
+  place-items: center;
+  box-sizing: border-box;
+  min-width: 24px;
+  height: 24px;
+  margin: -12px 0 0 -12px;
+  padding: 0 3px;
+  border: 2px solid var(--label-bg);
+  border-radius: 12px;
+  background: var(--label-ink);
+  color: var(--label-bg);
+  /* A second edge in the other tone, so the badge reads on a light floor and on a black part alike. */
+  box-shadow: 0 0 0 1.5px var(--label-ink);
+}
+
+.pm-tick {
+  display: none;
+  margin-left: 1px;
+  font-size: 0.72rem;
+}
+
+/* Still to do: an open ring. */
+.pm[data-kind='number'][data-state='todo'] {
+  background: color-mix(in srgb, var(--label-ink) 82%, transparent);
+}
+
+/* Going in now: a filled disc, bigger, with a heavier ring. */
+.pm[data-kind='number'][data-state='now'] {
+  min-width: 30px;
+  height: 30px;
+  margin: -15px 0 0 -15px;
+  border-radius: 15px;
+  border-width: 3px;
+  border-color: var(--label-ink);
+  background: var(--label-bg);
+  color: var(--label-ink);
+  box-shadow: 0 0 0 3px var(--label-bg);
+  font-size: 0.92rem;
+}
+
+/* In: the number with a tick, on a quiet plate. */
+.pm[data-kind='number'][data-state='done'] {
+  min-width: 34px;
+  margin-left: -17px;
+  border-style: dashed;
+  border-width: 1.5px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--label-ink) 88%, transparent);
+  font-weight: 700;
+}
+
+.pm[data-kind='number'][data-state='done'] .pm-tick {
+  display: inline;
+}
+
+/* A cable's two ends: A in a circle, B in a square, as on the step card. */
+.pm[data-kind='end'] {
+  min-width: 26px;
+  height: 26px;
+  margin: -13px 0 0 -13px;
+  border-color: var(--label-ink);
+  background: var(--label-bg);
+  color: var(--label-ink);
+  box-shadow: 0 0 0 2px var(--label-bg);
+  font-size: 0.86rem;
+}
+
+.pm[data-kind='end'][data-state='a'] {
+  border-radius: 50%;
+}
+
+.pm[data-kind='end'][data-state='b'] {
+  border-radius: 3px;
+}
+
+/* "Here": four corner brackets round the part, and the word above it. */
+.pm[data-kind='here'] {
+  box-sizing: border-box;
+}
+
+.pm-corner {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  border: 0 solid var(--label-bg);
+  /* The second tone, outside the bracket. */
+  filter: drop-shadow(0 0 1px var(--label-ink)) drop-shadow(0 0 1px var(--label-ink));
+}
+
+.pm-corner[data-corner='tl'] {
+  left: 0;
+  top: 0;
+  border-left-width: 3px;
+  border-top-width: 3px;
+}
+
+.pm-corner[data-corner='tr'] {
+  right: 0;
+  top: 0;
+  border-right-width: 3px;
+  border-top-width: 3px;
+}
+
+.pm-corner[data-corner='bl'] {
+  left: 0;
+  bottom: 0;
+  border-left-width: 3px;
+  border-bottom-width: 3px;
+}
+
+.pm-corner[data-corner='br'] {
+  right: 0;
+  bottom: 0;
+  border-right-width: 3px;
+  border-bottom-width: 3px;
+}
+
+.pm-word {
+  position: absolute;
+  left: 50%;
+  bottom: 100%;
+  transform: translate(-50%, -4px);
+  padding: 3px 8px;
+  border: 2px solid var(--label-edge);
+  border-radius: var(--label-radius);
+  background: var(--label-bg);
+  color: var(--label-ink);
+  font-size: 0.82rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* Behind one of the step's own pieces: a dashed edge, and drawn quieter (the strength is set on the element). */
+.pm[data-kind='number'][data-covered='1'],
+.pm[data-kind='end'][data-covered='1'] {
+  border-style: dashed;
+  box-shadow: none;
+}
+
+/*
+ * Its plate is solid, though: the whole mark is drawn at reduced strength (that is what makes it
+ * quiet), and with a see-through plate as well the digit and the plate both took the colour of
+ * whatever part lay under them, so in the dark looks the digit could not be read. A solid plate
+ * under a digit of the other tone keeps the two at better than 3 to 1 over any part, in every look.
+ */
+.pm[data-kind='number'][data-state='todo'][data-covered='1'],
+.pm[data-kind='number'][data-state='done'][data-covered='1'] {
+  background: var(--label-ink);
+}
+
+/*
+ * In a strip of picture (under 200 px tall: the picture above the card on a small phone; see
+ * MARK_SMALL_UNDER_PX in engine/steps/marks.ts) the numbers are smaller: nine of the usual size
+ * cover most of a board that is 140 px wide there, and lie over one another. Still to do 20 px
+ * across, going in 22 with the heavier ring, in a plate 24 wide; with its ring none is wider than
+ * 26 px, and the viewer keeps them 28 px apart, middle to middle. The digits stay 11.5 px tall.
+ */
+.pm[data-kind='number'][data-small='1'] {
+  min-width: 20px;
+  height: 20px;
+  margin: -10px 0 0 -10px;
+  padding: 0 2px;
+  border-radius: 10px;
+  box-shadow: 0 0 0 1px var(--label-ink);
+  font-size: 0.72rem;
+}
+
+.pm[data-kind='number'][data-small='1'][data-state='now'] {
+  min-width: 22px;
+  height: 22px;
+  margin: -11px 0 0 -11px;
+  border-radius: 11px;
+  border-width: 3px;
+  box-shadow: 0 0 0 1px var(--label-bg);
+  font-size: 0.78rem;
+}
+
+.pm[data-kind='number'][data-small='1'][data-state='done'] {
+  min-width: 24px;
+  margin-left: -12px;
+  border-radius: 5px;
+}
+
+.pm[data-kind='number'][data-small='1'] .pm-tick {
+  margin-left: 0;
+  font-size: 0.62rem;
+}
+
+.pm[data-kind='number'][data-small='1'][data-covered='1'] {
+  box-shadow: none;
+}
+
+/* A mark that stands off its spot: a leader back to a dot on the spot, in both tones. */
+.pm-leader {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  height: 2px;
+  background: var(--label-ink);
+  outline: 1px solid var(--label-bg);
+  transform-origin: 0 0;
+}
+
+.pm-dot {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 7px;
+  height: 7px;
+  border: 1.5px solid var(--label-bg);
+  border-radius: 50%;
+  background: var(--label-ink);
+}
+
+.pm-leader[hidden],
+.pm-dot[hidden] {
+  display: none;
+}
+
+/* The ends of a cable when a step has several: "1A" needs a little more room than "A". */
+.pm[data-kind='end'] {
+  padding: 0 4px;
+  white-space: nowrap;
+}
+
+.pm[data-kind='end'][data-state='a'] {
+  border-radius: 13px;
+}
+
+/* The bearing: which way the front of the machine is, while neither word on the floor is in the picture. */
+.bearing {
+  position: fixed;
+  left: 0;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 2px 4px 2px 9px;
+  border: 2px solid var(--label-edge);
+  border-radius: var(--label-radius);
+  background: var(--label-bg);
+  color: var(--label-ink);
+  font-family: var(--label-font);
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  line-height: 1;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.bearing[hidden],
+.bearing-seen[hidden] {
+  display: none;
+}
+
+.bearing-way {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+/* Seen from the rear: said in words under the arrow, in ordinary letters. */
+.bearing[data-end='rear'] {
+  padding: 2px 9px 5px;
+}
+
+.bearing-seen {
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+
+/*
+ * In a strip of picture (a small phone: under about 200 px tall) the two lines would lie over most
+ * of the model. The tag is then the one line of words; the word FRONT and its arrow are not drawn.
+ */
+.bearing[data-end='rear'][data-short='1'] {
+  padding: 2px 8px 3px;
+  white-space: nowrap;
+}
+
+.bearing[data-end='rear'][data-short='1'] .bearing-way {
+  display: none;
+}
+
+.bearing-arrow {
+  flex: none;
+  fill: none;
+  stroke: var(--label-ink);
+  stroke-width: 2.6px;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* ================================================================================================
+ * "Write the steps": what is on the page before the mode's own code has loaded
+ * (everything else of the mode is styled by ui/write/write.css, which loads with it)
+ * ============================================================================================== */
+
+/* ---- The way in, in the Look-around panel ---- */
+
+.write-way {
+  display: grid;
+  gap: 6px;
+  padding: 8px 12px 12px;
+}
+
+.write-way p {
+  margin: 0;
+  color: var(--ink-soft);
+}
+
+/* At the end of "Guide check": it scrolls with the section's words. */
+.check .write-way {
+  padding: 2px 16px 12px;
+}
+
+.write-way button {
+  min-height: var(--target);
+  padding: 0 12px;
+  font-weight: 650;
+  background: none;
+  border: 1px solid var(--button-line);
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.write-way button:hover {
+  background: var(--surface-2);
+}
+
+/* The line shown while the writing tools load. */
+.write-panel[data-write-screen='loading'] .step-card {
+  display: grid;
+  gap: 10px;
+  align-content: start;
+  padding: 12px;
+}

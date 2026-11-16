@@ -1,0 +1,228 @@
+{
+  "from": "sources/steps-clean.table.csv",
+  "file": "steps-messy.xlsx",
+  "sheet": "Steps",
+  "messes": [
+    {
+      "mess": "titleBlock",
+      "what": "Two title rows and a revision line above the headings.",
+      "touched": {
+        "rows": "the three rows above the headings"
+      }
+    },
+    {
+      "mess": "renameHeadings",
+      "what": "The headings people really use. \"Description\" is the part name here: the sheet has an \"Action\" column.",
+      "touched": {
+        "headings": {
+          "Step": "Op",
+          "Part number": "P/N",
+          "Part name": "Description",
+          "Instruction": "Action",
+          "Quantity": "QTY",
+          "Torque": "Torque (Nm)",
+          "Tool": "Tooling",
+          "Warning": "Safety"
+        }
+      }
+    },
+    {
+      "mess": "torqueUnderHeadingUnit",
+      "what": "The unit is in the heading now: the cells hold bare numbers, and one of them a decimal comma.",
+      "touched": {
+        "rows": [
+          "step:fit-mainboard:mainboard-screws",
+          "step:fit-heatsinks:heatsinks",
+          "step:close-lid:lid-screws"
+        ],
+        "decimalComma": "step:fit-mainboard:mainboard-screws",
+        "sheetRows": [
+          24,
+          27,
+          40
+        ]
+      }
+    },
+    {
+      "mess": "addDroppedColumns",
+      "what": "Three columns that must be dropped, and never kept.",
+      "touched": {
+        "columns": [
+          "Unit price",
+          "Supplier",
+          "Owner"
+        ]
+      }
+    },
+    {
+      "mess": "restartNumbers",
+      "what": "Step numbers start again at 1 in each section.",
+      "touched": {
+        "rows": [
+          "step:fit-mainboard:mainboard",
+          "step:seat-processors:processors",
+          "step:thermal-paste:thermal-paste",
+          "step:fit-heatsinks:heatsinks",
+          "step:fit-memory:memory",
+          "step:drive-data-cable:drive-data-cable",
+          "step:fan-cable:fan-cable",
+          "step:floor-cables:mainboard-power-cable",
+          "step:air-cover:air-cover",
+          "step:gpu-board:gpu-board",
+          "step:gpu-modules:gpu-modules",
+          "step:close-lid:lid",
+          "step:slide-in-drives:drives",
+          "step:slide-in-power-supplies:power-supplies"
+        ],
+        "sheetRows": [
+          23,
+          25,
+          26,
+          27,
+          28,
+          30,
+          31,
+          32,
+          34,
+          35,
+          38,
+          39,
+          42,
+          43
+        ]
+      }
+    },
+    {
+      "mess": "spellPartNumber",
+      "what": "One part number written loosely.",
+      "touched": {
+        "rows": [
+          "step:close-lid:lid-screws"
+        ],
+        "sheetRows": [
+          40
+        ]
+      }
+    },
+    {
+      "mess": "spellQuantities",
+      "what": "Quantities written the way people write them.",
+      "touched": {
+        "rows": [
+          "step:close-lid:lid-screws",
+          "fitted:fan-wall-screws"
+        ],
+        "sheetRows": [
+          40,
+          21
+        ]
+      }
+    },
+    {
+      "mess": "warningTwice",
+      "what": "One warning written twice in a step, with different spacing.",
+      "touched": {
+        "rows": [
+          "step:fit-mainboard:mainboard-screws"
+        ],
+        "sheetRows": [
+          24
+        ]
+      }
+    },
+    {
+      "mess": "hiddenRow",
+      "what": "A row somebody hid instead of deleting: an old screw that is no longer used.",
+      "touched": {
+        "rows": [
+          "hidden:old-lid-screws"
+        ],
+        "sheetRows": [
+          41
+        ]
+      }
+    },
+    {
+      "mess": "blankRow",
+      "what": "An empty row between two sections.",
+      "touched": {
+        "rows": [
+          "blank:before-cables"
+        ],
+        "sheetRows": [
+          29
+        ]
+      }
+    },
+    {
+      "mess": "totalsRow",
+      "what": "A totals row at the foot.",
+      "touched": {
+        "rows": "the last row"
+      }
+    },
+    {
+      "mess": "seedMemoryNumber",
+      "what": "(a) The memory's part number with its last letter wrong.",
+      "touched": {
+        "rows": [
+          "step:fit-memory:memory"
+        ],
+        "was": "M321R8GA0BB0-CQKZJ",
+        "sheetRows": [
+          28
+        ]
+      }
+    },
+    {
+      "mess": "seedMainboardScrewQty",
+      "what": "(b) Eight mainboard screws where the model has nine.",
+      "touched": {
+        "rows": [
+          "step:fit-mainboard:mainboard-screws"
+        ],
+        "was": 9,
+        "sheetRows": [
+          24
+        ]
+      }
+    },
+    {
+      "mess": "seedProcessorNumber",
+      "what": "(c) The processor row carries the heatsink's number.",
+      "touched": {
+        "rows": [
+          "step:seat-processors:processors"
+        ],
+        "was": "PK8071305072902",
+        "sheetRows": [
+          25
+        ]
+      }
+    },
+    {
+      "mess": "mergeStepCells",
+      "what": "The Step cell is merged over the rows of its step. (Applied last: it needs the final rows.)",
+      "touched": {
+        "merged": [
+          [
+            "step:fit-mainboard:mainboard",
+            "step:fit-mainboard:mainboard-screws"
+          ],
+          [
+            "step:floor-cables:mainboard-power-cable",
+            "step:floor-cables:network-card-cable"
+          ],
+          [
+            "step:gpu-board:gpu-board",
+            "step:gpu-board:gpu-power-cable-2"
+          ],
+          [
+            "step:close-lid:lid",
+            "hidden:old-lid-screws"
+          ]
+        ]
+      }
+    }
+  ]
+}

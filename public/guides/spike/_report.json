@@ -1,0 +1,232 @@
+{
+  "v": 1,
+  "id": "spike",
+  "result": "pass",
+  "checks": [
+    {
+      "code": "NO_PARTS",
+      "level": "pass",
+      "message": "The guide shows 9 parts.",
+      "data": {
+        "parts": 9
+      }
+    },
+    {
+      "code": "UNITS_SUSPECT",
+      "level": "pass",
+      "message": "The whole assembly measures about 200 x 120 x 44 mm (237 mm corner to corner), a believable size. If the real product is nowhere near that, the CAD file was exported in the wrong units.",
+      "data": {
+        "diagonalMm": 237,
+        "sizeMm": [
+          200,
+          120,
+          44
+        ]
+      }
+    },
+    {
+      "code": "NAME_MISSING",
+      "level": "pass",
+      "message": "Every part has a name it can be listed under."
+    },
+    {
+      "code": "NAME_DUPLICATE",
+      "level": "pass",
+      "message": "No name is used for two differently shaped parts."
+    },
+    {
+      "code": "MIRRORED_BAKED",
+      "level": "pass",
+      "message": "1 part is a mirror image of another part (like a left and a right bracket). It was given its own shape so it shows the right way round. Nothing to do.",
+      "data": {
+        "count": 1
+      }
+    },
+    {
+      "code": "NO_COLOUR",
+      "level": "pass",
+      "message": "1 of 9 parts (11%) has no colour in the CAD file. The viewer gives it a colour that suits the kind of part (metal, circuit board, cable and so on).",
+      "data": {
+        "count": 1,
+        "share": 0.111
+      }
+    },
+    {
+      "code": "TRI_BUDGET",
+      "level": "pass",
+      "message": "The 3D model is drawn with 620 triangles (the small flat pieces every 3D shape is built from), well within the 1,500,000 an ordinary laptop can show smoothly.",
+      "data": {
+        "drawn": 620,
+        "limit": 1500000,
+        "shapesOverTheirCap": 0
+      }
+    },
+    {
+      "code": "SIZE_BUDGET",
+      "level": "pass",
+      "message": "The model file is 0.01 MB, within the 8.00 MB that loads quickly over a normal connection.",
+      "data": {
+        "bytes": 8080,
+        "limit": 8388608
+      }
+    },
+    {
+      "code": "EMPTY_GEOMETRY",
+      "level": "pass",
+      "message": "Every part has a shape to show."
+    },
+    {
+      "code": "MESH_INCOMPLETE",
+      "level": "pass",
+      "message": "Every face of every part was converted."
+    },
+    {
+      "code": "EMPTY_GROUP",
+      "level": "pass",
+      "message": "Every group of parts has something in it."
+    },
+    {
+      "code": "ID_COLLISION",
+      "level": "pass",
+      "message": "Every part and every group of parts has its own id, so an instruction always points at exactly one thing."
+    },
+    {
+      "code": "INCOMPLETE",
+      "level": "pass",
+      "message": "The whole file was read."
+    },
+    {
+      "code": "SIMPLIFIED",
+      "level": "pass",
+      "message": "No part shape needed any detail removed.",
+      "data": {
+        "shapes": []
+      }
+    },
+    {
+      "code": "EXPLODE_HINTS",
+      "level": "pass",
+      "message": "No hints file was used: the base, and the parts that move as one piece, were worked out from the shapes.",
+      "data": {
+        "file": null,
+        "baseParts": 0,
+        "units": 0
+      }
+    },
+    {
+      "code": "EXPLODE_FALLBACK",
+      "level": "pass",
+      "message": "Every part has a clear way out, so the blow-up could be worked out for all of them: the parts come off in 2 rounds, each in a direction where nothing is in its way.",
+      "data": {
+        "ids": [],
+        "layers": 2,
+        "base": "spike-assy#0/base#0",
+        "baseParts": 1,
+        "movesAsOnePiece": 0,
+        "pastALip": []
+      }
+    },
+    {
+      "code": "EXPLODE_BASE",
+      "level": "pass",
+      "message": "The base, the part that stays put while everything else is taken off it, is \"BASE-PLATE\" (spike-assy#0/base#0). It was picked because more parts sit on it than on any other. If that is the wrong part, or the chassis is made of several parts, name them under \"base\" in a hints file and convert again.",
+      "data": {
+        "ids": [
+          "spike-assy#0/base#0"
+        ],
+        "source": "auto"
+      }
+    },
+    {
+      "code": "EXPLODE_UNITS",
+      "level": "pass",
+      "message": "The model has 1 sub-assembly (a group of parts), but nothing moves as one piece in the blow-up: every part comes off by itself. That is right when each part is fitted separately. If some are fitted as one piece (a module, a board with parts soldered to it), list them under \"units\" in a hints file and convert again.",
+      "data": {
+        "movesAsOnePiece": 0,
+        "declared": 0,
+        "subAssemblies": 1
+      }
+    },
+    {
+      "code": "UP_SUSPECT",
+      "level": "pass",
+      "message": "7 of the 8 parts that move come off upwards (up is set to +Z), which fits a model that stands the right way up.",
+      "data": {
+        "up": "+Z",
+        "moving": 8,
+        "leaveUp": 7,
+        "leaveOther": 0,
+        "other": "+Y"
+      }
+    },
+    {
+      "code": "EXPLODE_SPREAD",
+      "level": "pass",
+      "message": "Blown apart, the model measures about 200 x 148 x 72 mm, with about 14 mm of air between stacked parts. No direction is stretched beyond 3.25 times its own assembled size or 1.35 times the model's longest side (200 mm), whichever is more, so it still reads well on screen.",
+      "data": {
+        "sizeRatio": [
+          1,
+          1.237,
+          1.647
+        ],
+        "limit": 3.25,
+        "wholeLimit": 1.35,
+        "blownSizeMm": [
+          200,
+          148,
+          72
+        ],
+        "longestSideMm": 200,
+        "gapMm": 14.241
+      }
+    }
+  ],
+  "budgets": {
+    "tris": {
+      "used": 620,
+      "limit": 1500000
+    },
+    "glbBytes": {
+      "used": 8080,
+      "limit": 8388608
+    }
+  },
+  "topOffenders": [
+    {
+      "g": "g0004",
+      "name": "SCREW-M3",
+      "tris": 140,
+      "uses": 4
+    },
+    {
+      "g": "g0000",
+      "name": "BASE-PLATE",
+      "tris": 12,
+      "uses": 1
+    },
+    {
+      "g": "g0001",
+      "name": "CARD",
+      "tris": 12,
+      "uses": 1
+    },
+    {
+      "g": "g0002",
+      "name": "BRACKET-L",
+      "tris": 12,
+      "uses": 1
+    },
+    {
+      "g": "g0002m",
+      "name": "BRACKET-L",
+      "tris": 12,
+      "uses": 1
+    },
+    {
+      "g": "g0003",
+      "name": "BRACKET-R",
+      "tris": 12,
+      "uses": 1
+    }
+  ]
+}

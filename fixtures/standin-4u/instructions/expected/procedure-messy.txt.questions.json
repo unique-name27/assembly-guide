@@ -1,0 +1,181 @@
+[
+  {
+    "code": "ROW_VALUE",
+    "step": "lower-mainboard-onto-its",
+    "row": "p:11#2",
+    "message": "\"nine (8)\" gives two quantities. Type the right one."
+  },
+  {
+    "code": "STEP_READ",
+    "step": "lower-mainboard-onto-its",
+    "message": "This step was read from your text. Check its title, parts, tool, torque and warnings against your document, then press \"This step is right\"."
+  },
+  {
+    "code": "STEP_REFERS",
+    "step": "seat-both-processors",
+    "message": "This step says \"Repeat for the second processor\". The guide cannot repeat or jump between steps by itself."
+  },
+  {
+    "code": "STEP_READ",
+    "step": "seat-both-processors",
+    "message": "This step was read from your text. Check its title, parts, tool, torque and warnings against your document, then press \"This step is right\"."
+  },
+  {
+    "code": "ROW_NO_MATCH",
+    "step": "put-thermal-paste-on",
+    "row": "p:21#1",
+    "message": "Nothing in the model matches \"thermal paste\"."
+  },
+  {
+    "code": "STEP_READ",
+    "step": "put-thermal-paste-on",
+    "message": "This step was read from your text. Check its title, parts, tool, torque and warnings against your document, then press \"This step is right\"."
+  },
+  {
+    "code": "STEP_READ",
+    "step": "fit-both-heatsinks",
+    "message": "This step was read from your text. Check its title, parts, tool, torque and warnings against your document, then press \"This step is right\"."
+  },
+  {
+    "code": "ROW_PN_NEAR",
+    "step": "push-in-12-memory",
+    "row": "p:28#1",
+    "message": "Part number M321R8GA0BB0-CQKZI is not in the model. M321R8GA0BB0-CQKZJ is, and one character is different. It may be the same part with a typing slip, or another part."
+  },
+  {
+    "code": "STEP_READ",
+    "step": "push-in-12-memory",
+    "message": "This step was read from your text. Check its title, parts, tool, torque and warnings against your document, then press \"This step is right\"."
+  },
+  {
+    "code": "ROW_CABLE_END_UNKNOWN",
+    "step": "connect-drive-data-cable",
+    "row": "p:34#1",
+    "message": "\"drive board\" is not a part this guide has fitted by this step. Choose the part the cable plugs into."
+  },
+  {
+    "code": "STEP_READ",
+    "step": "connect-drive-data-cable",
+    "message": "This step was read from your text. Check its title, parts, tool, torque and warnings against your document, then press \"This step is right\"."
+  },
+  {
+    "code": "ROW_CABLE_END_UNKNOWN",
+    "step": "connect-fan-cable",
+    "row": "p:36#1",
+    "message": "\"fan wall\" is not a part this guide has fitted by this step. Choose the part the cable plugs into."
+  },
+  {
+    "code": "STEP_READ",
+    "step": "connect-fan-cable",
+    "message": "This step was read from your text. Check its title, parts, tool, torque and warnings against your document, then press \"This step is right\"."
+  },
+  {
+    "code": "ROW_PN_NOT_FOUND",
+    "step": "connect-two-cables-that",
+    "row": "p:38#1",
+    "message": "Part number CBL-PWEX-1136 is not in the model. By name this could be CBL-PWEX-1040_CABLE-GPU-POWER (67 in 100)."
+  },
+  {
+    "code": "ROW_NO_MATCH",
+    "step": "connect-two-cables-that",
+    "row": "p:38#2",
+    "message": "Nothing in the model matches \"network card cable\"."
+  },
+  {
+    "code": "STEP_READ",
+    "step": "connect-two-cables-that",
+    "message": "This step was read from your text. Check its title, parts, tool, torque and warnings against your document, then press \"This step is right\"."
+  },
+  {
+    "code": "ROW_UNSURE",
+    "step": "fit-air-cover-over",
+    "row": "p:43#1",
+    "message": "\"air cover\" looks like AIR-SHROUD (50 in 100). Is that right?"
+  },
+  {
+    "code": "STEP_READ",
+    "step": "fit-air-cover-over",
+    "message": "This step was read from your text. Check its title, parts, tool, torque and warnings against your document, then press \"This step is right\"."
+  },
+  {
+    "code": "ROW_INSIDE_BUILT",
+    "step": "lower-gpu-board-and",
+    "row": "p:46#1",
+    "message": "\"GPU board\" matches GPU-PCB, which is part of 900-21010-0040_GPU-MODULE. The model treats that as one ready-built piece."
+  },
+  {
+    "code": "ROW_QTY_MISSING",
+    "step": "lower-gpu-board-and",
+    "row": "p:46#2",
+    "message": "Your file gives no quantity for this row. The model has 2 of these."
+  },
+  {
+    "code": "ROW_QTY_MISSING",
+    "step": "lower-gpu-board-and",
+    "row": "p:46#3",
+    "message": "Your file gives no quantity for this row. The model has 2 of these."
+  },
+  {
+    "code": "STEP_READ",
+    "step": "lower-gpu-board-and",
+    "message": "This step was read from your text. Check its title, parts, tool, torque and warnings against your document, then press \"This step is right\"."
+  },
+  {
+    "code": "STEP_READ",
+    "step": "push-in-eight-gpu",
+    "message": "This step was read from your text. Check its title, parts, tool, torque and warnings against your document, then press \"This step is right\"."
+  },
+  {
+    "code": "ROW_UNSURE",
+    "step": "close-lid-and-fit",
+    "row": "p:57#1",
+    "message": "\"lid\" looks like TOP-LID (75 in 100). Is that right?"
+  },
+  {
+    "code": "ROW_WHICH",
+    "step": "close-lid-and-fit",
+    "row": "p:57#2",
+    "message": "This row needs 16 of the 42 in the model. Choose which."
+  },
+  {
+    "code": "STEP_TORQUE",
+    "step": "close-lid-and-fit",
+    "message": "\"0.5 to 0.7 Nm\" is a range. Type the one value to show, or remove the torque."
+  },
+  {
+    "code": "STEP_READ",
+    "step": "close-lid-and-fit",
+    "message": "This step was read from your text. Check its title, parts, tool, torque and warnings against your document, then press \"This step is right\"."
+  },
+  {
+    "code": "ROW_UNSURE",
+    "step": "slide-in-eight-drives",
+    "row": "p:62#1",
+    "message": "\"drives\" could be MZWLO1T9HCJR-00A07_NVME-DRIVE (8 in the model) or DRIVE-CAGE (1 in the model). Choose one."
+  },
+  {
+    "code": "STEP_READ",
+    "step": "slide-in-eight-drives",
+    "message": "This step was read from your text. Check its title, parts, tool, torque and warnings against your document, then press \"This step is right\"."
+  },
+  {
+    "code": "ROW_UNSURE",
+    "step": "slide-in-four-power",
+    "row": "p:67#1",
+    "message": "\"power supplies\" looks like PWS-3K01A-1R_PSU-3000W (81 in 100). Is that right?"
+  },
+  {
+    "code": "CALLOUT_PLACED",
+    "step": "slide-in-four-power",
+    "message": "A warning stood between steps 13 and 14 in your file. It is shown at step 14."
+  },
+  {
+    "code": "STEP_READ",
+    "step": "slide-in-four-power",
+    "message": "This step was read from your text. Check its title, parts, tool, torque and warnings against your document, then press \"This step is right\"."
+  },
+  {
+    "code": "PARTS_NOT_MENTIONED",
+    "message": "108 parts of the model are not in your file."
+  }
+]

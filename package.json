@@ -1,0 +1,52 @@
+{
+  "name": "assembly-guide",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Exploded-view assembly guide: STEP in, interactive step-by-step guide out.",
+  "scripts": {
+    "dev": "vite --port 8840 --strictPort",
+    "build": "vite build",
+    "preview": "vite preview --port 8841 --strictPort",
+    "typecheck": "tsc --noEmit -p .",
+    "test": "vitest run --no-file-parallelism",
+    "check:guides": "vitest run --no-file-parallelism src/guide/published.test.ts",
+    "standin": ".venv\\Scripts\\python.exe tools/standin/build_standin.py",
+    "convert": "node tools/convert/convert.mjs",
+    "test:reader": ".venv\\Scripts\\python.exe tools/convert/reader_selftest.py",
+    "shots": "node tools/shots/run.mjs",
+    "fixtures:instructions": "node tools/fixtures/make-instructions.mjs",
+    "fixtures:expected": "node tools/fixtures/write-expected.mjs",
+    "ingest:try": "node tools/ingest/try.mjs",
+    "guide:place": "node tools/guide-place.mjs",
+    "deploy": "node tools/deploy-pages.mjs"
+  },
+  "pages": {
+    "repo": "https://github.com/unique-name27/assembly-guide-demo.git",
+    "guides": [
+      "standin-4u"
+    ]
+  },
+  "dependencies": {
+    "@preact/signals": "^2.11.4",
+    "fflate": "^0.8.3",
+    "mammoth": "^1.13.0",
+    "preact": "^11.2.0",
+    "qrcode-generator": "^2.0.4",
+    "three": "^0.187.0",
+    "three-mesh-bvh": "^0.9.18",
+    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
+  },
+  "devDependencies": {
+    "@gltf-transform/core": "^4.5.1",
+    "@gltf-transform/extensions": "^4.5.1",
+    "@gltf-transform/functions": "^4.5.1",
+    "@preact/preset-vite": "^2.10.6",
+    "@types/node": "^26.6.6",
+    "@types/three": "^0.187.0",
+    "meshoptimizer": "^1.3.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.3.8",
+    "vitest": "^5.1.0"
+  }
+}

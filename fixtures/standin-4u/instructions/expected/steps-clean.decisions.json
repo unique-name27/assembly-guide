@@ -1,0 +1,118 @@
+[
+  {
+    "type": "bind",
+    "row": "r:Steps!2",
+    "kind": "k:name|CHASSIS-TUB|g0000"
+  },
+  {
+    "type": "bind",
+    "row": "r:Steps!3",
+    "kind": "k:name|STANDOFF-M3X8|g0010"
+  },
+  {
+    "type": "yes",
+    "row": "r:Steps!4"
+  },
+  {
+    "type": "bind",
+    "row": "r:Steps!7",
+    "kind": "k:name|ORIENTATION-TAB|g0009"
+  },
+  {
+    "type": "bind",
+    "row": "r:Steps!8",
+    "kind": "k:none|g0008"
+  },
+  {
+    "type": "bind",
+    "row": "r:Steps!9",
+    "kind": "k:name|BRACKET|g0006"
+  },
+  {
+    "type": "bind",
+    "row": "r:Steps!10",
+    "kind": "k:name|BRACKET|g0007"
+  },
+  {
+    "type": "bind",
+    "row": "r:Steps!16",
+    "kind": "k:name|FAN-CAGE|g0022"
+  },
+  {
+    "type": "bind-group",
+    "row": "r:Steps!19",
+    "group": "standin-4u#0/air-duct#0"
+  },
+  {
+    "type": "yes",
+    "row": "r:Steps!18"
+  },
+  {
+    "type": "pieces",
+    "row": "r:Steps!15",
+    "pieces": [
+      "standin-4u#0/screw-25#0",
+      "standin-4u#0/screw-26#0",
+      "standin-4u#0/screw-27#0",
+      "standin-4u#0/screw-28#0",
+      "standin-4u#0/screw-29#0",
+      "standin-4u#0/screw-30#0"
+    ]
+  },
+  {
+    "type": "yes",
+    "row": "r:Steps!21"
+  },
+  {
+    "type": "pieces",
+    "row": "r:Steps!21",
+    "pieces": [
+      "standin-4u#0/screw-20#0",
+      "standin-4u#0/screw-17#0",
+      "standin-4u#0/screw-23#0",
+      "standin-4u#0/screw-19#0",
+      "standin-4u#0/screw-21#0",
+      "standin-4u#0/screw-16#0",
+      "standin-4u#0/screw-24#0",
+      "standin-4u#0/screw-18#0",
+      "standin-4u#0/screw-22#0"
+    ],
+    "ordered": true
+  },
+  {
+    "type": "yes",
+    "row": "r:Steps!30"
+  },
+  {
+    "type": "bind",
+    "row": "r:Steps!31",
+    "kind": "k:name|GPU-BASEBOARD|g0024"
+  },
+  {
+    "type": "pieces",
+    "row": "r:Steps!32",
+    "pieces": [
+      "standin-4u#0/gpu-power-0#0"
+    ]
+  },
+  {
+    "type": "pieces",
+    "row": "r:Steps!33",
+    "pieces": [
+      "standin-4u#0/gpu-power-1#0"
+    ]
+  },
+  {
+    "type": "yes",
+    "row": "r:Steps!35"
+  },
+  {
+    "type": "yes",
+    "row": "r:Steps!36"
+  },
+  {
+    "type": "tool-note",
+    "key": "anti-static-wrist-strap",
+    "note": "Clip it to bare metal on the case."
+  }
+]

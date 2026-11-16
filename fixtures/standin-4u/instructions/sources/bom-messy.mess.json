@@ -1,0 +1,161 @@
+{
+  "from": "sources/bom-clean.table.csv",
+  "file": "bom-messy.csv",
+  "encoding": "windows-1252",
+  "delimiter": ";",
+  "messes": [
+    {
+      "mess": "titleRows",
+      "what": "A title and an issue line: the headings stand in row 3.",
+      "touched": {
+        "rows": "the two rows above the headings"
+      }
+    },
+    {
+      "mess": "unitPriceColumn",
+      "what": "A column that must be dropped.",
+      "touched": {
+        "columns": [
+          "Unit price"
+        ]
+      }
+    },
+    {
+      "mess": "pcsQuantity",
+      "what": "A quantity with \"pcs\".",
+      "touched": {
+        "rows": [
+          "kit:drives"
+        ],
+        "fileRows": [
+          37
+        ]
+      }
+    },
+    {
+      "mess": "dnpRow",
+      "what": "A part that is listed and not fitted.",
+      "touched": {
+        "rows": [
+          "extra:blanking-plate"
+        ],
+        "fileRows": [
+          39
+        ]
+      }
+    },
+    {
+      "mess": "noQuantityLidAndFans",
+      "what": "The lid and the fans have no quantity.",
+      "touched": {
+        "rows": [
+          "kit:lid",
+          "kit:fans"
+        ],
+        "fileRows": [
+          36,
+          21
+        ]
+      }
+    },
+    {
+      "mess": "twoBracketRows",
+      "what": "Two different brackets, both called \"Bracket\".",
+      "touched": {
+        "rows": [
+          "kit:gpu-brackets",
+          "kit:card-cradle"
+        ],
+        "fileRows": [
+          11,
+          12
+        ]
+      }
+    },
+    {
+      "mess": "railKit",
+      "what": "A rail kit that is not in the model.",
+      "touched": {
+        "rows": [
+          "extra:rail-kit"
+        ],
+        "fileRows": [
+          40
+        ]
+      }
+    },
+    {
+      "mess": "powerCord",
+      "what": "A power cord, with a dash that is one byte in Windows-1252 and three in UTF-8.",
+      "touched": {
+        "rows": [
+          "extra:power-cord"
+        ],
+        "fileRows": [
+          41
+        ]
+      }
+    },
+    {
+      "mess": "pasteSyringe",
+      "what": "The paste comes as one syringe.",
+      "touched": {
+        "rows": [
+          "kit:thermal-paste"
+        ],
+        "fileRows": [
+          25
+        ]
+      }
+    },
+    {
+      "mess": "screwsUnderThreeNumbers",
+      "what": "The screws under three part numbers: 25, 12 and 7, where the model has 42 of one.",
+      "touched": {
+        "rows": [
+          "kit:drive-cage-screws+fan-wall-screws+mainboard-screws+lid-screws",
+          "extra:screws-m3x6",
+          "extra:screws-m4x8"
+        ],
+        "fileRows": [
+          17,
+          18,
+          19
+        ]
+      }
+    },
+    {
+      "mess": "renumber",
+      "what": "Item numbers again, top to bottom.",
+      "touched": {
+        "rows": "all"
+      }
+    },
+    {
+      "mess": "seedFrontPanelNumber",
+      "what": "(a) The front panel's number with a letter O where the model has a zero.",
+      "touched": {
+        "rows": [
+          "kit:front-panel"
+        ],
+        "was": "MCP-210-41808-0B",
+        "fileRows": [
+          8
+        ]
+      }
+    },
+    {
+      "mess": "seedMemoryQty",
+      "what": "(b) Twelve memory modules where the model has sixteen.",
+      "touched": {
+        "rows": [
+          "kit:memory"
+        ],
+        "was": 16,
+        "fileRows": [
+          27
+        ]
+      }
+    }
+  ]
+}

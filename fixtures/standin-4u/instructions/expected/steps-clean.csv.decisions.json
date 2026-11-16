@@ -1,0 +1,118 @@
+[
+  {
+    "type": "bind",
+    "row": "r:csv!7",
+    "kind": "k:name|CHASSIS-TUB|g0000"
+  },
+  {
+    "type": "bind",
+    "row": "r:csv!8",
+    "kind": "k:name|STANDOFF-M3X8|g0010"
+  },
+  {
+    "type": "yes",
+    "row": "r:csv!9"
+  },
+  {
+    "type": "bind",
+    "row": "r:csv!12",
+    "kind": "k:name|ORIENTATION-TAB|g0009"
+  },
+  {
+    "type": "bind",
+    "row": "r:csv!13",
+    "kind": "k:none|g0008"
+  },
+  {
+    "type": "bind",
+    "row": "r:csv!14",
+    "kind": "k:name|BRACKET|g0006"
+  },
+  {
+    "type": "bind",
+    "row": "r:csv!15",
+    "kind": "k:name|BRACKET|g0007"
+  },
+  {
+    "type": "bind",
+    "row": "r:csv!21",
+    "kind": "k:name|FAN-CAGE|g0022"
+  },
+  {
+    "type": "bind-group",
+    "row": "r:csv!24",
+    "group": "standin-4u#0/air-duct#0"
+  },
+  {
+    "type": "yes",
+    "row": "r:csv!23"
+  },
+  {
+    "type": "pieces",
+    "row": "r:csv!20",
+    "pieces": [
+      "standin-4u#0/screw-25#0",
+      "standin-4u#0/screw-26#0",
+      "standin-4u#0/screw-27#0",
+      "standin-4u#0/screw-28#0",
+      "standin-4u#0/screw-29#0",
+      "standin-4u#0/screw-30#0"
+    ]
+  },
+  {
+    "type": "yes",
+    "row": "r:csv!26"
+  },
+  {
+    "type": "pieces",
+    "row": "r:csv!26",
+    "pieces": [
+      "standin-4u#0/screw-20#0",
+      "standin-4u#0/screw-17#0",
+      "standin-4u#0/screw-23#0",
+      "standin-4u#0/screw-19#0",
+      "standin-4u#0/screw-21#0",
+      "standin-4u#0/screw-16#0",
+      "standin-4u#0/screw-24#0",
+      "standin-4u#0/screw-18#0",
+      "standin-4u#0/screw-22#0"
+    ],
+    "ordered": true
+  },
+  {
+    "type": "yes",
+    "row": "r:csv!35"
+  },
+  {
+    "type": "bind",
+    "row": "r:csv!36",
+    "kind": "k:name|GPU-BASEBOARD|g0024"
+  },
+  {
+    "type": "pieces",
+    "row": "r:csv!37",
+    "pieces": [
+      "standin-4u#0/gpu-power-0#0"
+    ]
+  },
+  {
+    "type": "pieces",
+    "row": "r:csv!38",
+    "pieces": [
+      "standin-4u#0/gpu-power-1#0"
+    ]
+  },
+  {
+    "type": "yes",
+    "row": "r:csv!40"
+  },
+  {
+    "type": "yes",
+    "row": "r:csv!41"
+  },
+  {
+    "type": "tool-note",
+    "key": "anti-static-wrist-strap",
+    "note": "Clip it to bare metal on the case."
+  }
+]

@@ -1,0 +1,41 @@
+Kit list: 4U GPU server
+Issue 4
+Item;Part number;Description;Qty;Unit price
+1;;Case;1;2.50
+2;;Mainboard post;9;15.75
+3;;Rack rail;2;29.00
+4;;Lifting handle;2;42.25
+5;MCP-21O-41808-0B;Front panel;1;55.50
+6;;Orange tab at the front left corner;1;68.75
+7;;Small block on the floor (it has no name in the CAD file);1;82.00
+8;;Bracket;2;95.25
+9;;Bracket;1;108.50
+10;MCX623106AN-CDAT;Network card;1;121.75
+11;PDB-4U8G-R2;Power board;1;135.00
+12;;Drive cage;1;148.25
+13;BPN-NVME5-208N;Drive board;1;161.50
+14;MS-0304-ZN;Screw M3 x 4 mm;25;174.75
+15;MS-0306-ZN;Screw M3 x 6 mm;12;0.04
+16;MS-0408-ZN;Screw M4 x 8 mm;7;0.06
+17;;Fan wall;1;188.00
+18;FAN-0218L4;Fan;;201.25
+19;;Corner air guide;1;214.50
+20;MBD-X13DEG-QT;Mainboard;1;2.75
+21;PK8071305072902;Processor;2;16.00
+22;;Thermal paste;1 syringe;29.25
+23;SNK-P0088AP4;Heatsink;2;42.50
+24;M321R8GA0BB0-CQKZJ;Memory module;12;55.75
+25;CBL-SAST-0953;Drive data cable;1;69.00
+26;;Fan cable;1;82.25
+27;CBL-PWEX-1136;Mainboard power cable;1;95.50
+28;;Network card cable;1;108.75
+29;;Air cover;1;122.00
+30;;GPU board;1;135.25
+31;CBL-PWEX-1040;GPU power cable;2;148.50
+32;900-21010-0040;GPU module;8;161.75
+33;;Lid;;175.00
+34;MZWLO1T9HCJR-00A07;Drive;8 pcs;188.25
+35;PWS-3K01A-1R;Power supply;4;201.50
+36;MCP-240-00177-0N;Blanking plate;DNP;1.10
+37;MCP-290-00053-0N;Rail kit;1;38.00
+38;;Power cord 2 m – C19;4;6.20

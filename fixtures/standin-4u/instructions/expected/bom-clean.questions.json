@@ -1,0 +1,447 @@
+[
+  {
+    "code": "FITTED_SUGGESTED",
+    "message": "The tool suggests this arrives already fitted: Case."
+  },
+  {
+    "code": "ROW_NO_MATCH",
+    "row": "r:BOM!2",
+    "message": "Nothing in the model matches \"Case\"."
+  },
+  {
+    "code": "STEP_NO_INSTRUCTION",
+    "step": "step-1",
+    "message": "This step has no instruction yet. Type one, or use the part name."
+  },
+  {
+    "code": "STEP_SUGGESTED",
+    "step": "step-1",
+    "message": "This step was put here by the tool, not taken from your file. Check it, then press \"This step is right\"."
+  },
+  {
+    "code": "ROW_UNSURE",
+    "step": "step-2",
+    "row": "r:BOM!3",
+    "message": "\"Mainboard post\" looks like MAINBOARD-ASSY (75 in 100). Is that right?"
+  },
+  {
+    "code": "STEP_NO_INSTRUCTION",
+    "step": "step-2",
+    "message": "This step has no instruction yet. Type one, or use the part name."
+  },
+  {
+    "code": "STEP_SUGGESTED",
+    "step": "step-2",
+    "message": "This step was put here by the tool, not taken from your file. Check it, then press \"This step is right\"."
+  },
+  {
+    "code": "STEP_NO_INSTRUCTION",
+    "step": "step-3",
+    "message": "This step has no instruction yet. Type one, or use the part name."
+  },
+  {
+    "code": "STEP_SUGGESTED",
+    "step": "step-3",
+    "message": "This step was put here by the tool, not taken from your file. Check it, then press \"This step is right\"."
+  },
+  {
+    "code": "STEP_NO_INSTRUCTION",
+    "step": "step-4",
+    "message": "This step has no instruction yet. Type one, or use the part name."
+  },
+  {
+    "code": "STEP_SUGGESTED",
+    "step": "step-4",
+    "message": "This step was put here by the tool, not taken from your file. Check it, then press \"This step is right\"."
+  },
+  {
+    "code": "ROW_NO_MATCH",
+    "step": "step-5",
+    "row": "r:BOM!21",
+    "message": "Nothing in the model matches \"Thermal paste\"."
+  },
+  {
+    "code": "STEP_NO_INSTRUCTION",
+    "step": "step-5",
+    "message": "This step has no instruction yet. Type one, or use the part name."
+  },
+  {
+    "code": "STEP_SUGGESTED",
+    "step": "step-5",
+    "message": "This step was put here by the tool, not taken from your file. Check it, then press \"This step is right\"."
+  },
+  {
+    "code": "STEP_NO_INSTRUCTION",
+    "step": "step-6",
+    "message": "This step has no instruction yet. Type one, or use the part name."
+  },
+  {
+    "code": "STEP_SUGGESTED",
+    "step": "step-6",
+    "message": "This step was put here by the tool, not taken from your file. Check it, then press \"This step is right\"."
+  },
+  {
+    "code": "STEP_NO_INSTRUCTION",
+    "step": "step-7",
+    "message": "This step has no instruction yet. Type one, or use the part name."
+  },
+  {
+    "code": "STEP_SUGGESTED",
+    "step": "step-7",
+    "message": "This step was put here by the tool, not taken from your file. Check it, then press \"This step is right\"."
+  },
+  {
+    "code": "ROW_UNSURE",
+    "step": "step-8",
+    "row": "r:BOM!10",
+    "message": "\"Cradle for the network card\" looks like MCX623106AN-CDAT_NIC-CARD (79 in 100). Is that right?"
+  },
+  {
+    "code": "STEP_NO_INSTRUCTION",
+    "step": "step-8",
+    "message": "This step has no instruction yet. Type one, or use the part name."
+  },
+  {
+    "code": "STEP_SUGGESTED",
+    "step": "step-8",
+    "message": "This step was put here by the tool, not taken from your file. Check it, then press \"This step is right\"."
+  },
+  {
+    "code": "STEP_NO_INSTRUCTION",
+    "step": "step-9",
+    "message": "This step has no instruction yet. Type one, or use the part name."
+  },
+  {
+    "code": "STEP_SUGGESTED",
+    "step": "step-9",
+    "message": "This step was put here by the tool, not taken from your file. Check it, then press \"This step is right\"."
+  },
+  {
+    "code": "ROW_INSIDE_BUILT",
+    "step": "step-10",
+    "row": "r:BOM!9",
+    "message": "\"Side bracket for the GPU board\" matches GPU-PCB, which is part of 900-21010-0040_GPU-MODULE. The model treats that as one ready-built piece."
+  },
+  {
+    "code": "STEP_NO_INSTRUCTION",
+    "step": "step-10",
+    "message": "This step has no instruction yet. Type one, or use the part name."
+  },
+  {
+    "code": "STEP_SUGGESTED",
+    "step": "step-10",
+    "message": "This step was put here by the tool, not taken from your file. Check it, then press \"This step is right\"."
+  },
+  {
+    "code": "ROW_INSIDE_BUILT",
+    "step": "step-11",
+    "row": "r:BOM!29",
+    "message": "\"GPU board\" matches GPU-PCB, which is part of 900-21010-0040_GPU-MODULE. The model treats that as one ready-built piece."
+  },
+  {
+    "code": "STEP_NO_INSTRUCTION",
+    "step": "step-11",
+    "message": "This step has no instruction yet. Type one, or use the part name."
+  },
+  {
+    "code": "STEP_SUGGESTED",
+    "step": "step-11",
+    "message": "This step was put here by the tool, not taken from your file. Check it, then press \"This step is right\"."
+  },
+  {
+    "code": "STEP_NO_INSTRUCTION",
+    "step": "step-12",
+    "message": "This step has no instruction yet. Type one, or use the part name."
+  },
+  {
+    "code": "STEP_SUGGESTED",
+    "step": "step-12",
+    "message": "This step was put here by the tool, not taken from your file. Check it, then press \"This step is right\"."
+  },
+  {
+    "code": "STEP_NO_INSTRUCTION",
+    "step": "step-13",
+    "message": "This step has no instruction yet. Type one, or use the part name."
+  },
+  {
+    "code": "STEP_SUGGESTED",
+    "step": "step-13",
+    "message": "This step was put here by the tool, not taken from your file. Check it, then press \"This step is right\"."
+  },
+  {
+    "code": "STEP_NO_INSTRUCTION",
+    "step": "step-14",
+    "message": "This step has no instruction yet. Type one, or use the part name."
+  },
+  {
+    "code": "STEP_SUGGESTED",
+    "step": "step-14",
+    "message": "This step was put here by the tool, not taken from your file. Check it, then press \"This step is right\"."
+  },
+  {
+    "code": "STEP_NO_INSTRUCTION",
+    "step": "step-15",
+    "message": "This step has no instruction yet. Type one, or use the part name."
+  },
+  {
+    "code": "STEP_SUGGESTED",
+    "step": "step-15",
+    "message": "This step was put here by the tool, not taken from your file. Check it, then press \"This step is right\"."
+  },
+  {
+    "code": "STEP_NO_INSTRUCTION",
+    "step": "step-16",
+    "message": "This step has no instruction yet. Type one, or use the part name."
+  },
+  {
+    "code": "STEP_SUGGESTED",
+    "step": "step-16",
+    "message": "This step was put here by the tool, not taken from your file. Check it, then press \"This step is right\"."
+  },
+  {
+    "code": "ROW_UNSURE",
+    "step": "step-17",
+    "row": "r:BOM!16",
+    "message": "\"Fan wall\" looks like FAN-0218L4_FAN-MODULE (61 in 100). Is that right?"
+  },
+  {
+    "code": "STEP_NO_INSTRUCTION",
+    "step": "step-17",
+    "message": "This step has no instruction yet. Type one, or use the part name."
+  },
+  {
+    "code": "STEP_SUGGESTED",
+    "step": "step-17",
+    "message": "This step was put here by the tool, not taken from your file. Check it, then press \"This step is right\"."
+  },
+  {
+    "code": "ROW_QTY_DIFFERS",
+    "step": "step-18",
+    "row": "r:BOM!15",
+    "message": "Your file says 40. The model has 42 of these."
+  },
+  {
+    "code": "STEP_NO_INSTRUCTION",
+    "step": "step-18",
+    "message": "This step has no instruction yet. Type one, or use the part name."
+  },
+  {
+    "code": "STEP_SUGGESTED",
+    "step": "step-18",
+    "message": "This step was put here by the tool, not taken from your file. Check it, then press \"This step is right\"."
+  },
+  {
+    "code": "STEP_NO_INSTRUCTION",
+    "step": "step-19",
+    "message": "This step has no instruction yet. Type one, or use the part name."
+  },
+  {
+    "code": "STEP_SUGGESTED",
+    "step": "step-19",
+    "message": "This step was put here by the tool, not taken from your file. Check it, then press \"This step is right\"."
+  },
+  {
+    "code": "STEP_NO_INSTRUCTION",
+    "step": "step-20",
+    "message": "This step has no instruction yet. Type one, or use the part name."
+  },
+  {
+    "code": "STEP_SUGGESTED",
+    "step": "step-20",
+    "message": "This step was put here by the tool, not taken from your file. Check it, then press \"This step is right\"."
+  },
+  {
+    "code": "STEP_NO_INSTRUCTION",
+    "step": "step-21",
+    "message": "This step has no instruction yet. Type one, or use the part name."
+  },
+  {
+    "code": "STEP_SUGGESTED",
+    "step": "step-21",
+    "message": "This step was put here by the tool, not taken from your file. Check it, then press \"This step is right\"."
+  },
+  {
+    "code": "ROW_UNSURE",
+    "step": "step-22",
+    "row": "r:BOM!4",
+    "message": "\"Rack rail\" looks like RAIL-BRACKET (50 in 100). Is that right?"
+  },
+  {
+    "code": "STEP_NO_INSTRUCTION",
+    "step": "step-22",
+    "message": "This step has no instruction yet. Type one, or use the part name."
+  },
+  {
+    "code": "STEP_SUGGESTED",
+    "step": "step-22",
+    "message": "This step was put here by the tool, not taken from your file. Check it, then press \"This step is right\"."
+  },
+  {
+    "code": "ROW_NO_MATCH",
+    "step": "step-23",
+    "row": "r:BOM!7",
+    "message": "Nothing in the model matches \"Orange tab at the front left corner\"."
+  },
+  {
+    "code": "STEP_NO_INSTRUCTION",
+    "step": "step-23",
+    "message": "This step has no instruction yet. Type one, or use the part name."
+  },
+  {
+    "code": "STEP_SUGGESTED",
+    "step": "step-23",
+    "message": "This step was put here by the tool, not taken from your file. Check it, then press \"This step is right\"."
+  },
+  {
+    "code": "ROW_NO_MATCH",
+    "step": "step-24",
+    "row": "r:BOM!8",
+    "message": "Nothing in the model matches \"Small block on the floor (it has no name in the CAD file)\"."
+  },
+  {
+    "code": "STEP_NO_INSTRUCTION",
+    "step": "step-24",
+    "message": "This step has no instruction yet. Type one, or use the part name."
+  },
+  {
+    "code": "STEP_SUGGESTED",
+    "step": "step-24",
+    "message": "This step was put here by the tool, not taken from your file. Check it, then press \"This step is right\"."
+  },
+  {
+    "code": "ROW_NO_MATCH",
+    "step": "step-25",
+    "row": "r:BOM!18",
+    "message": "Nothing in the model matches \"Corner air guide\"."
+  },
+  {
+    "code": "STEP_NO_INSTRUCTION",
+    "step": "step-25",
+    "message": "This step has no instruction yet. Type one, or use the part name."
+  },
+  {
+    "code": "STEP_SUGGESTED",
+    "step": "step-25",
+    "message": "This step was put here by the tool, not taken from your file. Check it, then press \"This step is right\"."
+  },
+  {
+    "code": "ROW_UNSURE",
+    "step": "step-26",
+    "row": "r:BOM!28",
+    "message": "\"Air cover\" looks like AIR-SHROUD (50 in 100). Is that right?"
+  },
+  {
+    "code": "STEP_NO_INSTRUCTION",
+    "step": "step-26",
+    "message": "This step has no instruction yet. Type one, or use the part name."
+  },
+  {
+    "code": "STEP_SUGGESTED",
+    "step": "step-26",
+    "message": "This step was put here by the tool, not taken from your file. Check it, then press \"This step is right\"."
+  },
+  {
+    "code": "ROW_CABLE_MANY",
+    "step": "step-27",
+    "row": "r:BOM!30",
+    "message": "This row is 2 cables. A cable step shows one cable at a time."
+  },
+  {
+    "code": "STEP_NO_INSTRUCTION",
+    "step": "step-27",
+    "message": "This step has no instruction yet. Type one, or use the part name."
+  },
+  {
+    "code": "STEP_SUGGESTED",
+    "step": "step-27",
+    "message": "This step was put here by the tool, not taken from your file. Check it, then press \"This step is right\"."
+  },
+  {
+    "code": "ROW_CABLE_ENDS",
+    "step": "step-28",
+    "row": "r:BOM!24",
+    "message": "A cable needs both of its connectors named: the part and what is printed there. This row names neither."
+  },
+  {
+    "code": "STEP_NO_INSTRUCTION",
+    "step": "step-28",
+    "message": "This step has no instruction yet. Type one, or use the part name."
+  },
+  {
+    "code": "STEP_SUGGESTED",
+    "step": "step-28",
+    "message": "This step was put here by the tool, not taken from your file. Check it, then press \"This step is right\"."
+  },
+  {
+    "code": "ROW_CABLE_ENDS",
+    "step": "step-29",
+    "row": "r:BOM!25",
+    "message": "A cable needs both of its connectors named: the part and what is printed there. This row names neither."
+  },
+  {
+    "code": "STEP_NO_INSTRUCTION",
+    "step": "step-29",
+    "message": "This step has no instruction yet. Type one, or use the part name."
+  },
+  {
+    "code": "STEP_SUGGESTED",
+    "step": "step-29",
+    "message": "This step was put here by the tool, not taken from your file. Check it, then press \"This step is right\"."
+  },
+  {
+    "code": "ROW_PN_NOT_FOUND",
+    "step": "step-30",
+    "row": "r:BOM!26",
+    "message": "Part number CBL-PWEX-1136 is not in the model. By name this could be CBL-PWEX-1040_CABLE-GPU-POWER (67 in 100)."
+  },
+  {
+    "code": "STEP_NO_INSTRUCTION",
+    "step": "step-30",
+    "message": "This step has no instruction yet. Type one, or use the part name."
+  },
+  {
+    "code": "STEP_SUGGESTED",
+    "step": "step-30",
+    "message": "This step was put here by the tool, not taken from your file. Check it, then press \"This step is right\"."
+  },
+  {
+    "code": "ROW_NO_MATCH",
+    "step": "step-31",
+    "row": "r:BOM!27",
+    "message": "Nothing in the model matches \"Network card cable\"."
+  },
+  {
+    "code": "STEP_NO_INSTRUCTION",
+    "step": "step-31",
+    "message": "This step has no instruction yet. Type one, or use the part name."
+  },
+  {
+    "code": "STEP_SUGGESTED",
+    "step": "step-31",
+    "message": "This step was put here by the tool, not taken from your file. Check it, then press \"This step is right\"."
+  },
+  {
+    "code": "ROW_UNSURE",
+    "step": "step-32",
+    "row": "r:BOM!32",
+    "message": "\"Lid\" looks like TOP-LID (75 in 100). Is that right?"
+  },
+  {
+    "code": "STEP_NO_INSTRUCTION",
+    "step": "step-32",
+    "message": "This step has no instruction yet. Type one, or use the part name."
+  },
+  {
+    "code": "STEP_SUGGESTED",
+    "step": "step-32",
+    "message": "This step was put here by the tool, not taken from your file. Check it, then press \"This step is right\"."
+  },
+  {
+    "code": "GUIDE_NO_TITLE",
+    "message": "The guide needs a name people will read, such as \"4U GPU server\"."
+  },
+  {
+    "code": "PARTS_NOT_MENTIONED",
+    "message": "65 parts of the model are not in your file."
+  }
+]

@@ -1,0 +1,908 @@
+{
+  "units": "mm",
+  "up": "+Z",
+  "front": "-Y",
+  "envelope": [
+    [
+      0.0,
+      0.0,
+      0.0
+    ],
+    [
+      448.0,
+      800.0,
+      176.0
+    ]
+  ],
+  "leafCount": 143,
+  "protoCount": 35,
+  "byProductName": {
+    "": 1,
+    "AIR-DUCT-MOUNT": 1,
+    "AIR-DUCT-VANE": 1,
+    "AIR-SHROUD": 1,
+    "BPN-NVME5-208N_DRIVE-BACKPLANE": 1,
+    "BRACKET": 3,
+    "CABLE-FAN-HARNESS": 1,
+    "CBL-PWEX-1040_CABLE-GPU-POWER": 2,
+    "CBL-SAST-0953_CABLE-BACKPLANE-DATA": 1,
+    "CHASSIS-TUB": 1,
+    "CPU-SOCKET-LGA4677": 2,
+    "DIMM-SLOT-BLOCK": 2,
+    "DRIVE-CAGE": 1,
+    "FAN-0218L4_FAN-MODULE": 6,
+    "FAN-CAGE": 1,
+    "GPU-BASEBOARD": 1,
+    "GPU-IO-BRACKET": 8,
+    "GPU-PCB": 8,
+    "GPU-SHROUD": 8,
+    "LIFT-HANDLE": 2,
+    "M321R8GA0BB0-CQKZJ_DIMM-64GB": 16,
+    "MBD-X13DEG-QT_MAINBOARD-PCB": 1,
+    "MCP-210-41808-0B_FRONT-BEZEL": 1,
+    "MCX623106AN-CDAT_NIC-CARD": 1,
+    "MS-0304-ZN_SCREW-M3X4": 42,
+    "MZWLO1T9HCJR-00A07_NVME-DRIVE": 8,
+    "ORIENTATION-TAB": 1,
+    "PDB-4U8G-R2_PWR-DIST-BOARD": 1,
+    "PK8071305072902_CPU": 2,
+    "PWS-3K01A-1R_PSU-3000W": 4,
+    "RAIL-BRACKET": 2,
+    "SNK-P0088AP4_HEATSINK": 2,
+    "STANDOFF-M3X8": 9,
+    "TOP-LID": 1
+  },
+  "mirroredOccurrences": [
+    "rail-right"
+  ],
+  "duplicateProductNames": [
+    "BRACKET"
+  ],
+  "unnamedCount": 1,
+  "cablesWithGeometry": [
+    {
+      "name": "CBL-PWEX-1040_CABLE-GPU-POWER",
+      "instance": "gpu-power-0",
+      "from": "PDB-4U8G-R2_PWR-DIST-BOARD",
+      "to": "GPU-BASEBOARD"
+    },
+    {
+      "name": "CBL-PWEX-1040_CABLE-GPU-POWER",
+      "instance": "gpu-power-1",
+      "from": "PDB-4U8G-R2_PWR-DIST-BOARD",
+      "to": "GPU-BASEBOARD"
+    },
+    {
+      "name": "CBL-SAST-0953_CABLE-BACKPLANE-DATA",
+      "instance": "backplane-data",
+      "from": "MBD-X13DEG-QT_MAINBOARD-PCB",
+      "to": "BPN-NVME5-208N_DRIVE-BACKPLANE"
+    },
+    {
+      "name": "CABLE-FAN-HARNESS",
+      "instance": "fan-harness",
+      "from": "MBD-X13DEG-QT_MAINBOARD-PCB",
+      "to": "FAN-CAGE"
+    }
+  ],
+  "cablesWithoutGeometry": [
+    {
+      "name": "CBL-PWEX-1136_CABLE-MAINBOARD-POWER",
+      "from": "PDB-4U8G-R2_PWR-DIST-BOARD",
+      "to": "MBD-X13DEG-QT_MAINBOARD-PCB",
+      "waypoints": [
+        [
+          55.0,
+          596.0,
+          30.0
+        ],
+        [
+          55.0,
+          480.0,
+          18.0
+        ],
+        [
+          345.0,
+          480.0,
+          18.0
+        ],
+        [
+          345.0,
+          446.0,
+          18.0
+        ]
+      ]
+    },
+    {
+      "name": "CABLE-NIC-SIDEBAND",
+      "from": "MBD-X13DEG-QT_MAINBOARD-PCB",
+      "to": "MCX623106AN-CDAT_NIC-CARD",
+      "waypoints": [
+        [
+          390.0,
+          446.0,
+          16.0
+        ],
+        [
+          390.0,
+          560.0,
+          16.0
+        ],
+        [
+          388.0,
+          660.0,
+          12.0
+        ],
+        [
+          388.0,
+          672.0,
+          10.0
+        ]
+      ]
+    }
+  ],
+  "orientationTab": {
+    "centre": [
+      27.0,
+      45.0,
+      159.0
+    ]
+  },
+  "removalDirections": {
+    "drive": [
+      0,
+      -1,
+      0
+    ],
+    "psu": [
+      0,
+      1,
+      0
+    ],
+    "gpu": [
+      0,
+      0,
+      1
+    ],
+    "dimm": [
+      0,
+      0,
+      1
+    ],
+    "lid": [
+      0,
+      0,
+      1
+    ]
+  },
+  "leaving": {
+    "base": "CHASSIS-TUB",
+    "byProductName": {
+      "TOP-LID": [
+        0,
+        0,
+        1
+      ],
+      "MCP-210-41808-0B_FRONT-BEZEL": [
+        0,
+        -1,
+        0
+      ],
+      "LIFT-HANDLE": [
+        0,
+        -1,
+        0
+      ],
+      "RAIL-BRACKET": "byInstance",
+      "BRACKET": [
+        0,
+        0,
+        1
+      ],
+      "": [
+        0,
+        0,
+        1
+      ],
+      "ORIENTATION-TAB": [
+        0,
+        0,
+        1
+      ],
+      "STANDOFF-M3X8": "+localZ",
+      "MS-0304-ZN_SCREW-M3X4": "+localZ",
+      "MBD-X13DEG-QT_MAINBOARD-PCB": [
+        0,
+        0,
+        1
+      ],
+      "CPU-SOCKET-LGA4677": [
+        0,
+        0,
+        1
+      ],
+      "DIMM-SLOT-BLOCK": [
+        0,
+        0,
+        1
+      ],
+      "PK8071305072902_CPU": [
+        0,
+        0,
+        1
+      ],
+      "SNK-P0088AP4_HEATSINK": [
+        0,
+        0,
+        1
+      ],
+      "M321R8GA0BB0-CQKZJ_DIMM-64GB": [
+        0,
+        0,
+        1
+      ],
+      "AIR-SHROUD": [
+        0,
+        0,
+        1
+      ],
+      "DRIVE-CAGE": [
+        0,
+        -1,
+        0
+      ],
+      "BPN-NVME5-208N_DRIVE-BACKPLANE": [
+        0,
+        0,
+        1
+      ],
+      "MZWLO1T9HCJR-00A07_NVME-DRIVE": [
+        0,
+        -1,
+        0
+      ],
+      "FAN-CAGE": [
+        0,
+        0,
+        1
+      ],
+      "FAN-0218L4_FAN-MODULE": [
+        0,
+        0,
+        1
+      ],
+      "GPU-BASEBOARD": [
+        0,
+        0,
+        1
+      ],
+      "GPU-PCB": [
+        0,
+        0,
+        1
+      ],
+      "GPU-SHROUD": [
+        0,
+        0,
+        1
+      ],
+      "GPU-IO-BRACKET": [
+        0,
+        0,
+        1
+      ],
+      "PDB-4U8G-R2_PWR-DIST-BOARD": [
+        0,
+        0,
+        1
+      ],
+      "PWS-3K01A-1R_PSU-3000W": [
+        0,
+        1,
+        0
+      ],
+      "MCX623106AN-CDAT_NIC-CARD": [
+        0,
+        1,
+        0
+      ],
+      "AIR-DUCT-MOUNT": [
+        0,
+        0,
+        1
+      ],
+      "AIR-DUCT-VANE": [
+        0,
+        0,
+        1
+      ],
+      "CBL-PWEX-1040_CABLE-GPU-POWER": [
+        0,
+        0,
+        1
+      ],
+      "CBL-SAST-0953_CABLE-BACKPLANE-DATA": [
+        0,
+        0,
+        1
+      ],
+      "CABLE-FAN-HARNESS": [
+        0,
+        0,
+        1
+      ]
+    },
+    "byInstance": {
+      "rail-left": [
+        -1,
+        0,
+        0
+      ],
+      "rail-right": [
+        1,
+        0,
+        0
+      ]
+    },
+    "after": [
+      [
+        "BRACKET",
+        "TOP-LID"
+      ],
+      [
+        "",
+        "TOP-LID"
+      ],
+      [
+        "ORIENTATION-TAB",
+        "TOP-LID"
+      ],
+      [
+        "STANDOFF-M3X8",
+        "TOP-LID"
+      ],
+      [
+        "MBD-X13DEG-QT_MAINBOARD-PCB",
+        "TOP-LID"
+      ],
+      [
+        "CPU-SOCKET-LGA4677",
+        "TOP-LID"
+      ],
+      [
+        "DIMM-SLOT-BLOCK",
+        "TOP-LID"
+      ],
+      [
+        "PK8071305072902_CPU",
+        "TOP-LID"
+      ],
+      [
+        "SNK-P0088AP4_HEATSINK",
+        "TOP-LID"
+      ],
+      [
+        "M321R8GA0BB0-CQKZJ_DIMM-64GB",
+        "TOP-LID"
+      ],
+      [
+        "AIR-SHROUD",
+        "TOP-LID"
+      ],
+      [
+        "DRIVE-CAGE",
+        "TOP-LID"
+      ],
+      [
+        "BPN-NVME5-208N_DRIVE-BACKPLANE",
+        "TOP-LID"
+      ],
+      [
+        "FAN-CAGE",
+        "TOP-LID"
+      ],
+      [
+        "FAN-0218L4_FAN-MODULE",
+        "TOP-LID"
+      ],
+      [
+        "GPU-BASEBOARD",
+        "TOP-LID"
+      ],
+      [
+        "GPU-PCB",
+        "TOP-LID"
+      ],
+      [
+        "GPU-SHROUD",
+        "TOP-LID"
+      ],
+      [
+        "GPU-IO-BRACKET",
+        "TOP-LID"
+      ],
+      [
+        "PDB-4U8G-R2_PWR-DIST-BOARD",
+        "TOP-LID"
+      ],
+      [
+        "AIR-DUCT-MOUNT",
+        "TOP-LID"
+      ],
+      [
+        "AIR-DUCT-VANE",
+        "TOP-LID"
+      ],
+      [
+        "CBL-PWEX-1040_CABLE-GPU-POWER",
+        "TOP-LID"
+      ],
+      [
+        "CBL-SAST-0953_CABLE-BACKPLANE-DATA",
+        "TOP-LID"
+      ],
+      [
+        "CABLE-FAN-HARNESS",
+        "TOP-LID"
+      ],
+      [
+        "MCP-210-41808-0B_FRONT-BEZEL",
+        "LIFT-HANDLE"
+      ],
+      [
+        "SNK-P0088AP4_HEATSINK",
+        "AIR-SHROUD"
+      ],
+      [
+        "M321R8GA0BB0-CQKZJ_DIMM-64GB",
+        "AIR-SHROUD"
+      ],
+      [
+        "PK8071305072902_CPU",
+        "SNK-P0088AP4_HEATSINK"
+      ],
+      [
+        "CPU-SOCKET-LGA4677",
+        "PK8071305072902_CPU"
+      ],
+      [
+        "DIMM-SLOT-BLOCK",
+        "M321R8GA0BB0-CQKZJ_DIMM-64GB"
+      ],
+      [
+        "MBD-X13DEG-QT_MAINBOARD-PCB",
+        "PK8071305072902_CPU"
+      ],
+      [
+        "MBD-X13DEG-QT_MAINBOARD-PCB",
+        "SNK-P0088AP4_HEATSINK"
+      ],
+      [
+        "MBD-X13DEG-QT_MAINBOARD-PCB",
+        "M321R8GA0BB0-CQKZJ_DIMM-64GB"
+      ],
+      [
+        "STANDOFF-M3X8",
+        "MBD-X13DEG-QT_MAINBOARD-PCB"
+      ],
+      [
+        "FAN-CAGE",
+        "FAN-0218L4_FAN-MODULE"
+      ],
+      [
+        "DRIVE-CAGE",
+        "MZWLO1T9HCJR-00A07_NVME-DRIVE"
+      ],
+      [
+        "DRIVE-CAGE",
+        "MCP-210-41808-0B_FRONT-BEZEL"
+      ],
+      [
+        "BPN-NVME5-208N_DRIVE-BACKPLANE",
+        "DRIVE-CAGE"
+      ],
+      [
+        "GPU-BASEBOARD",
+        "GPU-PCB"
+      ],
+      [
+        "GPU-BASEBOARD",
+        "GPU-SHROUD"
+      ],
+      [
+        "GPU-BASEBOARD",
+        "GPU-IO-BRACKET"
+      ],
+      [
+        "PDB-4U8G-R2_PWR-DIST-BOARD",
+        "GPU-BASEBOARD"
+      ],
+      [
+        "PDB-4U8G-R2_PWR-DIST-BOARD",
+        "PWS-3K01A-1R_PSU-3000W"
+      ],
+      [
+        "AIR-DUCT-MOUNT",
+        "AIR-DUCT-VANE"
+      ]
+    ],
+    "afterByInstance": [
+      [
+        "lid",
+        "screw-00"
+      ],
+      [
+        "lid",
+        "screw-01"
+      ],
+      [
+        "lid",
+        "screw-02"
+      ],
+      [
+        "lid",
+        "screw-03"
+      ],
+      [
+        "lid",
+        "screw-04"
+      ],
+      [
+        "lid",
+        "screw-05"
+      ],
+      [
+        "lid",
+        "screw-06"
+      ],
+      [
+        "lid",
+        "screw-07"
+      ],
+      [
+        "lid",
+        "screw-08"
+      ],
+      [
+        "lid",
+        "screw-09"
+      ],
+      [
+        "lid",
+        "screw-10"
+      ],
+      [
+        "lid",
+        "screw-11"
+      ],
+      [
+        "lid",
+        "screw-12"
+      ],
+      [
+        "lid",
+        "screw-13"
+      ],
+      [
+        "lid",
+        "screw-14"
+      ],
+      [
+        "lid",
+        "screw-15"
+      ],
+      [
+        "mainboard-pcb",
+        "screw-16"
+      ],
+      [
+        "mainboard-pcb",
+        "screw-17"
+      ],
+      [
+        "mainboard-pcb",
+        "screw-18"
+      ],
+      [
+        "mainboard-pcb",
+        "screw-19"
+      ],
+      [
+        "mainboard-pcb",
+        "screw-20"
+      ],
+      [
+        "mainboard-pcb",
+        "screw-21"
+      ],
+      [
+        "mainboard-pcb",
+        "screw-22"
+      ],
+      [
+        "mainboard-pcb",
+        "screw-23"
+      ],
+      [
+        "mainboard-pcb",
+        "screw-24"
+      ],
+      [
+        "drive-cage",
+        "screw-25"
+      ],
+      [
+        "drive-cage",
+        "screw-26"
+      ],
+      [
+        "drive-cage",
+        "screw-27"
+      ],
+      [
+        "drive-cage",
+        "screw-28"
+      ],
+      [
+        "drive-cage",
+        "screw-29"
+      ],
+      [
+        "drive-cage",
+        "screw-30"
+      ],
+      [
+        "fan-cage",
+        "screw-31"
+      ],
+      [
+        "fan-cage",
+        "screw-32"
+      ],
+      [
+        "fan-cage",
+        "screw-33"
+      ],
+      [
+        "fan-cage",
+        "screw-34"
+      ],
+      [
+        "fan-cage",
+        "screw-35"
+      ],
+      [
+        "fan-cage",
+        "screw-36"
+      ],
+      [
+        "fan-cage",
+        "screw-37"
+      ],
+      [
+        "fan-cage",
+        "screw-38"
+      ],
+      [
+        "fan-cage",
+        "screw-39"
+      ],
+      [
+        "duct-vane",
+        "duct-screw-0"
+      ],
+      [
+        "duct-mount",
+        "duct-screw-0"
+      ],
+      [
+        "duct-vane",
+        "duct-screw-1"
+      ],
+      [
+        "duct-mount",
+        "duct-screw-1"
+      ]
+    ],
+    "rigidUnits": [
+      "900-21010-0040_GPU-MODULE"
+    ],
+    "rigidPartSets": [
+      [
+        "mainboard-pcb",
+        "socket-0",
+        "socket-1",
+        "dimm-slots-a",
+        "dimm-slots-b"
+      ]
+    ]
+  },
+  "groupCount": 14,
+  "uncolouredLeafCount": 46,
+  "unnamedInstanceCount": 17,
+  "colourByProductName": {
+    "CHASSIS-TUB": null,
+    "TOP-LID": null,
+    "MCP-210-41808-0B_FRONT-BEZEL": "#151518",
+    "LIFT-HANDLE": null,
+    "MCX623106AN-CDAT_NIC-CARD": "#1f6b3a",
+    "RAIL-BRACKET": null,
+    "ORIENTATION-TAB": "#e8731a",
+    "STANDOFF-M3X8": null,
+    "MS-0304-ZN_SCREW-M3X4": "#aeb4bb",
+    "MBD-X13DEG-QT_MAINBOARD-PCB": "#1f6b3a",
+    "CPU-SOCKET-LGA4677": null,
+    "DIMM-SLOT-BLOCK": null,
+    "PK8071305072902_CPU": "#b9bdc2",
+    "SNK-P0088AP4_HEATSINK": "#c2c6ca",
+    "M321R8GA0BB0-CQKZJ_DIMM-64GB": "#2a7a45",
+    "AIR-SHROUD": "#26262b",
+    "DRIVE-CAGE": null,
+    "BPN-NVME5-208N_DRIVE-BACKPLANE": "#1f6b3a",
+    "MZWLO1T9HCJR-00A07_NVME-DRIVE": null,
+    "FAN-CAGE": null,
+    "FAN-0218L4_FAN-MODULE": "#2b2b31",
+    "GPU-BASEBOARD": "#1f6b3a",
+    "GPU-PCB": "#1d5f35",
+    "GPU-SHROUD": "#1c1c20",
+    "GPU-IO-BRACKET": null,
+    "PDB-4U8G-R2_PWR-DIST-BOARD": "#1f6b3a",
+    "PWS-3K01A-1R_PSU-3000W": null,
+    "CBL-PWEX-1040_CABLE-GPU-POWER": "#17171a",
+    "CBL-SAST-0953_CABLE-BACKPLANE-DATA": "#4f8fcf",
+    "CABLE-FAN-HARNESS": "#3b3b40",
+    "AIR-DUCT-MOUNT": null,
+    "AIR-DUCT-VANE": "#1c1c20"
+  },
+  "colourByInstance": {
+    "duct-screw-1": "#2a2a2e"
+  },
+  "tiltedGroups": [
+    "air-duct"
+  ],
+  "leaves": [
+    {"path": ["STANDIN-4U", "chassis"], "mirrored": false, "m": [1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0], "bbox": [[4.0, 36.0, 0.0], [444.0, 788.0, 172.0]]},
+    {"path": ["STANDIN-4U", "lid"], "mirrored": false, "m": [1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0], "bbox": [[4.0, 36.0, 172.0], [444.0, 788.0, 174.0]]},
+    {"path": ["STANDIN-4U", "bezel"], "mirrored": false, "m": [1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0], "bbox": [[0.0, 24.0, 0.0], [448.0, 36.0, 176.0]]},
+    {"path": ["STANDIN-4U", "handle-left"], "mirrored": false, "m": [1.0, 0.0, 0.0, 16.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0], "bbox": [[10.0, 0.0, 40.0], [22.0, 24.0, 136.0]]},
+    {"path": ["STANDIN-4U", "handle-right"], "mirrored": false, "m": [1.0, 0.0, 0.0, 432.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0], "bbox": [[426.0, 0.0, 40.0], [438.0, 24.0, 136.0]]},
+    {"path": ["STANDIN-4U", "nic"], "mirrored": false, "m": [1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0], "bbox": [[348.5, 672.0, 4.5], [427.5, 790.0, 22.0]]},
+    {"path": ["STANDIN-4U", "rail-left"], "mirrored": false, "m": [1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0], "bbox": [[0.0, 40.0, 70.0], [4.0, 700.0, 120.0]]},
+    {"path": ["STANDIN-4U", "rail-right"], "mirrored": true, "m": [-1.0, 0.0, 0.0, 448.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0], "bbox": [[444.0, 40.0, 70.0], [448.0, 700.0, 120.0]]},
+    {"path": ["STANDIN-4U", "gpu-support-left"], "mirrored": false, "m": [1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0], "bbox": [[17.0, 470.0, 2.0], [41.0, 776.0, 50.0]]},
+    {"path": ["STANDIN-4U", "gpu-support-right"], "mirrored": false, "m": [-1.0, 0.0, 0.0, 448.0, 0.0, -1.0, 0.0, 1246.0, 0.0, 0.0, 1.0, 0.0], "bbox": [[407.0, 470.0, 2.0], [431.0, 776.0, 50.0]]},
+    {"path": ["STANDIN-4U", "nic-cradle"], "mirrored": false, "m": [1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0], "bbox": [[346.0, 670.0, 2.0], [430.0, 786.0, 18.0]]},
+    {"path": ["STANDIN-4U", ""], "mirrored": false, "m": [1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0], "bbox": [[366.0, 70.0, 2.0], [402.0, 130.0, 26.0]]},
+    {"path": ["STANDIN-4U", "orientation-tab"], "mirrored": false, "m": [1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0], "bbox": [[17.0, 36.0, 150.0], [37.0, 54.0, 168.0]]},
+    {"path": ["STANDIN-4U", "standoff-0"], "mirrored": false, "m": [1.0, 0.0, 0.0, 30.0, 0.0, 1.0, 0.0, 258.0, 0.0, 0.0, 1.0, 2.0], "bbox": [[26.6, 255.0555, 2.0], [33.4, 260.9445, 10.0]]},
+    {"path": ["STANDIN-4U", "standoff-1"], "mirrored": false, "m": [1.0, 0.0, 0.0, 30.0, 0.0, 1.0, 0.0, 350.0, 0.0, 0.0, 1.0, 2.0], "bbox": [[26.6, 347.0555, 2.0], [33.4, 352.9445, 10.0]]},
+    {"path": ["STANDIN-4U", "standoff-2"], "mirrored": false, "m": [1.0, 0.0, 0.0, 30.0, 0.0, 1.0, 0.0, 442.0, 0.0, 0.0, 1.0, 2.0], "bbox": [[26.6, 439.0555, 2.0], [33.4, 444.9445, 10.0]]},
+    {"path": ["STANDIN-4U", "standoff-3"], "mirrored": false, "m": [1.0, 0.0, 0.0, 224.0, 0.0, 1.0, 0.0, 258.0, 0.0, 0.0, 1.0, 2.0], "bbox": [[220.6, 255.0555, 2.0], [227.4, 260.9445, 10.0]]},
+    {"path": ["STANDIN-4U", "standoff-4"], "mirrored": false, "m": [1.0, 0.0, 0.0, 224.0, 0.0, 1.0, 0.0, 350.0, 0.0, 0.0, 1.0, 2.0], "bbox": [[220.6, 347.0555, 2.0], [227.4, 352.9445, 10.0]]},
+    {"path": ["STANDIN-4U", "standoff-5"], "mirrored": false, "m": [1.0, 0.0, 0.0, 224.0, 0.0, 1.0, 0.0, 442.0, 0.0, 0.0, 1.0, 2.0], "bbox": [[220.6, 439.0555, 2.0], [227.4, 444.9445, 10.0]]},
+    {"path": ["STANDIN-4U", "standoff-6"], "mirrored": false, "m": [1.0, 0.0, 0.0, 418.0, 0.0, 1.0, 0.0, 258.0, 0.0, 0.0, 1.0, 2.0], "bbox": [[414.6, 255.0555, 2.0], [421.4, 260.9445, 10.0]]},
+    {"path": ["STANDIN-4U", "standoff-7"], "mirrored": false, "m": [1.0, 0.0, 0.0, 418.0, 0.0, 1.0, 0.0, 350.0, 0.0, 0.0, 1.0, 2.0], "bbox": [[414.6, 347.0555, 2.0], [421.4, 352.9445, 10.0]]},
+    {"path": ["STANDIN-4U", "standoff-8"], "mirrored": false, "m": [1.0, 0.0, 0.0, 418.0, 0.0, 1.0, 0.0, 442.0, 0.0, 0.0, 1.0, 2.0], "bbox": [[414.6, 439.0555, 2.0], [421.4, 444.9445, 10.0]]},
+    {"path": ["STANDIN-4U", "screw-00"], "mirrored": false, "m": [1.0, 0.0, 0.0, 11.0, 0.0, 1.0, 0.0, 60.0, 0.0, 0.0, 1.0, 174.0], "bbox": [[8.2, 57.2, 170.0], [13.8, 62.8, 176.0]]},
+    {"path": ["STANDIN-4U", "screw-01"], "mirrored": false, "m": [1.0, 0.0, 0.0, 11.0, 0.0, 1.0, 0.0, 150.0, 0.0, 0.0, 1.0, 174.0], "bbox": [[8.2, 147.2, 170.0], [13.8, 152.8, 176.0]]},
+    {"path": ["STANDIN-4U", "screw-02"], "mirrored": false, "m": [1.0, 0.0, 0.0, 11.0, 0.0, 1.0, 0.0, 250.0, 0.0, 0.0, 1.0, 174.0], "bbox": [[8.2, 247.2, 170.0], [13.8, 252.8, 176.0]]},
+    {"path": ["STANDIN-4U", "screw-03"], "mirrored": false, "m": [1.0, 0.0, 0.0, 11.0, 0.0, 1.0, 0.0, 350.0, 0.0, 0.0, 1.0, 174.0], "bbox": [[8.2, 347.2, 170.0], [13.8, 352.8, 176.0]]},
+    {"path": ["STANDIN-4U", "screw-04"], "mirrored": false, "m": [1.0, 0.0, 0.0, 11.0, 0.0, 1.0, 0.0, 450.0, 0.0, 0.0, 1.0, 174.0], "bbox": [[8.2, 447.2, 170.0], [13.8, 452.8, 176.0]]},
+    {"path": ["STANDIN-4U", "screw-05"], "mirrored": false, "m": [1.0, 0.0, 0.0, 11.0, 0.0, 1.0, 0.0, 550.0, 0.0, 0.0, 1.0, 174.0], "bbox": [[8.2, 547.2, 170.0], [13.8, 552.8, 176.0]]},
+    {"path": ["STANDIN-4U", "screw-06"], "mirrored": false, "m": [1.0, 0.0, 0.0, 11.0, 0.0, 1.0, 0.0, 650.0, 0.0, 0.0, 1.0, 174.0], "bbox": [[8.2, 647.2, 170.0], [13.8, 652.8, 176.0]]},
+    {"path": ["STANDIN-4U", "screw-07"], "mirrored": false, "m": [1.0, 0.0, 0.0, 11.0, 0.0, 1.0, 0.0, 760.0, 0.0, 0.0, 1.0, 174.0], "bbox": [[8.2, 757.2, 170.0], [13.8, 762.8, 176.0]]},
+    {"path": ["STANDIN-4U", "screw-08"], "mirrored": false, "m": [1.0, 0.0, 0.0, 437.0, 0.0, 1.0, 0.0, 60.0, 0.0, 0.0, 1.0, 174.0], "bbox": [[434.2, 57.2, 170.0], [439.8, 62.8, 176.0]]},
+    {"path": ["STANDIN-4U", "screw-09"], "mirrored": false, "m": [1.0, 0.0, 0.0, 437.0, 0.0, 1.0, 0.0, 150.0, 0.0, 0.0, 1.0, 174.0], "bbox": [[434.2, 147.2, 170.0], [439.8, 152.8, 176.0]]},
+    {"path": ["STANDIN-4U", "screw-10"], "mirrored": false, "m": [1.0, 0.0, 0.0, 437.0, 0.0, 1.0, 0.0, 250.0, 0.0, 0.0, 1.0, 174.0], "bbox": [[434.2, 247.2, 170.0], [439.8, 252.8, 176.0]]},
+    {"path": ["STANDIN-4U", "screw-11"], "mirrored": false, "m": [1.0, 0.0, 0.0, 437.0, 0.0, 1.0, 0.0, 350.0, 0.0, 0.0, 1.0, 174.0], "bbox": [[434.2, 347.2, 170.0], [439.8, 352.8, 176.0]]},
+    {"path": ["STANDIN-4U", "screw-12"], "mirrored": false, "m": [1.0, 0.0, 0.0, 437.0, 0.0, 1.0, 0.0, 450.0, 0.0, 0.0, 1.0, 174.0], "bbox": [[434.2, 447.2, 170.0], [439.8, 452.8, 176.0]]},
+    {"path": ["STANDIN-4U", "screw-13"], "mirrored": false, "m": [1.0, 0.0, 0.0, 437.0, 0.0, 1.0, 0.0, 550.0, 0.0, 0.0, 1.0, 174.0], "bbox": [[434.2, 547.2, 170.0], [439.8, 552.8, 176.0]]},
+    {"path": ["STANDIN-4U", "screw-14"], "mirrored": false, "m": [1.0, 0.0, 0.0, 437.0, 0.0, 1.0, 0.0, 650.0, 0.0, 0.0, 1.0, 174.0], "bbox": [[434.2, 647.2, 170.0], [439.8, 652.8, 176.0]]},
+    {"path": ["STANDIN-4U", "screw-15"], "mirrored": false, "m": [1.0, 0.0, 0.0, 437.0, 0.0, 1.0, 0.0, 760.0, 0.0, 0.0, 1.0, 174.0], "bbox": [[434.2, 757.2, 170.0], [439.8, 762.8, 176.0]]},
+    {"path": ["STANDIN-4U", "screw-16"], "mirrored": false, "m": [1.0, 0.0, 0.0, 30.0, 0.0, 1.0, 0.0, 258.0, 0.0, 0.0, 1.0, 12.0], "bbox": [[27.2, 255.2, 8.0], [32.8, 260.8, 14.0]]},
+    {"path": ["STANDIN-4U", "screw-17"], "mirrored": false, "m": [1.0, 0.0, 0.0, 30.0, 0.0, 1.0, 0.0, 350.0, 0.0, 0.0, 1.0, 12.0], "bbox": [[27.2, 347.2, 8.0], [32.8, 352.8, 14.0]]},
+    {"path": ["STANDIN-4U", "screw-18"], "mirrored": false, "m": [1.0, 0.0, 0.0, 30.0, 0.0, 1.0, 0.0, 442.0, 0.0, 0.0, 1.0, 12.0], "bbox": [[27.2, 439.2, 8.0], [32.8, 444.8, 14.0]]},
+    {"path": ["STANDIN-4U", "screw-19"], "mirrored": false, "m": [1.0, 0.0, 0.0, 224.0, 0.0, 1.0, 0.0, 258.0, 0.0, 0.0, 1.0, 12.0], "bbox": [[221.2, 255.2, 8.0], [226.8, 260.8, 14.0]]},
+    {"path": ["STANDIN-4U", "screw-20"], "mirrored": false, "m": [1.0, 0.0, 0.0, 224.0, 0.0, 1.0, 0.0, 350.0, 0.0, 0.0, 1.0, 12.0], "bbox": [[221.2, 347.2, 8.0], [226.8, 352.8, 14.0]]},
+    {"path": ["STANDIN-4U", "screw-21"], "mirrored": false, "m": [1.0, 0.0, 0.0, 224.0, 0.0, 1.0, 0.0, 442.0, 0.0, 0.0, 1.0, 12.0], "bbox": [[221.2, 439.2, 8.0], [226.8, 444.8, 14.0]]},
+    {"path": ["STANDIN-4U", "screw-22"], "mirrored": false, "m": [1.0, 0.0, 0.0, 418.0, 0.0, 1.0, 0.0, 258.0, 0.0, 0.0, 1.0, 12.0], "bbox": [[415.2, 255.2, 8.0], [420.8, 260.8, 14.0]]},
+    {"path": ["STANDIN-4U", "screw-23"], "mirrored": false, "m": [1.0, 0.0, 0.0, 418.0, 0.0, 1.0, 0.0, 350.0, 0.0, 0.0, 1.0, 12.0], "bbox": [[415.2, 347.2, 8.0], [420.8, 352.8, 14.0]]},
+    {"path": ["STANDIN-4U", "screw-24"], "mirrored": false, "m": [1.0, 0.0, 0.0, 418.0, 0.0, 1.0, 0.0, 442.0, 0.0, 0.0, 1.0, 12.0], "bbox": [[415.2, 439.2, 8.0], [420.8, 444.8, 14.0]]},
+    {"path": ["STANDIN-4U", "screw-25"], "mirrored": false, "m": [1.0, 0.0, 0.0, 129.0, 0.0, 1.0, 0.0, 56.0, 0.0, 0.0, 1.0, 4.0], "bbox": [[126.2, 53.2, 0.0], [131.8, 58.8, 6.0]]},
+    {"path": ["STANDIN-4U", "screw-26"], "mirrored": false, "m": [1.0, 0.0, 0.0, 129.0, 0.0, 1.0, 0.0, 94.0, 0.0, 0.0, 1.0, 4.0], "bbox": [[126.2, 91.2, 0.0], [131.8, 96.8, 6.0]]},
+    {"path": ["STANDIN-4U", "screw-27"], "mirrored": false, "m": [1.0, 0.0, 0.0, 129.0, 0.0, 1.0, 0.0, 132.0, 0.0, 0.0, 1.0, 4.0], "bbox": [[126.2, 129.2, 0.0], [131.8, 134.8, 6.0]]},
+    {"path": ["STANDIN-4U", "screw-28"], "mirrored": false, "m": [1.0, 0.0, 0.0, 319.0, 0.0, 1.0, 0.0, 56.0, 0.0, 0.0, 1.0, 4.0], "bbox": [[316.2, 53.2, 0.0], [321.8, 58.8, 6.0]]},
+    {"path": ["STANDIN-4U", "screw-29"], "mirrored": false, "m": [1.0, 0.0, 0.0, 319.0, 0.0, 1.0, 0.0, 94.0, 0.0, 0.0, 1.0, 4.0], "bbox": [[316.2, 91.2, 0.0], [321.8, 96.8, 6.0]]},
+    {"path": ["STANDIN-4U", "screw-30"], "mirrored": false, "m": [1.0, 0.0, 0.0, 319.0, 0.0, 1.0, 0.0, 132.0, 0.0, 0.0, 1.0, 4.0], "bbox": [[316.2, 129.2, 0.0], [321.8, 134.8, 6.0]]},
+    {"path": ["STANDIN-4U", "screw-31"], "mirrored": false, "m": [1.0, 0.0, 0.0, 51.25, 0.0, 1.0, 0.0, 184.0, 0.0, 0.0, 1.0, 4.0], "bbox": [[48.45, 181.2, 0.0], [54.05, 186.8, 6.0]]},
+    {"path": ["STANDIN-4U", "screw-32"], "mirrored": false, "m": [1.0, 0.0, 0.0, 184.25, 0.0, 1.0, 0.0, 184.0, 0.0, 0.0, 1.0, 4.0], "bbox": [[181.45, 181.2, 0.0], [187.05, 186.8, 6.0]]},
+    {"path": ["STANDIN-4U", "screw-33"], "mirrored": false, "m": [1.0, 0.0, 0.0, 250.75, 0.0, 1.0, 0.0, 184.0, 0.0, 0.0, 1.0, 4.0], "bbox": [[247.95, 181.2, 0.0], [253.55, 186.8, 6.0]]},
+    {"path": ["STANDIN-4U", "screw-34"], "mirrored": false, "m": [1.0, 0.0, 0.0, 383.75, 0.0, 1.0, 0.0, 184.0, 0.0, 0.0, 1.0, 4.0], "bbox": [[380.95, 181.2, 0.0], [386.55, 186.8, 6.0]]},
+    {"path": ["STANDIN-4U", "screw-35"], "mirrored": false, "m": [1.0, 0.0, 0.0, 51.25, 0.0, 1.0, 0.0, 232.0, 0.0, 0.0, 1.0, 4.0], "bbox": [[48.45, 229.2, 0.0], [54.05, 234.8, 6.0]]},
+    {"path": ["STANDIN-4U", "screw-36"], "mirrored": false, "m": [1.0, 0.0, 0.0, 117.75, 0.0, 1.0, 0.0, 232.0, 0.0, 0.0, 1.0, 4.0], "bbox": [[114.95, 229.2, 0.0], [120.55, 234.8, 6.0]]},
+    {"path": ["STANDIN-4U", "screw-37"], "mirrored": false, "m": [1.0, 0.0, 0.0, 250.75, 0.0, 1.0, 0.0, 232.0, 0.0, 0.0, 1.0, 4.0], "bbox": [[247.95, 229.2, 0.0], [253.55, 234.8, 6.0]]},
+    {"path": ["STANDIN-4U", "screw-38"], "mirrored": false, "m": [1.0, 0.0, 0.0, 317.25, 0.0, 1.0, 0.0, 232.0, 0.0, 0.0, 1.0, 4.0], "bbox": [[314.45, 229.2, 0.0], [320.05, 234.8, 6.0]]},
+    {"path": ["STANDIN-4U", "screw-39"], "mirrored": false, "m": [1.0, 0.0, 0.0, 383.75, 0.0, 1.0, 0.0, 232.0, 0.0, 0.0, 1.0, 4.0], "bbox": [[380.95, 229.2, 0.0], [386.55, 234.8, 6.0]]},
+    {"path": ["STANDIN-4U", "mainboard", "mainboard-pcb"], "mirrored": false, "m": [1.0, 0.0, 0.0, 20.0, 0.0, 1.0, 0.0, 250.0, 0.0, 0.0, 1.0, 10.0], "bbox": [[20.0, 250.0, 10.0], [428.0, 450.0, 24.0]]},
+    {"path": ["STANDIN-4U", "mainboard", "socket-0"], "mirrored": false, "m": [1.0, 0.0, 0.0, 172.0, 0.0, 1.0, 0.0, 350.0, 0.0, 0.0, 1.0, 12.0], "bbox": [[129.0, 317.0, 12.0], [215.0, 383.0, 17.0]]},
+    {"path": ["STANDIN-4U", "mainboard", "socket-1"], "mirrored": false, "m": [1.0, 0.0, 0.0, 276.0, 0.0, 1.0, 0.0, 350.0, 0.0, 0.0, 1.0, 12.0], "bbox": [[233.0, 317.0, 12.0], [319.0, 383.0, 17.0]]},
+    {"path": ["STANDIN-4U", "mainboard", "dimm-slots-a"], "mirrored": false, "m": [1.0, 0.0, 0.0, 45.0, 0.0, 1.0, 0.0, 276.0, 0.0, 0.0, 1.0, 12.0], "bbox": [[45.0, 276.0, 12.0], [123.0, 417.0, 18.0]]},
+    {"path": ["STANDIN-4U", "mainboard", "dimm-slots-b"], "mirrored": false, "m": [1.0, 0.0, 0.0, 325.0, 0.0, 1.0, 0.0, 276.0, 0.0, 0.0, 1.0, 12.0], "bbox": [[325.0, 276.0, 12.0], [403.0, 417.0, 18.0]]},
+    {"path": ["STANDIN-4U", "cpu-0"], "mirrored": false, "m": [1.0, 0.0, 0.0, 172.0, 0.0, 1.0, 0.0, 350.0, 0.0, 0.0, 1.0, 13.5], "bbox": [[133.5, 321.5, 13.5], [210.5, 378.5, 19.0]]},
+    {"path": ["STANDIN-4U", "heatsink-0"], "mirrored": false, "m": [1.0, 0.0, 0.0, 172.0, 0.0, 1.0, 0.0, 350.0, 0.0, 0.0, 1.0, 19.0], "bbox": [[125.0, 295.0, 19.0], [219.0, 405.0, 74.0]]},
+    {"path": ["STANDIN-4U", "cpu-1"], "mirrored": false, "m": [1.0, 0.0, 0.0, 276.0, 0.0, 1.0, 0.0, 350.0, 0.0, 0.0, 1.0, 13.5], "bbox": [[237.5, 321.5, 13.5], [314.5, 378.5, 19.0]]},
+    {"path": ["STANDIN-4U", "heatsink-1"], "mirrored": false, "m": [1.0, 0.0, 0.0, 276.0, 0.0, 1.0, 0.0, 350.0, 0.0, 0.0, 1.0, 19.0], "bbox": [[229.0, 295.0, 19.0], [323.0, 405.0, 74.0]]},
+    {"path": ["STANDIN-4U", "M321R8GA0BB0-CQKZJ_DIMM-64GB"], "mirrored": false, "m": [1.0, 0.0, 0.0, 50.75, 0.0, 1.0, 0.0, 280.0, 0.0, 0.0, 1.0, 14.0], "bbox": [[48.85, 280.0, 14.0], [52.65, 413.35, 45.25]]},
+    {"path": ["STANDIN-4U", "M321R8GA0BB0-CQKZJ_DIMM-64GB"], "mirrored": false, "m": [1.0, 0.0, 0.0, 60.25, 0.0, 1.0, 0.0, 280.0, 0.0, 0.0, 1.0, 14.0], "bbox": [[58.35, 280.0, 14.0], [62.15, 413.35, 45.25]]},
+    {"path": ["STANDIN-4U", "M321R8GA0BB0-CQKZJ_DIMM-64GB"], "mirrored": false, "m": [1.0, 0.0, 0.0, 69.75, 0.0, 1.0, 0.0, 280.0, 0.0, 0.0, 1.0, 14.0], "bbox": [[67.85, 280.0, 14.0], [71.65, 413.35, 45.25]]},
+    {"path": ["STANDIN-4U", "M321R8GA0BB0-CQKZJ_DIMM-64GB"], "mirrored": false, "m": [1.0, 0.0, 0.0, 79.25, 0.0, 1.0, 0.0, 280.0, 0.0, 0.0, 1.0, 14.0], "bbox": [[77.35, 280.0, 14.0], [81.15, 413.35, 45.25]]},
+    {"path": ["STANDIN-4U", "M321R8GA0BB0-CQKZJ_DIMM-64GB"], "mirrored": false, "m": [1.0, 0.0, 0.0, 88.75, 0.0, 1.0, 0.0, 280.0, 0.0, 0.0, 1.0, 14.0], "bbox": [[86.85, 280.0, 14.0], [90.65, 413.35, 45.25]]},
+    {"path": ["STANDIN-4U", "M321R8GA0BB0-CQKZJ_DIMM-64GB"], "mirrored": false, "m": [1.0, 0.0, 0.0, 98.25, 0.0, 1.0, 0.0, 280.0, 0.0, 0.0, 1.0, 14.0], "bbox": [[96.35, 280.0, 14.0], [100.15, 413.35, 45.25]]},
+    {"path": ["STANDIN-4U", "M321R8GA0BB0-CQKZJ_DIMM-64GB"], "mirrored": false, "m": [1.0, 0.0, 0.0, 107.75, 0.0, 1.0, 0.0, 280.0, 0.0, 0.0, 1.0, 14.0], "bbox": [[105.85, 280.0, 14.0], [109.65, 413.35, 45.25]]},
+    {"path": ["STANDIN-4U", "M321R8GA0BB0-CQKZJ_DIMM-64GB"], "mirrored": false, "m": [1.0, 0.0, 0.0, 117.25, 0.0, 1.0, 0.0, 280.0, 0.0, 0.0, 1.0, 14.0], "bbox": [[115.35, 280.0, 14.0], [119.15, 413.35, 45.25]]},
+    {"path": ["STANDIN-4U", "M321R8GA0BB0-CQKZJ_DIMM-64GB"], "mirrored": false, "m": [1.0, 0.0, 0.0, 330.75, 0.0, 1.0, 0.0, 280.0, 0.0, 0.0, 1.0, 14.0], "bbox": [[328.85, 280.0, 14.0], [332.65, 413.35, 45.25]]},
+    {"path": ["STANDIN-4U", "M321R8GA0BB0-CQKZJ_DIMM-64GB"], "mirrored": false, "m": [1.0, 0.0, 0.0, 340.25, 0.0, 1.0, 0.0, 280.0, 0.0, 0.0, 1.0, 14.0], "bbox": [[338.35, 280.0, 14.0], [342.15, 413.35, 45.25]]},
+    {"path": ["STANDIN-4U", "M321R8GA0BB0-CQKZJ_DIMM-64GB"], "mirrored": false, "m": [1.0, 0.0, 0.0, 349.75, 0.0, 1.0, 0.0, 280.0, 0.0, 0.0, 1.0, 14.0], "bbox": [[347.85, 280.0, 14.0], [351.65, 413.35, 45.25]]},
+    {"path": ["STANDIN-4U", "M321R8GA0BB0-CQKZJ_DIMM-64GB"], "mirrored": false, "m": [1.0, 0.0, 0.0, 359.25, 0.0, 1.0, 0.0, 280.0, 0.0, 0.0, 1.0, 14.0], "bbox": [[357.35, 280.0, 14.0], [361.15, 413.35, 45.25]]},
+    {"path": ["STANDIN-4U", "M321R8GA0BB0-CQKZJ_DIMM-64GB"], "mirrored": false, "m": [1.0, 0.0, 0.0, 368.75, 0.0, 1.0, 0.0, 280.0, 0.0, 0.0, 1.0, 14.0], "bbox": [[366.85, 280.0, 14.0], [370.65, 413.35, 45.25]]},
+    {"path": ["STANDIN-4U", "M321R8GA0BB0-CQKZJ_DIMM-64GB"], "mirrored": false, "m": [1.0, 0.0, 0.0, 378.25, 0.0, 1.0, 0.0, 280.0, 0.0, 0.0, 1.0, 14.0], "bbox": [[376.35, 280.0, 14.0], [380.15, 413.35, 45.25]]},
+    {"path": ["STANDIN-4U", "M321R8GA0BB0-CQKZJ_DIMM-64GB"], "mirrored": false, "m": [1.0, 0.0, 0.0, 387.75, 0.0, 1.0, 0.0, 280.0, 0.0, 0.0, 1.0, 14.0], "bbox": [[385.85, 280.0, 14.0], [389.65, 413.35, 45.25]]},
+    {"path": ["STANDIN-4U", "M321R8GA0BB0-CQKZJ_DIMM-64GB"], "mirrored": false, "m": [1.0, 0.0, 0.0, 397.25, 0.0, 1.0, 0.0, 280.0, 0.0, 0.0, 1.0, 14.0], "bbox": [[395.35, 280.0, 14.0], [399.15, 413.35, 45.25]]},
+    {"path": ["STANDIN-4U", "air-shroud"], "mirrored": false, "m": [1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0], "bbox": [[40.0, 268.0, 12.0], [408.0, 432.0, 80.0]]},
+    {"path": ["STANDIN-4U", "drive-bay", "drive-cage"], "mirrored": false, "m": [1.0, 0.0, 0.0, 134.0, 0.0, 1.0, 0.0, 36.0, 0.0, 0.0, 1.0, 2.0], "bbox": [[124.0, 36.0, 2.0], [324.0, 152.0, 78.0]]},
+    {"path": ["STANDIN-4U", "drive-bay", "drive-backplane"], "mirrored": false, "m": [1.0, 0.0, 0.0, 134.0, 0.0, 1.0, 0.0, 36.0, 0.0, 0.0, 1.0, 2.0], "bbox": [[134.0, 150.0, 2.0], [314.0, 164.0, 78.0]]},
+    {"path": ["STANDIN-4U", "drive-bay", "drive-0"], "mirrored": false, "m": [1.0, 0.0, 0.0, 139.5, 0.0, 1.0, 0.0, 36.0, 0.0, 0.0, 1.0, 4.0], "bbox": [[139.5, 36.0, 4.0], [154.5, 150.0, 74.0]]},
+    {"path": ["STANDIN-4U", "drive-bay", "drive-1"], "mirrored": false, "m": [1.0, 0.0, 0.0, 161.5, 0.0, 1.0, 0.0, 36.0, 0.0, 0.0, 1.0, 4.0], "bbox": [[161.5, 36.0, 4.0], [176.5, 150.0, 74.0]]},
+    {"path": ["STANDIN-4U", "drive-bay", "drive-2"], "mirrored": false, "m": [1.0, 0.0, 0.0, 183.5, 0.0, 1.0, 0.0, 36.0, 0.0, 0.0, 1.0, 4.0], "bbox": [[183.5, 36.0, 4.0], [198.5, 150.0, 74.0]]},
+    {"path": ["STANDIN-4U", "drive-bay", "drive-3"], "mirrored": false, "m": [1.0, 0.0, 0.0, 205.5, 0.0, 1.0, 0.0, 36.0, 0.0, 0.0, 1.0, 4.0], "bbox": [[205.5, 36.0, 4.0], [220.5, 150.0, 74.0]]},
+    {"path": ["STANDIN-4U", "drive-bay", "drive-4"], "mirrored": false, "m": [1.0, 0.0, 0.0, 227.5, 0.0, 1.0, 0.0, 36.0, 0.0, 0.0, 1.0, 4.0], "bbox": [[227.5, 36.0, 4.0], [242.5, 150.0, 74.0]]},
+    {"path": ["STANDIN-4U", "drive-bay", "drive-5"], "mirrored": false, "m": [1.0, 0.0, 0.0, 249.5, 0.0, 1.0, 0.0, 36.0, 0.0, 0.0, 1.0, 4.0], "bbox": [[249.5, 36.0, 4.0], [264.5, 150.0, 74.0]]},
+    {"path": ["STANDIN-4U", "drive-bay", "drive-6"], "mirrored": false, "m": [1.0, 0.0, 0.0, 271.5, 0.0, 1.0, 0.0, 36.0, 0.0, 0.0, 1.0, 4.0], "bbox": [[271.5, 36.0, 4.0], [286.5, 150.0, 74.0]]},
+    {"path": ["STANDIN-4U", "drive-bay", "drive-7"], "mirrored": false, "m": [1.0, 0.0, 0.0, 293.5, 0.0, 1.0, 0.0, 36.0, 0.0, 0.0, 1.0, 4.0], "bbox": [[293.5, 36.0, 4.0], [308.5, 150.0, 74.0]]},
+    {"path": ["STANDIN-4U", "fan-wall", "fan-cage"], "mirrored": false, "m": [1.0, 0.0, 0.0, 17.0, 0.0, 1.0, 0.0, 180.0, 0.0, 0.0, 1.0, 2.0], "bbox": [[17.0, 180.0, 2.0], [418.0, 248.0, 124.0]]},
+    {"path": ["STANDIN-4U", "fan-wall", "fan-0"], "mirrored": false, "m": [1.0, 0.0, 0.0, 19.25, 0.0, 1.0, 0.0, 188.0, 0.0, 0.0, 1.0, 4.0], "bbox": [[19.25, 188.0, 4.0], [83.25, 228.0, 160.0]]},
+    {"path": ["STANDIN-4U", "fan-wall", "fan-1"], "mirrored": false, "m": [1.0, 0.0, 0.0, 85.75, 0.0, 1.0, 0.0, 188.0, 0.0, 0.0, 1.0, 4.0], "bbox": [[85.75, 188.0, 4.0], [149.75, 228.0, 160.0]]},
+    {"path": ["STANDIN-4U", "fan-wall", "fan-2"], "mirrored": false, "m": [1.0, 0.0, 0.0, 152.25, 0.0, 1.0, 0.0, 188.0, 0.0, 0.0, 1.0, 4.0], "bbox": [[152.25, 188.0, 4.0], [216.25, 228.0, 160.0]]},
+    {"path": ["STANDIN-4U", "fan-wall", "fan-3"], "mirrored": false, "m": [1.0, 0.0, 0.0, 218.75, 0.0, 1.0, 0.0, 188.0, 0.0, 0.0, 1.0, 4.0], "bbox": [[218.75, 188.0, 4.0], [282.75, 228.0, 160.0]]},
+    {"path": ["STANDIN-4U", "fan-wall", "fan-4"], "mirrored": false, "m": [1.0, 0.0, 0.0, 285.25, 0.0, 1.0, 0.0, 188.0, 0.0, 0.0, 1.0, 4.0], "bbox": [[285.25, 188.0, 4.0], [349.25, 228.0, 160.0]]},
+    {"path": ["STANDIN-4U", "fan-wall", "fan-5"], "mirrored": false, "m": [1.0, 0.0, 0.0, 351.75, 0.0, 1.0, 0.0, 188.0, 0.0, 0.0, 1.0, 4.0], "bbox": [[351.75, 188.0, 4.0], [415.75, 228.0, 160.0]]},
+    {"path": ["STANDIN-4U", "gpu-tray", "gpu-baseboard"], "mirrored": false, "m": [1.0, 0.0, 0.0, 17.0, 0.0, 1.0, 0.0, 466.0, 0.0, 0.0, 1.0, 50.0], "bbox": [[17.0, 466.0, 50.0], [431.0, 780.0, 74.0]]},
+    {"path": ["STANDIN-4U", "gpu-tray", "gpu-0", "pcb"], "mirrored": false, "m": [1.0, 0.0, 0.0, 22.0, 0.0, 1.0, 0.0, 492.0, 0.0, 0.0, 1.0, 55.0], "bbox": [[21.0, 492.0, 55.0], [23.0, 742.0, 160.0]]},
+    {"path": ["STANDIN-4U", "gpu-tray", "gpu-0", "shroud"], "mirrored": false, "m": [1.0, 0.0, 0.0, 22.0, 0.0, 1.0, 0.0, 492.0, 0.0, 0.0, 1.0, 55.0], "bbox": [[23.0, 498.0, 65.0], [59.0, 742.0, 160.0]]},
+    {"path": ["STANDIN-4U", "gpu-tray", "gpu-0", "io-bracket"], "mirrored": false, "m": [1.0, 0.0, 0.0, 22.0, 0.0, 1.0, 0.0, 492.0, 0.0, 0.0, 1.0, 55.0], "bbox": [[19.0, 742.0, 59.0], [61.0, 754.0, 167.0]]},
+    {"path": ["STANDIN-4U", "gpu-tray", "gpu-1", "pcb"], "mirrored": false, "m": [1.0, 0.0, 0.0, 74.5, 0.0, 1.0, 0.0, 492.0, 0.0, 0.0, 1.0, 55.0], "bbox": [[73.5, 492.0, 55.0], [75.5, 742.0, 160.0]]},
+    {"path": ["STANDIN-4U", "gpu-tray", "gpu-1", "shroud"], "mirrored": false, "m": [1.0, 0.0, 0.0, 74.5, 0.0, 1.0, 0.0, 492.0, 0.0, 0.0, 1.0, 55.0], "bbox": [[75.5, 498.0, 65.0], [111.5, 742.0, 160.0]]},
+    {"path": ["STANDIN-4U", "gpu-tray", "gpu-1", "io-bracket"], "mirrored": false, "m": [1.0, 0.0, 0.0, 74.5, 0.0, 1.0, 0.0, 492.0, 0.0, 0.0, 1.0, 55.0], "bbox": [[71.5, 742.0, 59.0], [113.5, 754.0, 167.0]]},
+    {"path": ["STANDIN-4U", "gpu-tray", "gpu-2", "pcb"], "mirrored": false, "m": [1.0, 0.0, 0.0, 127.0, 0.0, 1.0, 0.0, 492.0, 0.0, 0.0, 1.0, 55.0], "bbox": [[126.0, 492.0, 55.0], [128.0, 742.0, 160.0]]},
+    {"path": ["STANDIN-4U", "gpu-tray", "gpu-2", "shroud"], "mirrored": false, "m": [1.0, 0.0, 0.0, 127.0, 0.0, 1.0, 0.0, 492.0, 0.0, 0.0, 1.0, 55.0], "bbox": [[128.0, 498.0, 65.0], [164.0, 742.0, 160.0]]},
+    {"path": ["STANDIN-4U", "gpu-tray", "gpu-2", "io-bracket"], "mirrored": false, "m": [1.0, 0.0, 0.0, 127.0, 0.0, 1.0, 0.0, 492.0, 0.0, 0.0, 1.0, 55.0], "bbox": [[124.0, 742.0, 59.0], [166.0, 754.0, 167.0]]},
+    {"path": ["STANDIN-4U", "gpu-tray", "gpu-3", "pcb"], "mirrored": false, "m": [1.0, 0.0, 0.0, 179.5, 0.0, 1.0, 0.0, 492.0, 0.0, 0.0, 1.0, 55.0], "bbox": [[178.5, 492.0, 55.0], [180.5, 742.0, 160.0]]},
+    {"path": ["STANDIN-4U", "gpu-tray", "gpu-3", "shroud"], "mirrored": false, "m": [1.0, 0.0, 0.0, 179.5, 0.0, 1.0, 0.0, 492.0, 0.0, 0.0, 1.0, 55.0], "bbox": [[180.5, 498.0, 65.0], [216.5, 742.0, 160.0]]},
+    {"path": ["STANDIN-4U", "gpu-tray", "gpu-3", "io-bracket"], "mirrored": false, "m": [1.0, 0.0, 0.0, 179.5, 0.0, 1.0, 0.0, 492.0, 0.0, 0.0, 1.0, 55.0], "bbox": [[176.5, 742.0, 59.0], [218.5, 754.0, 167.0]]},
+    {"path": ["STANDIN-4U", "gpu-tray", "gpu-4", "pcb"], "mirrored": false, "m": [1.0, 0.0, 0.0, 232.0, 0.0, 1.0, 0.0, 492.0, 0.0, 0.0, 1.0, 55.0], "bbox": [[231.0, 492.0, 55.0], [233.0, 742.0, 160.0]]},
+    {"path": ["STANDIN-4U", "gpu-tray", "gpu-4", "shroud"], "mirrored": false, "m": [1.0, 0.0, 0.0, 232.0, 0.0, 1.0, 0.0, 492.0, 0.0, 0.0, 1.0, 55.0], "bbox": [[233.0, 498.0, 65.0], [269.0, 742.0, 160.0]]},
+    {"path": ["STANDIN-4U", "gpu-tray", "gpu-4", "io-bracket"], "mirrored": false, "m": [1.0, 0.0, 0.0, 232.0, 0.0, 1.0, 0.0, 492.0, 0.0, 0.0, 1.0, 55.0], "bbox": [[229.0, 742.0, 59.0], [271.0, 754.0, 167.0]]},
+    {"path": ["STANDIN-4U", "gpu-tray", "gpu-5", "pcb"], "mirrored": false, "m": [1.0, 0.0, 0.0, 284.5, 0.0, 1.0, 0.0, 492.0, 0.0, 0.0, 1.0, 55.0], "bbox": [[283.5, 492.0, 55.0], [285.5, 742.0, 160.0]]},
+    {"path": ["STANDIN-4U", "gpu-tray", "gpu-5", "shroud"], "mirrored": false, "m": [1.0, 0.0, 0.0, 284.5, 0.0, 1.0, 0.0, 492.0, 0.0, 0.0, 1.0, 55.0], "bbox": [[285.5, 498.0, 65.0], [321.5, 742.0, 160.0]]},
+    {"path": ["STANDIN-4U", "gpu-tray", "gpu-5", "io-bracket"], "mirrored": false, "m": [1.0, 0.0, 0.0, 284.5, 0.0, 1.0, 0.0, 492.0, 0.0, 0.0, 1.0, 55.0], "bbox": [[281.5, 742.0, 59.0], [323.5, 754.0, 167.0]]},
+    {"path": ["STANDIN-4U", "gpu-tray", "gpu-6", "pcb"], "mirrored": false, "m": [1.0, 0.0, 0.0, 337.0, 0.0, 1.0, 0.0, 492.0, 0.0, 0.0, 1.0, 55.0], "bbox": [[336.0, 492.0, 55.0], [338.0, 742.0, 160.0]]},
+    {"path": ["STANDIN-4U", "gpu-tray", "gpu-6", "shroud"], "mirrored": false, "m": [1.0, 0.0, 0.0, 337.0, 0.0, 1.0, 0.0, 492.0, 0.0, 0.0, 1.0, 55.0], "bbox": [[338.0, 498.0, 65.0], [374.0, 742.0, 160.0]]},
+    {"path": ["STANDIN-4U", "gpu-tray", "gpu-6", "io-bracket"], "mirrored": false, "m": [1.0, 0.0, 0.0, 337.0, 0.0, 1.0, 0.0, 492.0, 0.0, 0.0, 1.0, 55.0], "bbox": [[334.0, 742.0, 59.0], [376.0, 754.0, 167.0]]},
+    {"path": ["STANDIN-4U", "gpu-tray", "gpu-7", "pcb"], "mirrored": false, "m": [1.0, 0.0, 0.0, 389.5, 0.0, 1.0, 0.0, 492.0, 0.0, 0.0, 1.0, 55.0], "bbox": [[388.5, 492.0, 55.0], [390.5, 742.0, 160.0]]},
+    {"path": ["STANDIN-4U", "gpu-tray", "gpu-7", "shroud"], "mirrored": false, "m": [1.0, 0.0, 0.0, 389.5, 0.0, 1.0, 0.0, 492.0, 0.0, 0.0, 1.0, 55.0], "bbox": [[390.5, 498.0, 65.0], [426.5, 742.0, 160.0]]},
+    {"path": ["STANDIN-4U", "gpu-tray", "gpu-7", "io-bracket"], "mirrored": false, "m": [1.0, 0.0, 0.0, 389.5, 0.0, 1.0, 0.0, 492.0, 0.0, 0.0, 1.0, 55.0], "bbox": [[386.5, 742.0, 59.0], [428.5, 754.0, 167.0]]},
+    {"path": ["STANDIN-4U", "power", "pdb"], "mirrored": false, "m": [1.0, 0.0, 0.0, 20.0, 0.0, 1.0, 0.0, 602.0, 0.0, 0.0, 1.0, 2.0], "bbox": [[20.0, 596.0, 2.0], [326.0, 608.0, 46.0]]},
+    {"path": ["STANDIN-4U", "power", "psu-0"], "mirrored": false, "m": [1.0, 0.0, 0.0, 24.0, 0.0, 1.0, 0.0, 612.0, 0.0, 0.0, 1.0, 2.0], "bbox": [[24.0, 608.0, 2.0], [97.5, 800.0, 42.0]]},
+    {"path": ["STANDIN-4U", "power", "psu-1"], "mirrored": false, "m": [1.0, 0.0, 0.0, 99.0, 0.0, 1.0, 0.0, 612.0, 0.0, 0.0, 1.0, 2.0], "bbox": [[99.0, 608.0, 2.0], [172.5, 800.0, 42.0]]},
+    {"path": ["STANDIN-4U", "power", "psu-2"], "mirrored": false, "m": [1.0, 0.0, 0.0, 174.0, 0.0, 1.0, 0.0, 612.0, 0.0, 0.0, 1.0, 2.0], "bbox": [[174.0, 608.0, 2.0], [247.5, 800.0, 42.0]]},
+    {"path": ["STANDIN-4U", "power", "psu-3"], "mirrored": false, "m": [1.0, 0.0, 0.0, 249.0, 0.0, 1.0, 0.0, 612.0, 0.0, 0.0, 1.0, 2.0], "bbox": [[249.0, 608.0, 2.0], [322.5, 800.0, 42.0]]},
+    {"path": ["STANDIN-4U", "gpu-power-0"], "mirrored": false, "m": [1.0, 0.0, 0.0, 150.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0], "bbox": [[146.0, 452.0, 26.0], [154.0, 596.0, 68.0]]},
+    {"path": ["STANDIN-4U", "gpu-power-1"], "mirrored": false, "m": [1.0, 0.0, 0.0, 298.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0], "bbox": [[294.0, 452.0, 26.0], [302.0, 596.0, 68.0]]},
+    {"path": ["STANDIN-4U", "backplane-data"], "mirrored": false, "m": [1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0], "bbox": [[312.0, 156.0, 14.0], [428.0, 252.0, 20.0]]},
+    {"path": ["STANDIN-4U", "fan-harness"], "mirrored": false, "m": [1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0], "bbox": [[64.5, 238.5, 20.0], [137.0, 260.5, 38.5]]},
+    {"path": ["STANDIN-4U", "air-duct", "duct-mount"], "mirrored": false, "m": [0.939692621, -0.309975519, 0.144543958, 40.0, 0.342020143, 0.85165074, -0.397131262, 75.0, 0.0, 0.422618262, 0.906307787, 6.0], "bbox": [[22.7574, 75.0, 2.0], [96.3816, 142.8947, 24.5952]]},
+    {"path": ["STANDIN-4U", "air-duct", "duct-vane"], "mirrored": false, "m": [0.591956478, -0.792902625, 0.144543958, 63.231170316, 0.768653296, 0.501456749, -0.397131262, 98.887016134, 0.242403877, 0.346188613, 0.906307787, 12.761892188], "bbox": [[39.9004, 53.676, 7.0828], [87.1652, 122.3163, 81.8825]]},
+    {"path": ["STANDIN-4U", "air-duct", "duct-screw-0"], "mirrored": false, "m": [0.77700435, -0.612675513, 0.144543958, 50.866462127, 0.612675513, 0.683312137, -0.397131262, 92.379111306, 0.144543958, 0.397131262, 0.906307787, 14.088981535], "bbox": [[48.0959, 89.0151, 9.8298], [53.9261, 95.3443, 17.0849]]},
+    {"path": ["STANDIN-4U", "air-duct", "duct-screw-1"], "mirrored": false, "m": [0.116198035, -0.982652055, 0.144543958, 65.07341759, 0.916401656, 0.049947636, -0.397131262, 110.826790406, 0.383022222, 0.178606195, 0.906307787, 19.906674571], "bbox": [[62.3028, 107.4628, 15.6475], [68.1331, 113.792, 22.9026]]}
+  ]
+}

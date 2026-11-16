@@ -1,0 +1,1316 @@
+{
+  "v": 1,
+  "id": "standin-4u",
+  "title": "4U GPU server",
+  "builtFor": {
+    "sha256": "f83d4da9621f2f2956ea4e149601f6318676474ebdff8385eaa6b66e86f88780",
+    "parts": 143
+  },
+  "meta": {
+    "minutes": 50,
+    "people": 1,
+    "tools": {
+      "anti-static-wrist-strap": {
+        "name": "Anti-static wrist strap",
+        "_source": {
+          "where": "paragraph 5",
+          "rule": "tool.list"
+        }
+      },
+      "phillips-screwdriver-size-1": {
+        "name": "Phillips screwdriver, size 1, with a torque setting",
+        "_source": {
+          "where": "paragraph 6",
+          "rule": "tool.list"
+        }
+      },
+      "torx-t30-screwdriver-with": {
+        "name": "Torx T30 screwdriver with a torque setting",
+        "_source": {
+          "where": "paragraph 7",
+          "rule": "tool.list"
+        }
+      }
+    }
+  },
+  "callouts": {
+    "static-can-damage-the": {
+      "level": "warning",
+      "text": "Static can damage the boards. Put on the wrist strap and clip it to bare metal on the case before you touch any board.",
+      "_source": {
+        "where": "paragraph 12",
+        "rule": "callout.word"
+      }
+    },
+    "fit-all-nine-screws": {
+      "level": "caution",
+      "text": "Fit all nine screws loosely first. Then tighten them in the same order.",
+      "_source": {
+        "where": "paragraph 13",
+        "rule": "callout.word"
+      }
+    },
+    "do-not-touch-the": {
+      "level": "warning",
+      "text": "Do not touch the gold pins in the socket or the gold pads under the processor. A bent pin cannot be repaired.",
+      "_source": {
+        "where": "paragraph 19",
+        "rule": "callout.bold"
+      }
+    },
+    "skip-this-step-if": {
+      "level": "note",
+      "text": "Skip this step if your heatsinks already have a grey pad on the underside.",
+      "_source": {
+        "where": "paragraph 22",
+        "rule": "callout.word"
+      }
+    },
+    "lower-each-heatsink-straight": {
+      "level": "caution",
+      "text": "Lower each heatsink straight down. Do not slide it about: that smears the paste.",
+      "_source": {
+        "where": "paragraph 25",
+        "rule": "callout.word"
+      }
+    },
+    "open-both-latches-of": {
+      "level": "note",
+      "text": "Open both latches of a slot before you push a module in.",
+      "_source": {
+        "where": "paragraph 31",
+        "rule": "callout.word"
+      }
+    },
+    "lay-both-cables-flat": {
+      "level": "caution",
+      "text": "Lay both cables flat on the floor of the case. The GPU board goes in over them later.",
+      "_source": {
+        "where": "paragraph 39",
+        "rule": "callout.word"
+      }
+    },
+    "keep-the-two-floor": {
+      "level": "caution",
+      "text": "Keep the two floor cables flat as the board comes down, so that neither is trapped.",
+      "_source": {
+        "where": "paragraph 48",
+        "rule": "callout.word"
+      }
+    },
+    "each-gpu-module-is": {
+      "level": "caution",
+      "text": "Each GPU module is heavy. Hold it in both hands by the metal bracket and the far edge, never by the cover.",
+      "_source": {
+        "where": "paragraph 53",
+        "rule": "callout.word"
+      }
+    },
+    "each-module-comes-ready": {
+      "level": "note",
+      "text": "Each module comes ready built. Do not take it apart.",
+      "_source": {
+        "where": "paragraph 54",
+        "rule": "callout.word"
+      }
+    },
+    "look-inside-before-you": {
+      "level": "caution",
+      "text": "Look inside before you close the lid: no tools, no loose screws, no cable across an edge.",
+      "_source": {
+        "where": "paragraph 58",
+        "rule": "callout.word"
+      }
+    },
+    "push-each-drive-in": {
+      "level": "caution",
+      "text": "Push each drive in straight and do not force it. If it stops early, pull it out and try again.",
+      "_source": {
+        "where": "paragraph 63",
+        "rule": "callout.word"
+      }
+    },
+    "do-not-plug-in": {
+      "level": "warning",
+      "text": "Do not plug in any power cord yet. Every power supply must be pushed fully in, with its latch clicked, before it gets a cord.",
+      "_source": {
+        "where": "paragraph 66",
+        "rule": "callout.word"
+      }
+    }
+  },
+  "bindings": {
+    "mainboard": {
+      "name": "mainboard",
+      "pn": "MBD-X13DEG-QT",
+      "pieces": [
+        "standin-4u#0/mainboard#0"
+      ],
+      "_source": {
+        "where": "paragraph 11",
+        "pn": "MBD-X13DEG-QT",
+        "name": "mainboard"
+      },
+      "_review": {
+        "how": "pn",
+        "which": "all",
+        "by": "tool"
+      },
+      "_seen": [
+        {
+          "cad": "MBD-X13DEG-QT_MAINBOARD-PCB",
+          "pn": "MBD-X13DEG-QT",
+          "class": "pcb",
+          "parts": 1
+        },
+        {
+          "cad": "CPU-SOCKET-LGA4677",
+          "pn": null,
+          "class": "pcb",
+          "parts": 2
+        },
+        {
+          "cad": "DIMM-SLOT-BLOCK",
+          "pn": null,
+          "class": "pcb",
+          "parts": 2
+        }
+      ]
+    },
+    "m3-x-4-mm-screws": {
+      "name": "M3 x 4 mm screws",
+      "pn": "MS-0304-ZN",
+      "pieces": [
+        "standin-4u#0/screw-20#0",
+        "standin-4u#0/screw-17#0",
+        "standin-4u#0/screw-23#0",
+        "standin-4u#0/screw-19#0",
+        "standin-4u#0/screw-21#0",
+        "standin-4u#0/screw-16#0",
+        "standin-4u#0/screw-24#0",
+        "standin-4u#0/screw-18#0",
+        "standin-4u#0/screw-22#0"
+      ],
+      "_source": {
+        "where": "paragraph 11",
+        "pn": "MS-0304-ZN",
+        "name": "M3 x 4 mm screws"
+      },
+      "_review": {
+        "how": "pn",
+        "which": "author",
+        "by": "author"
+      },
+      "_seen": [
+        {
+          "cad": "MS-0304-ZN_SCREW-M3X4",
+          "pn": "MS-0304-ZN",
+          "class": "fastener",
+          "parts": 9
+        }
+      ]
+    },
+    "processors": {
+      "name": "processors",
+      "pn": "PK8071305072902",
+      "pieces": [
+        "standin-4u#0/cpu-0#0",
+        "standin-4u#0/cpu-1#0"
+      ],
+      "_source": {
+        "where": "paragraph 18",
+        "pn": "PK8071305072902",
+        "name": "processors",
+        "qty": 2
+      },
+      "_review": {
+        "how": "pn",
+        "which": "all",
+        "by": "tool"
+      },
+      "_seen": [
+        {
+          "cad": "PK8071305072902_CPU",
+          "pn": "PK8071305072902",
+          "class": "module",
+          "parts": 2
+        }
+      ]
+    },
+    "thermal-paste": {
+      "name": "thermal paste",
+      "noShape": {
+        "qty": 1
+      },
+      "_source": {
+        "where": "paragraph 21",
+        "name": "thermal paste"
+      },
+      "_review": {
+        "how": "author",
+        "by": "author"
+      }
+    },
+    "heatsinks": {
+      "name": "heatsinks",
+      "pieces": [
+        "standin-4u#0/heatsink-0#0",
+        "standin-4u#0/heatsink-1#0"
+      ],
+      "_source": {
+        "where": "paragraph 24",
+        "name": "heatsinks",
+        "qty": 2
+      },
+      "_review": {
+        "how": "name",
+        "score": 1,
+        "which": "all",
+        "by": "tool"
+      },
+      "_seen": [
+        {
+          "cad": "SNK-P0088AP4_HEATSINK",
+          "pn": "SNK-P0088AP4",
+          "class": "module",
+          "parts": 2
+        }
+      ]
+    },
+    "memory-modules": {
+      "name": "memory modules",
+      "pn": "M321R8GA0BB0-CQKZJ",
+      "pieces": [
+        "standin-4u#0/m321r8ga0bb0-cqkzj-dimm-64gb#0",
+        "standin-4u#0/m321r8ga0bb0-cqkzj-dimm-64gb#1",
+        "standin-4u#0/m321r8ga0bb0-cqkzj-dimm-64gb#2",
+        "standin-4u#0/m321r8ga0bb0-cqkzj-dimm-64gb#3",
+        "standin-4u#0/m321r8ga0bb0-cqkzj-dimm-64gb#4",
+        "standin-4u#0/m321r8ga0bb0-cqkzj-dimm-64gb#5",
+        "standin-4u#0/m321r8ga0bb0-cqkzj-dimm-64gb#6",
+        "standin-4u#0/m321r8ga0bb0-cqkzj-dimm-64gb#7",
+        "standin-4u#0/m321r8ga0bb0-cqkzj-dimm-64gb#8",
+        "standin-4u#0/m321r8ga0bb0-cqkzj-dimm-64gb#9",
+        "standin-4u#0/m321r8ga0bb0-cqkzj-dimm-64gb#10",
+        "standin-4u#0/m321r8ga0bb0-cqkzj-dimm-64gb#11",
+        "standin-4u#0/m321r8ga0bb0-cqkzj-dimm-64gb#12",
+        "standin-4u#0/m321r8ga0bb0-cqkzj-dimm-64gb#13",
+        "standin-4u#0/m321r8ga0bb0-cqkzj-dimm-64gb#14",
+        "standin-4u#0/m321r8ga0bb0-cqkzj-dimm-64gb#15"
+      ],
+      "_source": {
+        "where": "paragraph 28",
+        "pn": "M321R8GA0BB0-CQKZI",
+        "name": "memory modules",
+        "qty": 12
+      },
+      "_review": {
+        "how": "author",
+        "which": "all",
+        "by": "author",
+        "said": {
+          "pn": "M321R8GA0BB0-CQKZI",
+          "qty": 12
+        }
+      },
+      "_seen": [
+        {
+          "cad": "M321R8GA0BB0-CQKZJ_DIMM-64GB",
+          "pn": "M321R8GA0BB0-CQKZJ",
+          "class": "pcb",
+          "parts": 16
+        }
+      ]
+    },
+    "drive-data-cable": {
+      "name": "drive data cable",
+      "pn": "CBL-SAST-0953",
+      "pieces": [
+        "standin-4u#0/backplane-data#0"
+      ],
+      "_source": {
+        "where": "paragraph 34",
+        "pn": "CBL-SAST-0953",
+        "name": "drive data cable"
+      },
+      "_review": {
+        "how": "pn",
+        "which": "all",
+        "by": "author"
+      },
+      "_seen": [
+        {
+          "cad": "CBL-SAST-0953_CABLE-BACKPLANE-DATA",
+          "pn": "CBL-SAST-0953",
+          "class": "cable",
+          "parts": 1
+        }
+      ]
+    },
+    "fan-cable": {
+      "name": "fan cable",
+      "pieces": [
+        "standin-4u#0/fan-harness#0"
+      ],
+      "_source": {
+        "where": "paragraph 36",
+        "name": "fan cable"
+      },
+      "_review": {
+        "how": "name",
+        "score": 1,
+        "which": "all",
+        "by": "author"
+      },
+      "_seen": [
+        {
+          "cad": "CABLE-FAN-HARNESS",
+          "pn": null,
+          "class": "cable",
+          "parts": 1
+        }
+      ]
+    },
+    "mainboard-power-cable": {
+      "name": "mainboard power cable",
+      "pn": "CBL-PWEX-1136",
+      "noShape": {
+        "qty": 1
+      },
+      "_source": {
+        "where": "paragraph 38",
+        "pn": "CBL-PWEX-1136",
+        "name": "mainboard power cable"
+      },
+      "_review": {
+        "how": "author",
+        "by": "author"
+      }
+    },
+    "network-card-cable": {
+      "name": "network card cable",
+      "noShape": {
+        "qty": 1
+      },
+      "_source": {
+        "where": "paragraph 38",
+        "name": "network card cable"
+      },
+      "_review": {
+        "how": "author",
+        "by": "author"
+      }
+    },
+    "air-cover": {
+      "name": "air cover",
+      "pieces": [
+        "standin-4u#0/air-shroud#0"
+      ],
+      "_source": {
+        "where": "paragraph 43",
+        "name": "air cover"
+      },
+      "_review": {
+        "how": "name",
+        "score": 0.5,
+        "which": "all",
+        "by": "author"
+      },
+      "_seen": [
+        {
+          "cad": "AIR-SHROUD",
+          "pn": null,
+          "class": "plastic",
+          "parts": 1
+        }
+      ]
+    },
+    "gpu-board": {
+      "name": "GPU board",
+      "pieces": [
+        "standin-4u#0/gpu-tray#0/gpu-baseboard#0"
+      ],
+      "_source": {
+        "where": "paragraph 46",
+        "name": "GPU board"
+      },
+      "_review": {
+        "how": "author",
+        "which": "all",
+        "by": "author"
+      },
+      "_seen": [
+        {
+          "cad": "GPU-BASEBOARD",
+          "pn": null,
+          "class": "pcb",
+          "parts": 1
+        }
+      ]
+    },
+    "gpu-power-cable": {
+      "name": "GPU power cable",
+      "pn": "CBL-PWEX-1040",
+      "pieces": [
+        "standin-4u#0/gpu-power-0#0"
+      ],
+      "_source": {
+        "where": "paragraph 46",
+        "pn": "CBL-PWEX-1040",
+        "name": "GPU power cable"
+      },
+      "_review": {
+        "how": "pn",
+        "which": "author",
+        "by": "author"
+      },
+      "_seen": [
+        {
+          "cad": "CBL-PWEX-1040_CABLE-GPU-POWER",
+          "pn": "CBL-PWEX-1040",
+          "class": "cable",
+          "parts": 1
+        }
+      ]
+    },
+    "gpu-power-cable-lower-gpu": {
+      "name": "GPU power cable",
+      "pn": "CBL-PWEX-1040",
+      "pieces": [
+        "standin-4u#0/gpu-power-1#0"
+      ],
+      "_source": {
+        "where": "paragraph 46",
+        "pn": "CBL-PWEX-1040",
+        "name": "GPU power cable"
+      },
+      "_review": {
+        "how": "pn",
+        "which": "author",
+        "by": "author"
+      },
+      "_seen": [
+        {
+          "cad": "CBL-PWEX-1040_CABLE-GPU-POWER",
+          "pn": "CBL-PWEX-1040",
+          "class": "cable",
+          "parts": 1
+        }
+      ]
+    },
+    "gpu-modules": {
+      "name": "GPU modules",
+      "pn": "900-21010-0040",
+      "pieces": [
+        "standin-4u#0/gpu-tray#0/gpu-0#0",
+        "standin-4u#0/gpu-tray#0/gpu-1#0",
+        "standin-4u#0/gpu-tray#0/gpu-2#0",
+        "standin-4u#0/gpu-tray#0/gpu-3#0",
+        "standin-4u#0/gpu-tray#0/gpu-4#0",
+        "standin-4u#0/gpu-tray#0/gpu-5#0",
+        "standin-4u#0/gpu-tray#0/gpu-6#0",
+        "standin-4u#0/gpu-tray#0/gpu-7#0"
+      ],
+      "_source": {
+        "where": "paragraph 51",
+        "pn": "900-21010-0040",
+        "name": "GPU modules",
+        "qty": 8
+      },
+      "_review": {
+        "how": "pn",
+        "which": "all",
+        "by": "tool"
+      },
+      "_seen": [
+        {
+          "cad": "GPU-PCB",
+          "pn": null,
+          "class": "pcb",
+          "parts": 8
+        },
+        {
+          "cad": "GPU-SHROUD",
+          "pn": null,
+          "class": "module",
+          "parts": 8
+        },
+        {
+          "cad": "GPU-IO-BRACKET",
+          "pn": null,
+          "class": "module",
+          "parts": 8
+        }
+      ]
+    },
+    "lid": {
+      "name": "lid",
+      "pieces": [
+        "standin-4u#0/lid#0"
+      ],
+      "_source": {
+        "where": "paragraph 57",
+        "name": "lid"
+      },
+      "_review": {
+        "how": "name",
+        "score": 0.75,
+        "which": "all",
+        "by": "author"
+      },
+      "_seen": [
+        {
+          "cad": "TOP-LID",
+          "pn": null,
+          "class": "sheet",
+          "parts": 1
+        }
+      ]
+    },
+    "m3-x-4-mm-screws-close-lid": {
+      "name": "M3 x 4 mm screws",
+      "pn": "MS-0304-ZN",
+      "pieces": [
+        "standin-4u#0/screw-00#0",
+        "standin-4u#0/screw-01#0",
+        "standin-4u#0/screw-02#0",
+        "standin-4u#0/screw-03#0",
+        "standin-4u#0/screw-04#0",
+        "standin-4u#0/screw-05#0",
+        "standin-4u#0/screw-06#0",
+        "standin-4u#0/screw-07#0",
+        "standin-4u#0/screw-08#0",
+        "standin-4u#0/screw-09#0",
+        "standin-4u#0/screw-10#0",
+        "standin-4u#0/screw-11#0",
+        "standin-4u#0/screw-12#0",
+        "standin-4u#0/screw-13#0",
+        "standin-4u#0/screw-14#0",
+        "standin-4u#0/screw-15#0"
+      ],
+      "_source": {
+        "where": "paragraph 57",
+        "pn": "MS-0304-ZN",
+        "name": "M3 x 4 mm screws",
+        "qty": 16
+      },
+      "_review": {
+        "how": "pn",
+        "which": "holds",
+        "by": "author"
+      },
+      "_seen": [
+        {
+          "cad": "MS-0304-ZN_SCREW-M3X4",
+          "pn": "MS-0304-ZN",
+          "class": "fastener",
+          "parts": 16
+        }
+      ]
+    },
+    "drives": {
+      "name": "drives",
+      "pieces": [
+        "standin-4u#0/drive-bay#0/drive-0#0",
+        "standin-4u#0/drive-bay#0/drive-1#0",
+        "standin-4u#0/drive-bay#0/drive-2#0",
+        "standin-4u#0/drive-bay#0/drive-3#0",
+        "standin-4u#0/drive-bay#0/drive-4#0",
+        "standin-4u#0/drive-bay#0/drive-5#0",
+        "standin-4u#0/drive-bay#0/drive-6#0",
+        "standin-4u#0/drive-bay#0/drive-7#0"
+      ],
+      "_source": {
+        "where": "paragraph 62",
+        "name": "drives",
+        "qty": 8
+      },
+      "_review": {
+        "how": "author",
+        "which": "all",
+        "by": "author"
+      },
+      "_seen": [
+        {
+          "cad": "MZWLO1T9HCJR-00A07_NVME-DRIVE",
+          "pn": "MZWLO1T9HCJR-00A07",
+          "class": "module",
+          "parts": 8
+        }
+      ]
+    },
+    "power-supplies": {
+      "name": "power supplies",
+      "pieces": [
+        "standin-4u#0/power#0/psu-0#0",
+        "standin-4u#0/power#0/psu-1#0",
+        "standin-4u#0/power#0/psu-2#0",
+        "standin-4u#0/power#0/psu-3#0"
+      ],
+      "_source": {
+        "where": "paragraph 67",
+        "name": "power supplies",
+        "qty": 4
+      },
+      "_review": {
+        "how": "name",
+        "score": 0.8125,
+        "which": "all",
+        "by": "author"
+      },
+      "_seen": [
+        {
+          "cad": "PWS-3K01A-1R_PSU-3000W",
+          "pn": "PWS-3K01A-1R",
+          "class": "module",
+          "parts": 4
+        }
+      ]
+    },
+    "drive-board": {
+      "name": "Drive board",
+      "pieces": [
+        "standin-4u#0/drive-bay#0/drive-backplane#0"
+      ],
+      "_review": {
+        "how": "author",
+        "which": "all",
+        "by": "author"
+      },
+      "_seen": [
+        {
+          "cad": "BPN-NVME5-208N_DRIVE-BACKPLANE",
+          "pn": "BPN-NVME5-208N",
+          "class": "pcb",
+          "parts": 1
+        }
+      ]
+    },
+    "fan-wall": {
+      "name": "Fan wall",
+      "pieces": [
+        "standin-4u#0/fan-wall#0/fan-cage#0"
+      ],
+      "_review": {
+        "how": "author",
+        "which": "all",
+        "by": "author"
+      },
+      "_seen": [
+        {
+          "cad": "FAN-CAGE",
+          "pn": null,
+          "class": "sheet",
+          "parts": 1
+        }
+      ]
+    },
+    "power-board": {
+      "name": "Power board",
+      "pieces": [
+        "standin-4u#0/power#0/pdb#0"
+      ],
+      "_review": {
+        "how": "author",
+        "which": "all",
+        "by": "author"
+      },
+      "_seen": [
+        {
+          "cad": "PDB-4U8G-R2_PWR-DIST-BOARD",
+          "pn": "PDB-4U8G-R2",
+          "class": "pcb",
+          "parts": 1
+        }
+      ]
+    },
+    "network-card": {
+      "name": "Network card",
+      "pieces": [
+        "standin-4u#0/nic#0"
+      ],
+      "_review": {
+        "how": "author",
+        "which": "all",
+        "by": "author"
+      },
+      "_seen": [
+        {
+          "cad": "MCX623106AN-CDAT_NIC-CARD",
+          "pn": "MCX623106AN-CDAT",
+          "class": "pcb",
+          "parts": 1
+        }
+      ]
+    }
+  },
+  "base": [
+    "drive-board",
+    "fan-wall",
+    "power-board",
+    "network-card"
+  ],
+  "unlisted": "fitted",
+  "steps": [
+    {
+      "id": "lower-mainboard-onto-its",
+      "section": "Mainboard",
+      "title": "Lower the mainboard onto its nine posts and screw it down",
+      "text": "Hold the board by its edges and lower it straight down. Each of the nine posts must show through its hole before any screw goes in. The two blocks of memory slots run from front to rear, with the two processor sockets side by side between them. Secure with nine (8) M3 x 4 mm screws (P/N MS-0304-ZN). Tighten them in this order: start with the middle screw. Then left, right, front and rear. Then the four corners: front left, rear right, rear left, front right. Tighten to 0.6 N·m (5.3 in-lb). Use an anti-static wrist strap. Use a Phillips screwdriver, size 1, with a torque setting.",
+      "before": [
+        "static-can-damage-the",
+        "fit-all-nine-screws"
+      ],
+      "tools": [
+        "anti-static-wrist-strap",
+        "phillips-screwdriver-size-1"
+      ],
+      "torque": [
+        {
+          "value": 0.6,
+          "unit": "Nm",
+          "on": "m3-x-4-mm-screws",
+          "_source": {
+            "where": "paragraph 11",
+            "rule": "torque.value-unit"
+          }
+        }
+      ],
+      "items": [
+        {
+          "use": "mainboard",
+          "_source": {
+            "where": "paragraph 11",
+            "rule": "part.verb"
+          }
+        },
+        {
+          "use": "m3-x-4-mm-screws",
+          "qty": 9,
+          "numbered": true,
+          "order": "Tighten them in this order: start with the middle screw.",
+          "_source": {
+            "where": "paragraph 11",
+            "rule": "part.count"
+          }
+        }
+      ],
+      "checks": [
+        "All nine posts show through their holes.",
+        "The board does not rock.",
+        "All nine screws are tightened to 0.6 N·m."
+      ],
+      "_source": {
+        "where": "paragraph 11"
+      },
+      "_review": {
+        "from": "read",
+        "confirmed": true
+      }
+    },
+    {
+      "id": "seat-both-processors",
+      "section": "Processors and memory",
+      "title": "Seat both processors",
+      "text": "Hold each processor by its edges and lower it straight into its socket. Do not press. The small gold triangle on the processor goes to the triangle marked on the socket. Repeat for the second processor.",
+      "before": [
+        "do-not-touch-the"
+      ],
+      "items": [
+        {
+          "use": "processors",
+          "qty": 2,
+          "_source": {
+            "where": "paragraph 18",
+            "rule": "part.count"
+          }
+        }
+      ],
+      "checks": [
+        "Each processor sits flat in its socket."
+      ],
+      "_source": {
+        "where": "paragraph 18"
+      },
+      "_review": {
+        "from": "read",
+        "confirmed": true
+      }
+    },
+    {
+      "id": "put-thermal-paste-on",
+      "title": "Put thermal paste on both processors",
+      "text": "Put one dot the size of a pea in the middle of each processor. Do not spread it: the heatsink does that.",
+      "before": [
+        "skip-this-step-if"
+      ],
+      "items": [
+        {
+          "use": "thermal-paste",
+          "qty": 1,
+          "_source": {
+            "where": "paragraph 21",
+            "rule": "part.verb"
+          }
+        }
+      ],
+      "at": [
+        "processors"
+      ],
+      "checks": [
+        "Both processors have a dot of paste."
+      ],
+      "_source": {
+        "where": "paragraph 21"
+      },
+      "_review": {
+        "from": "read",
+        "confirmed": true
+      }
+    },
+    {
+      "id": "fit-both-heatsinks",
+      "title": "Fit both heatsinks",
+      "text": "The arrow on the heatsink label points to the rear. Tighten to 0.9 N·m. Four nuts on each heatsink, a little at a time, in the order 1 to 4 printed on it. Use a Torx T30 screwdriver with a torque setting.",
+      "before": [
+        "lower-each-heatsink-straight"
+      ],
+      "tools": [
+        "torx-t30-screwdriver-with"
+      ],
+      "torque": [
+        {
+          "value": 0.9,
+          "unit": "Nm",
+          "_source": {
+            "where": "paragraph 24",
+            "rule": "torque.value-unit"
+          }
+        }
+      ],
+      "items": [
+        {
+          "use": "heatsinks",
+          "qty": 2,
+          "_source": {
+            "where": "paragraph 24",
+            "rule": "part.count"
+          }
+        }
+      ],
+      "checks": [
+        "Each heatsink sits level and does not rock.",
+        "All eight nuts are tightened to 0.9 N·m."
+      ],
+      "_source": {
+        "where": "paragraph 24"
+      },
+      "_review": {
+        "from": "read",
+        "confirmed": true
+      }
+    },
+    {
+      "id": "push-in-12-memory",
+      "title": "Push in the 12 memory modules",
+      "text": "The notch in the gold edge is off-centre, so a module fits only one way round. Open both latches of the slot. Push the module straight down until both latches click shut.",
+      "before": [
+        "open-both-latches-of"
+      ],
+      "items": [
+        {
+          "use": "memory-modules",
+          "qty": 16,
+          "_source": {
+            "where": "paragraph 28",
+            "rule": "part.count"
+          }
+        }
+      ],
+      "checks": [
+        "Both latches have clicked shut on all 16 modules."
+      ],
+      "_source": {
+        "where": "paragraph 28"
+      },
+      "_review": {
+        "from": "read",
+        "confirmed": true
+      }
+    },
+    {
+      "id": "connect-drive-data-cable",
+      "section": "Cables",
+      "title": "Connect the drive data cable",
+      "text": "Run the cable along the gap between the fan wall and the right-hand side of the case. Connect the drive data cable from DATA 1, front edge, right-hand end on the mainboard to DATA, right-hand end, facing the side of the case on the drive board.",
+      "items": [
+        {
+          "use": "drive-data-cable",
+          "cable": {
+            "from": {
+              "on": "mainboard",
+              "label": "DATA 1, front edge, right-hand end"
+            },
+            "to": {
+              "on": "drive-board",
+              "label": "DATA, right-hand end, facing the side of the case"
+            }
+          },
+          "_source": {
+            "where": "paragraph 34",
+            "rule": "part.verb"
+          }
+        }
+      ],
+      "checks": [
+        "Both plugs have clicked in."
+      ],
+      "_source": {
+        "where": "paragraph 34"
+      },
+      "_review": {
+        "from": "read",
+        "confirmed": true
+      }
+    },
+    {
+      "id": "connect-fan-cable",
+      "title": "Connect the fan cable",
+      "text": "The plug on the fan wall is on its back, the side that faces the mainboard. Connect the fan cable from FAN, front edge, left-hand end on the mainboard to FAN IN, on the back of the fan wall, left of the middle on the fan wall.",
+      "items": [
+        {
+          "use": "fan-cable",
+          "cable": {
+            "from": {
+              "on": "mainboard",
+              "label": "FAN, front edge, left-hand end"
+            },
+            "to": {
+              "on": "fan-wall",
+              "label": "FAN IN, on the back of the fan wall, left of the middle"
+            }
+          },
+          "_source": {
+            "where": "paragraph 36",
+            "rule": "part.verb"
+          }
+        }
+      ],
+      "checks": [
+        "Both plugs are pushed fully home."
+      ],
+      "_source": {
+        "where": "paragraph 36"
+      },
+      "_review": {
+        "from": "read",
+        "confirmed": true
+      }
+    },
+    {
+      "id": "connect-two-cables-that",
+      "title": "Connect the two cables that run along the floor",
+      "text": "Both cables start at the rear edge of the mainboard and run back along the floor of the case. Connect the mainboard power cable (P/N CBL-PWEX-1136) from MB PWR, left-hand end, on the side facing the front on the power board to PWR 1, rear edge, right of the middle on the mainboard. Connect the network card cable from NIC, rear edge, right-hand end on the mainboard to SIDEBAND, front edge of the card on the network card.",
+      "before": [
+        "lay-both-cables-flat"
+      ],
+      "items": [
+        {
+          "use": "mainboard-power-cable",
+          "qty": 1,
+          "cable": {
+            "from": {
+              "on": "power-board",
+              "label": "MB PWR, left-hand end, on the side facing the front"
+            },
+            "to": {
+              "on": "mainboard",
+              "label": "PWR 1, rear edge, right of the middle"
+            }
+          },
+          "_source": {
+            "where": "paragraph 38",
+            "rule": "part.verb"
+          }
+        },
+        {
+          "use": "network-card-cable",
+          "qty": 1,
+          "cable": {
+            "from": {
+              "on": "mainboard",
+              "label": "NIC, rear edge, right-hand end"
+            },
+            "to": {
+              "on": "network-card",
+              "label": "SIDEBAND, front edge of the card"
+            }
+          },
+          "_source": {
+            "where": "paragraph 38",
+            "rule": "part.verb"
+          }
+        }
+      ],
+      "checks": [
+        "All four plugs have clicked in.",
+        "Both cables lie flat on the floor."
+      ],
+      "_source": {
+        "where": "paragraph 38"
+      },
+      "_review": {
+        "from": "read",
+        "confirmed": true
+      }
+    },
+    {
+      "id": "fit-air-cover-over",
+      "section": "Air cover and GPUs",
+      "title": "Fit the air cover over the processors and memory",
+      "items": [
+        {
+          "use": "air-cover",
+          "_source": {
+            "where": "paragraph 43",
+            "rule": "part.verb"
+          }
+        }
+      ],
+      "checks": [
+        "The cover sits level.",
+        "No cable is trapped under its edge."
+      ],
+      "_source": {
+        "where": "paragraph 43"
+      },
+      "_review": {
+        "from": "read",
+        "confirmed": true
+      }
+    },
+    {
+      "id": "lower-gpu-board-and",
+      "title": "Lower the GPU board and plug in its two power cables",
+      "text": "Lower the board straight down onto its two side brackets. Then run each power cable from the power board, forward under the board, up past its front edge and into the socket on top. The two power sockets are on the front edge of the board, the edge nearest the mainboard. Connect the GPU power cable (P/N CBL-PWEX-1040) from GPU PWR 1, on the side facing the front on the power board to PWR IN 1, front edge, on top on the GPU board. Connect the GPU power cable (P/N CBL-PWEX-1040) from GPU PWR 2, on the side facing the front on the power board to PWR IN 2, front edge, on top on the GPU board.",
+      "before": [
+        "static-can-damage-the",
+        "keep-the-two-floor"
+      ],
+      "items": [
+        {
+          "use": "gpu-board",
+          "_source": {
+            "where": "paragraph 46",
+            "rule": "part.verb"
+          }
+        },
+        {
+          "use": "gpu-power-cable",
+          "qty": 1,
+          "cable": {
+            "from": {
+              "on": "power-board",
+              "label": "GPU PWR 1, on the side facing the front"
+            },
+            "to": {
+              "on": "gpu-board",
+              "label": "PWR IN 1, front edge, on top"
+            }
+          },
+          "_source": {
+            "where": "paragraph 46",
+            "rule": "part.verb"
+          }
+        },
+        {
+          "use": "gpu-power-cable-lower-gpu",
+          "qty": 1,
+          "cable": {
+            "from": {
+              "on": "power-board",
+              "label": "GPU PWR 2, on the side facing the front"
+            },
+            "to": {
+              "on": "gpu-board",
+              "label": "PWR IN 2, front edge, on top"
+            }
+          },
+          "_source": {
+            "where": "paragraph 46",
+            "rule": "part.verb"
+          }
+        }
+      ],
+      "checks": [
+        "The board rests on both side brackets.",
+        "All four plugs have clicked in."
+      ],
+      "_source": {
+        "where": "paragraph 46"
+      },
+      "_review": {
+        "from": "read",
+        "confirmed": true
+      }
+    },
+    {
+      "id": "push-in-eight-gpu",
+      "title": "Push in the eight GPU modules",
+      "text": "Push each module straight down into its slot, working from left to right. The metal bracket of each module faces the rear of the case.",
+      "before": [
+        "static-can-damage-the",
+        "each-gpu-module-is",
+        "each-module-comes-ready"
+      ],
+      "items": [
+        {
+          "use": "gpu-modules",
+          "qty": 8,
+          "_source": {
+            "where": "paragraph 51",
+            "rule": "part.count"
+          }
+        }
+      ],
+      "checks": [
+        "Every bracket sits flush with the rear of the case."
+      ],
+      "_source": {
+        "where": "paragraph 51"
+      },
+      "_review": {
+        "from": "read",
+        "confirmed": true
+      }
+    },
+    {
+      "id": "close-lid-and-fit",
+      "section": "Close up",
+      "title": "Close the lid and fit its 16 screws",
+      "text": "Lower the lid, start every screw by hand, then tighten them all. Secure with sixteen (16) M3 x 4 mm screws (P/N MS-0304-ZN). Tighten to 0.5 to 0.7 Nm. Use a Phillips screwdriver, size 1, with a torque setting.",
+      "before": [
+        "look-inside-before-you"
+      ],
+      "tools": [
+        "phillips-screwdriver-size-1"
+      ],
+      "torque": [
+        {
+          "value": 0.6,
+          "unit": "Nm",
+          "on": "m3-x-4-mm-screws-close-lid"
+        }
+      ],
+      "items": [
+        {
+          "use": "lid",
+          "_source": {
+            "where": "paragraph 57",
+            "rule": "part.verb"
+          }
+        },
+        {
+          "use": "m3-x-4-mm-screws-close-lid",
+          "qty": 16,
+          "_source": {
+            "where": "paragraph 57",
+            "rule": "part.count"
+          }
+        }
+      ],
+      "checks": [
+        "All 16 screws are in and tightened to 0.6 N·m.",
+        "Nothing rattles when the case is tilted gently."
+      ],
+      "_source": {
+        "where": "paragraph 57"
+      },
+      "_review": {
+        "from": "read",
+        "confirmed": true
+      }
+    },
+    {
+      "id": "slide-in-eight-drives",
+      "section": "Drives and power",
+      "title": "Slide in the eight drives from the front",
+      "text": "Push each drive into its bay through the opening in the front panel until its latch clicks. Work from left to right. The end with the gold connector goes in first.",
+      "before": [
+        "push-each-drive-in"
+      ],
+      "items": [
+        {
+          "use": "drives",
+          "qty": 8,
+          "move": {
+            "from": "front"
+          },
+          "_source": {
+            "where": "paragraph 62",
+            "rule": "part.count"
+          }
+        }
+      ],
+      "checks": [
+        "All eight drives sit flush with the front panel.",
+        "Every latch has clicked."
+      ],
+      "_source": {
+        "where": "paragraph 62"
+      },
+      "_review": {
+        "from": "read",
+        "confirmed": true
+      }
+    },
+    {
+      "id": "slide-in-four-power",
+      "title": "Slide in the four power supplies from the rear",
+      "text": "Push each power supply into its bay at the rear of the case until its latch clicks. The handle and the power socket face out of the rear of the case. Do not connect power yet.",
+      "before": [
+        "do-not-plug-in"
+      ],
+      "items": [
+        {
+          "use": "power-supplies",
+          "qty": 4,
+          "move": {
+            "from": "rear"
+          },
+          "_source": {
+            "where": "paragraph 67",
+            "rule": "part.count"
+          }
+        }
+      ],
+      "checks": [
+        "All four power supplies sit flush with the rear of the case.",
+        "No power cord is plugged in."
+      ],
+      "_source": {
+        "where": "paragraph 67"
+      },
+      "_review": {
+        "from": "read",
+        "confirmed": true
+      }
+    }
+  ],
+  "_source": {
+    "notes": 1,
+    "tool": "write@1",
+    "input": "procedure",
+    "readAt": "2026-11-14"
+  },
+  "_review": {
+    "state": "ready",
+    "open": 0,
+    "rows": 23,
+    "byNumber": 8,
+    "byName": 5,
+    "byAuthor": 10,
+    "leftOut": 0,
+    "at": "2026-11-14"
+  }
+}

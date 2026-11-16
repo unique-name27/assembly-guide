@@ -1,0 +1,119 @@
+[
+  {
+    "code": "ROW_NO_MATCH",
+    "row": "r:Steps!5",
+    "message": "Nothing in the model matches \"Case\"."
+  },
+  {
+    "code": "ROW_UNSURE",
+    "row": "r:Steps!6",
+    "message": "\"Mainboard post\" looks like MAINBOARD-ASSY (75 in 100). Is that right?"
+  },
+  {
+    "code": "ROW_UNSURE",
+    "row": "r:Steps!7",
+    "message": "\"Rack rail\" looks like RAIL-BRACKET (50 in 100). Is that right?"
+  },
+  {
+    "code": "ROW_NO_MATCH",
+    "row": "r:Steps!10",
+    "message": "Nothing in the model matches \"Orange tab at the front left corner\"."
+  },
+  {
+    "code": "ROW_NO_MATCH",
+    "row": "r:Steps!11",
+    "message": "Nothing in the model matches \"Small block on the floor (it has no name in the CAD file)\"."
+  },
+  {
+    "code": "ROW_INSIDE_BUILT",
+    "row": "r:Steps!12",
+    "message": "\"Side bracket for the GPU board\" matches GPU-PCB, which is part of 900-21010-0040_GPU-MODULE. The model treats that as one ready-built piece."
+  },
+  {
+    "code": "ROW_UNSURE",
+    "row": "r:Steps!13",
+    "message": "\"Cradle for the network card\" looks like MCX623106AN-CDAT_NIC-CARD (79 in 100). Is that right?"
+  },
+  {
+    "code": "ROW_WHICH",
+    "row": "r:Steps!18",
+    "message": "This row needs 6 of the 42 in the model. Choose which."
+  },
+  {
+    "code": "ROW_UNSURE",
+    "row": "r:Steps!19",
+    "message": "\"Fan wall\" looks like FAN-0218L4_FAN-MODULE (61 in 100). Is that right?"
+  },
+  {
+    "code": "ROW_WHICH",
+    "row": "r:Steps!21",
+    "message": "This row needs 9 of the 42 in the model. Choose which."
+  },
+  {
+    "code": "ROW_NO_MATCH",
+    "row": "r:Steps!22",
+    "message": "Nothing in the model matches \"Corner air guide\"."
+  },
+  {
+    "code": "ROW_QTY_DIFFERS",
+    "step": "lower-mainboard-onto-its",
+    "row": "r:Steps!24",
+    "message": "Your file says 8. In the model, 9 of these hold down the mainboard."
+  },
+  {
+    "code": "ROW_PN_NAME_DISAGREE",
+    "step": "seat-both-processors",
+    "row": "r:Steps!25",
+    "message": "The part number SNK-P0088AP4 belongs to the heatsinks in the model, but the name \"Processor\" fits PK8071305072902_CPU."
+  },
+  {
+    "code": "ROW_PN_NEAR",
+    "step": "push-in-16-memory",
+    "row": "r:Steps!28",
+    "message": "Part number M321R8GA0BB0-CQKZI is not in the model. M321R8GA0BB0-CQKZJ is, and one character is different. It may be the same part with a typing slip, or another part."
+  },
+  {
+    "code": "ROW_UNSURE",
+    "step": "fit-air-cover-over",
+    "row": "r:Steps!34",
+    "message": "\"Air cover\" looks like AIR-SHROUD (50 in 100). Is that right?"
+  },
+  {
+    "code": "ROW_INSIDE_BUILT",
+    "step": "lower-gpu-board-and",
+    "row": "r:Steps!35",
+    "message": "\"GPU board\" matches GPU-PCB, which is part of 900-21010-0040_GPU-MODULE. The model treats that as one ready-built piece."
+  },
+  {
+    "code": "ROW_WHICH",
+    "step": "lower-gpu-board-and",
+    "row": "r:Steps!36",
+    "message": "This row needs 1 of the 2 in the model. Choose which."
+  },
+  {
+    "code": "ROW_WHICH",
+    "step": "lower-gpu-board-and",
+    "row": "r:Steps!37",
+    "message": "This row needs 1 of the 2 in the model. Choose which."
+  },
+  {
+    "code": "ROW_UNSURE",
+    "step": "close-lid-and-fit",
+    "row": "r:Steps!39",
+    "message": "\"Lid\" looks like TOP-LID (75 in 100). Is that right?"
+  },
+  {
+    "code": "ROW_WHICH",
+    "step": "close-lid-and-fit",
+    "row": "r:Steps!40",
+    "message": "This row needs 16 of the 42 in the model. Choose which."
+  },
+  {
+    "code": "NOTE_CHECK",
+    "message": "1 hidden row was left out (row 41)."
+  },
+  {
+    "code": "PARTS_NOT_MENTIONED",
+    "message": "85 parts of the model are not in your file."
+  }
+]

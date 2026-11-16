@@ -1,0 +1,1295 @@
+/*
+ * Styling for "Write the steps". The write panel is a step panel (it stands where the step panel
+ * stands, by the same rule, and its head, its one scrolling area and its three buttons at the foot
+ * are the step panel's), so this file only adds what the writing screens need. It uses the same
+ * custom properties as the rest of the page, so every look restyles it too. No new breakpoint.
+ *
+ * Nothing says anything by colour alone: every state is a word and a shape; a control with
+ * nothing to do has a dashed edge and its reason in words; the row of a list that has the
+ * highlight has a bar and heavier words; a ticked row shows a ticked box and says "ticked".
+ */
+
+/* A little wider than the step panel where the window has the room: rows, answers and lists read better. */
+html[data-mode='write'] {
+  --panel-width: clamp(304px, 42vw, 420px);
+}
+
+/* The start screen and "What we found" need no picture: under the picture they take the whole height. */
+html[data-steps='stacked'][data-write-screen='start'] .write-panel,
+html[data-steps='stacked'][data-write-screen='found'] .write-panel,
+html[data-steps='stacked'] .write-panel[data-write-screen='loading'] {
+  max-height: calc(100dvh - var(--edge) * 2);
+  height: calc(100dvh - var(--edge) * 2);
+}
+
+.write-panel select,
+.write-panel textarea,
+.write-panel input[type='text'],
+.write-panel input[type='search'],
+.dialog .w-dialog select,
+.dialog .w-dialog textarea,
+.dialog .w-dialog input[type='text'] {
+  width: 100%;
+  min-height: var(--target);
+  padding: 6px 8px;
+  font: inherit;
+  color: var(--ink);
+  background: var(--field);
+  border: 1px solid var(--field-line);
+  border-radius: 8px;
+}
+
+.write-panel textarea,
+.dialog .w-dialog textarea {
+  resize: vertical;
+  line-height: 1.35;
+}
+
+.write-panel input[type='file'] {
+  width: 100%;
+  min-height: 48px;
+  padding: 8px;
+  font: inherit;
+  color: var(--ink);
+  background: var(--field);
+  border: 1px solid var(--field-line);
+  border-radius: 8px;
+}
+
+.write-panel input[type='file']::file-selector-button {
+  min-height: 30px;
+  margin-right: 10px;
+  padding: 0 10px;
+  font: inherit;
+  font-weight: 600;
+  color: inherit;
+  background: var(--surface-2);
+  border: 1px solid var(--button-line);
+  border-radius: 6px;
+}
+
+/* ---- A page of the panel (the start screen, "What we found") ---- */
+
+.w-page {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 12px 0;
+}
+
+.w-page > h1,
+.w-card h2,
+.w-sub h2 {
+  font-size: 1.1rem;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.w-page h2,
+.w-section h3,
+.w-part,
+.w-sub h3 {
+  margin-top: 6px;
+  font-size: 0.95rem;
+}
+
+.w-page p,
+.w-card p,
+.w-dialog p {
+  margin: 0;
+}
+
+.w-soft,
+.w-hint,
+.w-tells,
+.w-why,
+.w-undo {
+  color: var(--ink-soft);
+  font-size: 0.85rem;
+  line-height: 1.3;
+}
+
+.w-field {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.w-field label,
+.w-set legend {
+  font-weight: 650;
+  font-size: 0.9rem;
+}
+
+.w-wide {
+  grid-column: 1 / -1;
+}
+
+/* A sentence under the control it is about: an edge and a mark, and the words say what it is. */
+.w-note {
+  padding: 6px 8px;
+  background: var(--warn-bg);
+  color: var(--warn-ink);
+  border: 1px solid var(--warn-ink);
+  border-left-width: 5px;
+  border-radius: 8px;
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+.w-note ul {
+  margin: 4px 0 0;
+  padding-left: 18px;
+  font-weight: 400;
+}
+
+.w-group,
+.w-more {
+  display: grid;
+  gap: 6px;
+}
+
+/* Buttons in a row line up by their tops: one that has its reason under it is taller, and must not stand higher than its neighbours. */
+.w-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  gap: 6px;
+}
+
+/* "Part 2 of 8" with Previous part and Next part: a row of their own under "Show in the picture", so the three never break apart. */
+.w-row > .w-parts {
+  flex: 1 0 100%;
+}
+
+/* Words beside the buttons of a row stand at the middle of a button's height. */
+.w-row > span.w-soft {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target);
+}
+
+.w-foot {
+  margin-top: 4px;
+  padding: 8px 0 2px;
+  border-top: 1px solid var(--line);
+}
+
+.w-section {
+  display: grid;
+  gap: 6px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+
+.w-set {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  min-width: 0;
+}
+
+.w-line {
+  display: grid;
+  gap: 4px;
+  padding-bottom: 6px;
+  border-bottom: 1px dashed var(--line);
+}
+
+.w-column {
+  display: grid;
+  gap: 4px;
+  padding: 8px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.w-check {
+  display: inline-block;
+  padding: 0 6px;
+  color: var(--warn-ink);
+  background: var(--warn-bg);
+  border: 1px solid currentcolor;
+  border-radius: 999px;
+  font-size: 0.8rem;
+}
+
+.w-check::before {
+  content: '? ';
+}
+
+/* The columns the tool is not sure of, in a block of their own under the summary: an edge and a heading, and each column says "Please check". */
+.w-tocheck {
+  display: grid;
+  gap: 6px;
+  padding: 8px;
+  border: 1px solid var(--warn-ink);
+  border-left-width: 5px;
+  border-radius: 8px;
+}
+
+.w-tocheck > h2 {
+  margin: 0;
+}
+
+/*
+ * A choice of one ("This file is"): a circle with a dot in the one that is chosen. A tick box is a
+ * square with a tick (see steps.css); drawn alike, the two read as "tick as many as you like".
+ */
+.write-panel .check-row input[type='radio'] {
+  border-radius: 50%;
+}
+
+.write-panel .check-row input[type='radio']::before {
+  width: 10px;
+  height: 10px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--accent);
+  transform: none;
+}
+
+.write-panel .check-row input[type='radio']:checked {
+  border-color: var(--accent);
+  background: transparent;
+}
+
+.w-notes {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 0.9rem;
+}
+
+.w-details {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.w-details > summary {
+  display: flex;
+  align-items: center;
+  min-height: var(--target);
+  padding: 0 10px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.w-details[open] > summary {
+  border-bottom: 1px solid var(--line);
+}
+
+.w-details > :not(summary) {
+  margin: 8px 10px;
+}
+
+/* ---- Buttons: the button, what readers will be told, and why it has nothing to do ---- */
+
+.w-btn {
+  display: inline-grid;
+  gap: 2px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.w-btn > button {
+  min-height: var(--target);
+  padding: 4px 12px;
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.w-btn > button[aria-pressed='true'] {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  font-weight: 750;
+}
+
+.w-btn > button[aria-pressed='true']::before {
+  content: '● ';
+}
+
+.w-inline {
+  display: inline-grid;
+  vertical-align: middle;
+}
+
+.w-why::before {
+  content: 'Not now: ';
+  font-weight: 650;
+}
+
+/* ---- Word-and-shape tags ---- */
+
+.w-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 8px 1px 6px;
+  border: 1px solid currentcolor;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  line-height: 1.4;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+.w-shape {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1em;
+  font-weight: 800;
+}
+
+.w-tag[data-kind='check'],
+.w-tag[data-kind='suggested'] {
+  color: var(--warn-ink);
+  background: var(--warn-bg);
+}
+
+.w-tag[data-kind='none'] {
+  color: var(--fail-ink);
+  background: var(--fail-bg);
+}
+
+.w-tag[data-kind='sure'],
+.w-tag[data-kind='author'] {
+  color: var(--ink);
+  background: var(--surface-2);
+}
+
+.w-tag[data-kind='out'],
+.w-tag[data-kind='plain'] {
+  color: var(--ink-soft);
+  border-style: dashed;
+}
+
+/* ---- The head of the review ---- */
+
+.w-head {
+  display: grid;
+  gap: 4px;
+}
+
+.w-head .step-guide {
+  font-size: 1.05rem;
+}
+
+.w-head .step-guide .w-soft {
+  font-size: 0.9rem;
+  font-weight: 500;
+}
+
+.w-saved {
+  margin: 0;
+  padding: 0 2px;
+  color: var(--ink-soft);
+  font-size: 0.85rem;
+}
+
+.w-saved[data-state='memory'],
+.w-saved[data-state='newer'] {
+  padding: 6px 8px;
+  color: var(--warn-ink);
+  background: var(--warn-bg);
+  border: 1px solid var(--warn-ink);
+  border-left-width: 5px;
+  border-radius: 8px;
+  font-weight: 600;
+}
+
+.w-state {
+  margin: 0;
+  padding: 0 2px;
+}
+
+/* The mode and where the draft is kept, in one soft line: only where the head has given up its name and its line about the draft (see the end of this file). */
+.w-short {
+  display: none;
+  margin: 0;
+  padding: 0 2px;
+  color: var(--ink-soft);
+  font-size: 0.8rem;
+  line-height: 1.25;
+}
+
+/* Six buttons, each as wide as its words need ("To do (22)" is the longest), on one row where the panel has the room and on two where it has not. */
+.w-menu {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.w-menu button {
+  flex: 1 1 auto;
+  min-width: var(--target);
+  font-size: 0.85rem;
+  padding: 0 7px;
+}
+
+.w-undo {
+  margin: 0;
+  padding: 0 2px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.w-thin {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.w-where {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  font-size: 0.95rem;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.w-thin .step-menu {
+  flex: none;
+  display: flex;
+  gap: 4px;
+}
+
+/* Back and Next keep their size; "Next thing that needs you" takes the rest, on two lines where the panel is narrow. */
+.write-panel .w-nav .step-nav-row {
+  grid-template-columns: 64px 64px minmax(0, 1fr);
+}
+
+.write-panel .w-nav .step-nav-row button {
+  white-space: normal;
+  line-height: 1.15;
+}
+
+/* ---- A card of the review ---- */
+
+.w-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.w-card > *,
+.w-sub > * {
+  flex: none;
+}
+
+.w-sub {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.w-card h2:focus-visible,
+.w-card h3:focus-visible,
+.w-page h1:focus-visible,
+.w-head h1:focus-visible {
+  outline-offset: 1px;
+  border-radius: 4px;
+}
+
+.w-part {
+  margin: 4px 0 0;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+  color: var(--ink-soft);
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.w-from,
+.w-matched {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 0.85rem;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.w-from q {
+  color: var(--ink);
+}
+
+.w-filewords {
+  display: grid;
+  gap: 4px;
+}
+
+.w-fact {
+  color: var(--ink-soft);
+  font-size: 0.8rem;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+/* A row: a block with an edge. The edge is thicker and the tag says so when the row needs the author. */
+.w-rowblock {
+  display: grid;
+  gap: 6px;
+  padding: 8px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--line);
+  border-radius: 8px;
+}
+
+.w-rowblock[data-band='Check this'],
+.w-rowblock[data-band='No match'] {
+  border-left-color: var(--warn-ink);
+  background: var(--surface-2);
+}
+
+.w-rowblock h3,
+.w-own h3 {
+  font-size: 0.95rem;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.w-own {
+  display: grid;
+  gap: 6px;
+  padding: 8px;
+  background: var(--surface-2);
+  border: 1px solid var(--warn-ink);
+  border-left-width: 4px;
+  border-radius: 8px;
+}
+
+.w-ask {
+  display: grid;
+  gap: 6px;
+}
+
+.w-sentence {
+  font-weight: 600;
+}
+
+.w-answers {
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+}
+
+.w-answers .w-btn,
+.w-answers .w-fields {
+  width: 100%;
+}
+
+.w-answers .w-btn > button {
+  width: 100%;
+}
+
+.w-fields {
+  display: grid;
+  gap: 6px;
+}
+
+.w-says {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  font-size: 0.88rem;
+}
+
+.w-says > div {
+  display: grid;
+  grid-template-columns: 7.2rem minmax(0, 1fr);
+  gap: 8px;
+}
+
+.w-says dt {
+  color: var(--ink-soft);
+  font-weight: 650;
+}
+
+.w-says dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.w-says ul {
+  margin: 0;
+  padding-left: 16px;
+}
+
+.w-status {
+  font-weight: 650;
+}
+
+/* ---- Lists ---- */
+
+.w-list {
+  flex: none;
+  max-height: 232px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--field);
+}
+
+/* A list inside a card or a page of the panel does not scroll by itself: the card is the one scrolling area. */
+.w-card .w-list,
+.w-page .w-list {
+  max-height: none;
+  overflow: visible;
+}
+
+/*
+ * ...but the lists of "Choose the part" and "Which ones" do: the model may have hundreds of parts,
+ * and the buttons that act on the row with the highlight must stay next to the list, not a
+ * thousand pixels under it.
+ */
+.w-card .w-sub .w-list {
+  max-height: clamp(150px, 38dvh, 264px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+/* While one of those is open the head keeps only its name: its lists and tools belong to the review, and the room goes to the card. */
+.w-head[data-sub='open'] > .w-saved,
+.w-head[data-sub='open'] > .w-staterow,
+.w-head[data-sub='open'] > .w-menu,
+.w-head[data-sub='open'] > .w-undo {
+  display: none;
+}
+
+.w-list .pick-words {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+
+.w-list .pick-title {
+  overflow-wrap: anywhere;
+}
+
+.w-list .pick-status {
+  color: var(--ink-soft);
+  font-size: 0.8rem;
+  overflow-wrap: anywhere;
+}
+
+/* The row with the highlight: the one the arrows are on, and the one the picture shows. */
+.w-list .pick-row[aria-current] {
+  background: var(--accent-soft);
+  border-left-color: var(--accent);
+}
+
+/*
+ * In a tick list a ticked row is told by its ticked box and the word "ticked", and by nothing
+ * else: the bar, the fill, the heavier words and the pointer before the box belong to the row
+ * with the highlight alone, so the two can be told apart without colour.
+ */
+.w-here {
+  flex: none;
+  width: 0.7rem;
+  margin-right: -4px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.w-ticks {
+  display: grid;
+  gap: 1px;
+}
+
+.w-tick[aria-disabled='true'] {
+  border: 0;
+  border-left: 4px dashed var(--button-line);
+  color: var(--ink-soft);
+}
+
+.w-box {
+  flex: none;
+  font-size: 1.25rem;
+  line-height: 1;
+}
+
+.w-empty {
+  padding: 8px;
+  color: var(--ink-soft);
+  list-style: none;
+}
+
+/* ---- Dialogs of the mode ---- */
+
+.w-dialog {
+  display: grid;
+  gap: 10px;
+  align-content: start;
+  padding: 4px 14px 14px;
+}
+
+.w-dialog .w-list {
+  max-height: min(46dvh, 360px);
+}
+
+.w-menu-lists {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.w-menu-lists .w-undo {
+  grid-column: 1 / -1;
+}
+
+.dialog .w-notes .pick-row {
+  border: 1px solid var(--line);
+  margin-bottom: 4px;
+}
+
+/* ---- The band over a preview of a draft: above everything, and it cannot be closed ---- */
+
+.preview-band {
+  position: fixed;
+  top: var(--edge);
+  left: var(--edge);
+  right: var(--edge);
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  min-height: 52px;
+  padding: 4px 6px 4px 12px;
+  color: var(--warn-ink);
+  background: var(--warn-bg);
+  border: 2px dashed var(--warn-ink);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+
+.preview-band p {
+  flex: 1 1 200px;
+  margin: 0;
+  font-size: 0.95rem;
+}
+
+.preview-band button {
+  flex: none;
+  min-height: var(--target);
+  padding: 0 14px;
+  font: inherit;
+  font-weight: 700;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--button-line);
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+/* The panels stand under the band (its height is measured by the page). */
+html[data-preview='true'] .step-panel,
+html[data-preview='true'] .details {
+  top: calc(var(--edge) + var(--preview-band, 58px) + 6px);
+}
+
+html[data-preview='true'][data-steps='stacked'] .step-panel {
+  top: auto;
+}
+
+html[data-preview='true'][data-steps='stacked'] .details {
+  top: auto;
+}
+
+html[data-preview='true'] .build[data-layout='stacked'] {
+  max-height: calc(100dvh - var(--edge) * 2 - var(--preview-band, 58px) - 6px);
+}
+
+html[data-preview='true'] .details {
+  max-height: max(120px, calc(var(--card-floor, 100dvh) - var(--edge) * 2 - var(--preview-band, 58px) - 6px));
+}
+
+html[data-preview='true'][data-steps='stacked'] .details {
+  max-height: none;
+}
+
+/* ---- The marked parts: rings over the picture, and the sentence that says the same in words ---- */
+
+.mark-rings[hidden] {
+  display: none;
+}
+
+/* Many rings may stand close together: a little lighter than the one ring of a selected part. */
+.mark-rings .marker-halo {
+  stroke-width: 5px;
+  opacity: 0.8;
+}
+
+/*
+ * A mark means the same in every look. A piece in plain sight has a WHOLE line: the look's own
+ * dash (Blueprint draws the ring of a selected part dashed) is not used here, where a dashed
+ * line says "behind another part".
+ */
+.mark-rings .marker-ring {
+  stroke-width: 2px;
+  stroke-dasharray: none;
+}
+
+/*
+ * A pin: for a part too big to ring, for marks that would cross as rings, and for a part whose
+ * middle is covered (the pin then stands on a spot of it that is in sight). A small filled plate
+ * with a dot, in the look's own two colours: a thin circle alone is lost on line work and on a
+ * tinted part.
+ */
+.mark-rings g[data-kind='pin'] .marker-dot {
+  display: inline;
+}
+
+.mark-rings g[data-kind='pin'] .marker-ring {
+  fill: var(--marker-halo);
+  fill-opacity: 0.82;
+}
+
+/*
+ * A piece whose middle is behind another part: a small dashed, hollow mark where it is, with no
+ * plate and no dot. (A solid mark there would sit on the part in front and seem to mark that
+ * one.) The sentence under the card says how many there are. Only the line of the mark is
+ * dashed, over an edge in the look's other colour that is whole and a little thinner: a dashed
+ * line is slow to draw, and up to 24 of them move with the view.
+ */
+.mark-rings g[data-behind='true'] .marker-ring {
+  stroke-dasharray: 4 5;
+  fill: none;
+}
+
+.mark-rings g[data-behind='true'] .marker-halo {
+  stroke-width: 4px;
+}
+
+.mark-rings g[data-behind='true'] .marker-dot {
+  display: none;
+}
+
+/* The piece on show (Previous part, Next part): a heavier mark, and its number beside it on a bigger plate. */
+.mark-rings g[data-now='true'] .marker-ring {
+  stroke-width: 4px;
+}
+
+.mark-rings g[data-now='true'] .marker-halo {
+  stroke-width: 8px;
+  opacity: 1;
+}
+
+.mark-rings g[data-now='true'][data-kind='pin'] .marker-dot {
+  r: 4.5px;
+}
+
+.mark-number[data-now='true'] {
+  min-width: 26px;
+  height: 26px;
+  border-width: 3px;
+  border-radius: 13px;
+  font-size: 0.9rem;
+}
+
+/* The place of a part in a set order, beside its ring. A plate with an edge, so it reads on any part in any look. */
+.mark-number {
+  position: fixed;
+  left: 0;
+  top: 0;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 4px;
+  display: grid;
+  place-items: center;
+  background: var(--label-bg);
+  color: var(--label-ink);
+  border: 2px solid var(--label-edge);
+  border-radius: 10px;
+  font-family: var(--label-font);
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1;
+  pointer-events: none;
+}
+
+.mark-number[hidden] {
+  display: none;
+}
+
+/* What is marked, in words, above the three buttons that never move. */
+.w-marked {
+  margin: 0;
+  padding: 0 2px 5px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 6px;
+  color: var(--ink-soft);
+  font-size: 0.8rem;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.w-marked-shape {
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.w-picked:empty {
+  display: none;
+}
+
+/* What the keyboard is on, while that has been scrolled out of the card's view: one line above the three buttons, outside the scrolling card. */
+.w-keyon {
+  margin: 0 0 5px;
+  padding: 3px 6px;
+  border: 2px solid var(--accent);
+  border-radius: 6px;
+  color: var(--ink);
+  font-size: 0.8rem;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.w-keyon[hidden] {
+  display: none;
+}
+
+/* Under a question whose answers do not all fit the card: how many there are, and how many are further down. */
+.w-below {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 0.8rem;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+/*
+ * Under the picture (a phone, a narrow window): while "Choose the part", "Which ones" or the words
+ * form is open, the panel may take nearly the whole height, so that the search box, the list and
+ * the buttons that act on it are in view together. A strip of picture stays above it, with the
+ * rings of what is marked.
+ */
+html[data-steps='stacked'] .write-panel[data-sub='words'] {
+  max-height: calc(100dvh - var(--edge) * 2 - 128px);
+}
+
+/*
+ * "Choose the part" and "Which ones" are answered by looking at the picture: it keeps about 200 px
+ * (30% of a short window), and the card scrolls in what is left. The same while the keyboard is
+ * on an item it was brought to ("Next thing that needs you"): the card is given the height to
+ * show the question and its answers together, and the picture keeps the same strip.
+ */
+html[data-steps='stacked'] .write-panel[data-sub='choose'],
+html[data-steps='stacked'] .write-panel[data-sub='which'],
+html[data-steps='stacked'] .write-panel[data-sub='none'][data-item='on'] {
+  max-height: calc(100dvh - var(--edge) * 2 - min(206px, 30dvh));
+}
+
+/* A phone with its keyboard up, or a very short window: the picture gives way altogether, and the lines that only repeat what the card says go. */
+@media (max-height: 480px) {
+  html[data-steps='stacked'] .write-panel[data-sub='choose'],
+  html[data-steps='stacked'] .write-panel[data-sub='which'],
+  html[data-steps='stacked'] .write-panel[data-sub='words'] {
+    max-height: calc(100dvh - var(--edge) * 2);
+  }
+
+  html[data-steps='stacked'] .write-panel[data-sub='choose'] .w-sub > .w-from,
+  html[data-steps='stacked'] .write-panel[data-sub='which'] .w-sub > .w-from,
+  html[data-steps='stacked'] .write-panel:not([data-sub='none']) .w-nav .step-why,
+  html[data-steps='stacked'] .write-panel:not([data-sub='none']) .w-nav .w-marked,
+  html[data-steps='stacked'] .write-panel:not([data-sub='none']) .w-keys-hint {
+    display: none;
+  }
+
+  html[data-steps='stacked'] .write-panel[data-sub='choose'] .w-sub .w-list,
+  html[data-steps='stacked'] .write-panel[data-sub='which'] .w-sub .w-list {
+    max-height: max(112px, 34dvh);
+  }
+}
+
+/*
+ * "Choose the part", "Which ones" and the words form: the buttons that end the card (Cancel, and
+ * the one that uses what was chosen) rest at the foot of the card's own scrolling area, so they
+ * are in view however long the list or the form above them is. In "Which ones" the count of what
+ * is chosen rests there with them.
+ */
+.w-sub > .w-foot,
+.w-sub > .w-foot-area {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  margin-top: auto;
+  background: var(--surface);
+  box-shadow: 0 -6px 6px -6px rgb(0 0 0 / 18%);
+}
+
+.w-sub > .w-foot {
+  padding: 6px 0 6px;
+}
+
+.w-foot-area {
+  display: grid;
+  gap: 4px;
+  padding-top: 6px;
+  border-top: 1px solid var(--line);
+}
+
+.w-foot-area > .w-foot {
+  margin-top: 0;
+  padding: 0 0 6px;
+  border-top: 0;
+}
+
+/* Not a tall window: the head of the review, which then shows nothing while one of those cards is open, gives up its strip too. */
+@media (max-height: 620px) {
+  html[data-steps='side'] .w-head[data-sub='open'] {
+    padding-block: 0;
+    border-bottom: 0;
+  }
+}
+
+/*
+ * A phone with its keyboard up (a window under the picture that is 480 px tall or less): there is
+ * no room for the buttons to rest at the foot of the card and for two rows of the list above them.
+ * They go back to the end of the card; Enter on a row of the list uses it, as always.
+ */
+@media (max-height: 480px) {
+  html[data-steps='stacked'] .w-sub > .w-foot,
+  html[data-steps='stacked'] .w-sub > .w-foot-area {
+    position: static;
+    box-shadow: none;
+  }
+}
+
+/* ---- A heading that is scrolled to keeps a little room above it, so the edge drawn round it while it has the keyboard is not cut by the head of the panel. ---- */
+
+.w-card h2,
+.w-card h3,
+.w-page h1,
+.w-page h2 {
+  scroll-margin-top: 6px;
+}
+
+/* ---- The start screen: what the tool does, then the file, the template and the examples in the first view ---- */
+
+#write-does,
+.w-lead {
+  font-size: 0.9rem;
+  line-height: 1.3;
+}
+
+.w-lead {
+  display: grid;
+  gap: 2px;
+}
+
+/* The two template buttons side by side, each with what it saves under it. */
+.w-pair {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+}
+
+.w-pair .w-btn > button {
+  width: 100%;
+}
+
+/* The three examples in one wrapped row. */
+.w-flow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+}
+
+.w-pair .w-btn > button,
+.w-flow .w-btn > button {
+  padding: 4px 8px;
+  font-size: 0.85rem;
+}
+
+/*
+ * "What we found" (and "Read the file again"): Back, "Check these choices" and Continue rest at
+ * the foot of the page, as the buttons of "Choose the part" do, so the top of the screen is what
+ * the author meets, with the keyboard on Continue and nothing scrolled.
+ */
+.w-page > .w-foot {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  margin-top: auto;
+  padding: 8px 0;
+  background: var(--surface);
+  box-shadow: 0 -6px 6px -6px rgb(0 0 0 / 18%);
+}
+
+@media (max-height: 480px) {
+  html[data-steps='stacked'] .w-page > .w-foot {
+    position: static;
+    box-shadow: none;
+  }
+}
+
+/* (The page ends with its foot: the strip of room that ends every other card would stand under the buttons.) */
+.w-page[data-page='found']::after {
+  content: none;
+}
+
+/*
+ * The heading of a row, or of a question of the card, while it has the keyboard: it rests at the
+ * top of the card when its block is scrolled past it. An item taller than the card is then shown
+ * from its question to its last answer, with its heading still in view above them (see showWhole
+ * in bits.tsx). The edge that shows it has the keyboard is drawn inside the heading's own box, so
+ * the head of the panel never cuts it.
+ */
+.w-rowblock > h3,
+.w-own > h3 {
+  margin: -2px -4px;
+  padding: 2px 4px;
+}
+
+/*
+ * It rests only while the card says so (data-rest, set when the keyboard is brought to the item
+ * by "Next thing that needs you" or by a list: see showWhole). Once the author scrolls the card by
+ * hand the heading goes back into its place in the row, so it never lies over the row's own
+ * controls.
+ */
+.w-card[data-rest='on'] .w-rowblock > h3:focus,
+.w-card[data-rest='on'] .w-own > h3:focus {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: inherit;
+}
+
+/* (The card keeps a little room above its first line; while the heading rests there, nothing of the lines that have gone under it shows in that room.) */
+.w-card[data-rest='on'] .w-rowblock > h3:focus::before,
+.w-card[data-rest='on'] .w-own > h3:focus::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 100%;
+  height: 12px;
+  background: inherit;
+}
+
+/*
+ * ...and a foot of its own, in the row's own colour: the strip between the resting heading and
+ * the question under it (--rest-foot, measured when the item is brought into view: see showWhole
+ * in bits.tsx). A line of the row that has gone half under the heading shows nothing there: no
+ * cut letters. In its own place the heading has no foot.
+ */
+.w-card[data-rest='on'] .w-rowblock > h3:focus::after,
+.w-card[data-rest='on'] .w-own > h3:focus::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 100%;
+  height: var(--rest-foot, 0px);
+  background: inherit;
+}
+
+.w-card .w-rowblock > h3:focus-visible,
+.w-card .w-own > h3:focus-visible {
+  outline-offset: -2px;
+}
+
+/* Many steps with the same thing open, as one line of "Finish" that opens. */
+.w-group-line > .w-notes {
+  padding-left: 0;
+  list-style: none;
+}
+
+/* Where the draft is kept and what Undo takes back, in "More". */
+.w-kept {
+  display: grid;
+  gap: 2px;
+  color: var(--ink-soft);
+  font-size: 0.85rem;
+}
+
+/* "Show all the row": only where a row of the file is folded (see below). */
+.w-fold {
+  display: none;
+  justify-self: start;
+  min-height: var(--target);
+  padding: 0 10px;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+/*
+ * A window that is not tall (620 px or less): the card of the review needs the room.
+ * - The head keeps its state and its buttons. Its name (hidden there by steps.css) and where the
+ *   draft is kept are one soft line beside the state: "Write the steps · draft kept in this
+ *   browser". What Undo takes back is said in "More" and by the Undo button itself. A draft the
+ *   browser will not keep, or one changed in another window, is still said in full in the head.
+ * - "Back: this is the first card." shows while Back has the keyboard (it is always tied to the
+ *   button for a screen reader); the same for Next on the last card.
+ * - A long row of the file is cut to its first two lines, with a button that shows all of it.
+ */
+@media (max-height: 620px) {
+  html[data-steps='side'] .w-head[data-full='true'] > .w-saved:not([data-state='memory'], [data-state='newer']),
+  html[data-steps='side'] .w-head[data-full='true'] > .w-undo {
+    display: none;
+  }
+
+  /*
+   * One soft line says which mode this is and that the draft is kept; the state stands at the end
+   * of the same row, so the card loses no line to it. Always ONE row: the soft line gives way (it
+   * is cut with "…") when the state is a long one.
+   */
+  html[data-steps='side'] .w-head[data-full='true'] > .w-staterow {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 2px 8px;
+  }
+
+  html[data-steps='side'] .w-head[data-full='true'] .w-short {
+    display: block;
+    flex: 1 1 0;
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  html[data-steps='side'] .w-head[data-full='true'] .w-staterow > .w-state {
+    flex: none;
+  }
+
+  .write-panel .w-nav .step-why {
+    display: none;
+  }
+
+  .write-panel .w-nav:has(#write-back[aria-disabled='true']:focus) .step-why,
+  .write-panel .w-nav:has(#write-next[aria-disabled='true']:focus) .step-why {
+    display: block;
+  }
+
+  .w-filewords[data-long='true'][data-all='false'] > .w-from {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+  }
+
+  .w-filewords[data-long='true'] > .w-fold {
+    display: inline-flex;
+    align-items: center;
+  }
+}

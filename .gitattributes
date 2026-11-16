@@ -1,0 +1,3 @@
+# Store every file byte for byte. Fixture files are compared exactly and a guide carries the
+# hash of its model bundle, so line endings must never be rewritten on the way in or out.
+* -text

@@ -1,0 +1,148 @@
+{
+  "from": "sources/procedure-clean.txt",
+  "files": [
+    "procedure-messy.docx",
+    "procedure-messy.txt"
+  ],
+  "onlyInWord": [
+    "the bold of one warning",
+    "the picture"
+  ],
+  "messes": [
+    {
+      "mess": "restartLists",
+      "what": "The numbered list starts again at 1 after each heading.",
+      "touched": {
+        "steps": "all"
+      }
+    },
+    {
+      "mess": "typedStepLines",
+      "what": "Two steps are plain paragraphs that start \"Step 7:\" and \"Step 13:\".",
+      "touched": {
+        "steps": [
+          "fan-cable",
+          "slide-in-drives"
+        ]
+      }
+    },
+    {
+      "mess": "subSteps",
+      "what": "The memory step gives its how as \"a)\" and \"b)\" sub-steps.",
+      "touched": {
+        "steps": [
+          "fit-memory"
+        ]
+      }
+    },
+    {
+      "mess": "partsTable",
+      "what": "A parts table before step 1.",
+      "touched": {
+        "rows": 5
+      }
+    },
+    {
+      "mess": "boldWarningNoColon",
+      "what": "One warning is the word \"Warning\" in bold, with no colon and not in capitals.",
+      "touched": {
+        "steps": [
+          "seat-processors"
+        ],
+        "callout": "socket-pins"
+      }
+    },
+    {
+      "mess": "warningBetweenSteps",
+      "what": "One warning stands between two steps, before the step it is about.",
+      "touched": {
+        "steps": [
+          "slide-in-power-supplies"
+        ],
+        "callout": "no-power-cord"
+      }
+    },
+    {
+      "mess": "twoUnits",
+      "what": "A torque given in two units that agree.",
+      "touched": {
+        "steps": [
+          "fit-mainboard"
+        ]
+      }
+    },
+    {
+      "mess": "torqueRange",
+      "what": "A torque given as a range.",
+      "touched": {
+        "steps": [
+          "close-lid"
+        ],
+        "was": "0.6 N·m"
+      }
+    },
+    {
+      "mess": "noPartNumbers",
+      "what": "Three steps give no part number.",
+      "touched": {
+        "steps": [
+          "fit-heatsinks",
+          "slide-in-drives",
+          "slide-in-power-supplies"
+        ]
+      }
+    },
+    {
+      "mess": "repeatSentence",
+      "what": "A sentence that points at doing something again.",
+      "touched": {
+        "steps": [
+          "seat-processors"
+        ]
+      }
+    },
+    {
+      "mess": "plainSafetySentence",
+      "what": "A safety sentence with no signal word: it must stay in the details.",
+      "touched": {
+        "steps": [
+          "slide-in-power-supplies"
+        ]
+      }
+    },
+    {
+      "mess": "picture",
+      "what": "One picture (the Word file only: a paste carries none).",
+      "touched": {
+        "before": "seat-processors"
+      }
+    },
+    {
+      "mess": "seedMemoryNumber",
+      "what": "(a) The memory's part number with its last letter wrong.",
+      "touched": {
+        "steps": [
+          "fit-memory"
+        ]
+      }
+    },
+    {
+      "mess": "seedMemoryQty",
+      "what": "(b) Twelve memory modules where the model has sixteen.",
+      "touched": {
+        "steps": [
+          "fit-memory"
+        ]
+      }
+    },
+    {
+      "mess": "seedScrewCount",
+      "what": "(c) \"nine (8)\" screws: the word and the figure disagree.",
+      "touched": {
+        "steps": [
+          "fit-mainboard"
+        ]
+      }
+    }
+  ]
+}

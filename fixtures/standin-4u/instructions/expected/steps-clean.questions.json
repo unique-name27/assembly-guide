@@ -1,0 +1,103 @@
+[
+  {
+    "code": "ROW_NO_MATCH",
+    "row": "r:Steps!2",
+    "message": "Nothing in the model matches \"Case\"."
+  },
+  {
+    "code": "ROW_UNSURE",
+    "row": "r:Steps!3",
+    "message": "\"Mainboard post\" looks like MAINBOARD-ASSY (75 in 100). Is that right?"
+  },
+  {
+    "code": "ROW_UNSURE",
+    "row": "r:Steps!4",
+    "message": "\"Rack rail\" looks like RAIL-BRACKET (50 in 100). Is that right?"
+  },
+  {
+    "code": "ROW_NO_MATCH",
+    "row": "r:Steps!7",
+    "message": "Nothing in the model matches \"Orange tab at the front left corner\"."
+  },
+  {
+    "code": "ROW_NO_MATCH",
+    "row": "r:Steps!8",
+    "message": "Nothing in the model matches \"Small block on the floor (it has no name in the CAD file)\"."
+  },
+  {
+    "code": "ROW_INSIDE_BUILT",
+    "row": "r:Steps!9",
+    "message": "\"Side bracket for the GPU board\" matches GPU-PCB, which is part of 900-21010-0040_GPU-MODULE. The model treats that as one ready-built piece."
+  },
+  {
+    "code": "ROW_UNSURE",
+    "row": "r:Steps!10",
+    "message": "\"Cradle for the network card\" looks like MCX623106AN-CDAT_NIC-CARD (79 in 100). Is that right?"
+  },
+  {
+    "code": "ROW_WHICH",
+    "row": "r:Steps!15",
+    "message": "This row needs 6 of the 42 in the model. Choose which."
+  },
+  {
+    "code": "ROW_UNSURE",
+    "row": "r:Steps!16",
+    "message": "\"Fan wall\" looks like FAN-0218L4_FAN-MODULE (61 in 100). Is that right?"
+  },
+  {
+    "code": "ROW_WHICH",
+    "row": "r:Steps!18",
+    "message": "This row needs 9 of the 42 in the model. Choose which."
+  },
+  {
+    "code": "ROW_NO_MATCH",
+    "row": "r:Steps!19",
+    "message": "Nothing in the model matches \"Corner air guide\"."
+  },
+  {
+    "code": "ROW_WHICH_OFFER",
+    "step": "lower-mainboard-onto-its",
+    "row": "r:Steps!21",
+    "message": "The model says these 9 hold down the mainboard, which this step fits."
+  },
+  {
+    "code": "ROW_UNSURE",
+    "step": "fit-air-cover-over",
+    "row": "r:Steps!30",
+    "message": "\"Air cover\" looks like AIR-SHROUD (50 in 100). Is that right?"
+  },
+  {
+    "code": "ROW_INSIDE_BUILT",
+    "step": "lower-gpu-board-and",
+    "row": "r:Steps!31",
+    "message": "\"GPU board\" matches GPU-PCB, which is part of 900-21010-0040_GPU-MODULE. The model treats that as one ready-built piece."
+  },
+  {
+    "code": "ROW_WHICH",
+    "step": "lower-gpu-board-and",
+    "row": "r:Steps!32",
+    "message": "This row needs 1 of the 2 in the model. Choose which."
+  },
+  {
+    "code": "ROW_WHICH",
+    "step": "lower-gpu-board-and",
+    "row": "r:Steps!33",
+    "message": "This row needs 1 of the 2 in the model. Choose which."
+  },
+  {
+    "code": "ROW_UNSURE",
+    "step": "close-lid-and-fit",
+    "row": "r:Steps!35",
+    "message": "\"Lid\" looks like TOP-LID (75 in 100). Is that right?"
+  },
+  {
+    "code": "ROW_WHICH",
+    "step": "close-lid-and-fit",
+    "row": "r:Steps!36",
+    "message": "This row needs 16 of the 42 in the model. Choose which."
+  },
+  {
+    "code": "PARTS_NOT_MENTIONED",
+    "message": "67 parts of the model are not in your file."
+  }
+]
