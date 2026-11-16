@@ -48,6 +48,8 @@ export interface RingSpot {
   behind?: boolean;
   /** The place given is a spot of the piece that is in sight, not its middle (which is covered): the mark is a pin there. */
   onSpot?: boolean;
+  /** The middle of the piece is not on the piece (a cable, a bracket): when its mark is a pin, the pin stands here, on a spot of the piece that is in sight. */
+  pin?: { x: number; y: number };
 }
 
 export interface RingShape {
@@ -67,7 +69,8 @@ export function ringOf(spot: Pick<RingSpot, 'radius'>): RingShape {
   return { kind: pin ? 'pin' : 'ring', radius: pin ? PIN_RADIUS : Math.max(spot.radius + RING_GAP, RING_MIN_RADIUS) };
 }
 
-const PIN: RingShape = { kind: 'pin', radius: PIN_RADIUS };
+/** A pin for a piece: on its middle, or on the spot the engine names for a piece whose middle is not on it. */
+const pinFor = (spot: RingSpot | undefined, radius = PIN_RADIUS): RingShape => ({ kind: 'pin', radius, ...(spot?.pin ? { x: spot.pin.x, y: spot.pin.y } : {}) });
 
 /**
  * How the marks of all the marked pieces are drawn together, one for each spot, in the same order
@@ -82,8 +85,8 @@ export function ringsOf(spots: readonly RingSpot[], shown = -1): RingShape[] {
     const spot = spots[index];
     if (!spot || !spot.visible) return shape;
     if (spot.behind) return { kind: 'ring', radius: RING_MIN_RADIUS };
-    if (spot.onSpot) return { ...PIN };
-    return shape.kind === 'ring' && shape.radius > MARK_RING_MOST ? { ...PIN } : shape;
+    if (spot.onSpot || shape.kind === 'pin') return pinFor(spot);
+    return shape.radius > MARK_RING_MOST ? pinFor(spot) : shape;
   });
   // Marks that stand closer together than a pin is wide: one mark for the group, with its count. The piece on show keeps its own.
   const groupOf = spots.map((_, index) => index);
@@ -121,14 +124,15 @@ export function ringsOf(spots: readonly RingSpot[], shown = -1): RingShape[] {
   // (Against the piece on show it is asked for the smallest mark that one can have: its ring then takes the room that is left.)
   const crossing = drawn.map((shape, index) => seen(index) && index !== shown && shape.kind === 'ring' && others(index).some((other) => apart(index, other) < shape.radius + (other === shown ? SHOWN_PIN_RADIUS : (drawn[other]?.radius ?? 0))));
   crossing.forEach((crosses, index) => {
-    if (crosses) drawn[index] = { ...PIN };
+    // (A piece that is behind another part keeps its mark where the piece is.)
+    if (crosses) drawn[index] = spots[index]?.behind ? { kind: 'pin', radius: PIN_RADIUS } : pinFor(spots[index]);
   });
   // The piece on show: a ring big enough to stand out, as long as it holds and crosses no other mark.
   if (shown >= 0 && seen(shown)) {
     const own = drawn[shown];
     const wanted = Math.max(own?.kind === 'ring' ? own.radius : 0, SHOWN_RING_LEAST);
     const room = Math.min(Infinity, ...others(shown).map((other) => apart(shown, other) - (drawn[other]?.radius ?? 0) - SHOWN_CLEAR));
-    drawn[shown] = room >= wanted ? { kind: 'ring', radius: wanted } : room >= SHOWN_RING_SMALLEST ? { kind: 'ring', radius: Math.floor(room) } : { kind: 'pin', radius: SHOWN_PIN_RADIUS };
+    drawn[shown] = room >= wanted ? { kind: 'ring', radius: wanted } : room >= SHOWN_RING_SMALLEST ? { kind: 'ring', radius: Math.floor(room) } : spots[shown]?.behind ? { kind: 'pin', radius: SHOWN_PIN_RADIUS } : pinFor(spots[shown], SHOWN_PIN_RADIUS);
   }
   return drawn;
 }

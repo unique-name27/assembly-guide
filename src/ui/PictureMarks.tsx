@@ -21,7 +21,7 @@
  *
  * Numbers that would lie over each other (nine screws in a strip of picture) stand off their holes
  * on leaders, as close cable ends do (see spreadNumbers in engine/steps/marks.ts). In a strip of
- * picture (under 200 px tall, a small phone) the numbers are also drawn smaller (data-small, see
+ * picture (under 240 px tall, a small phone) the numbers are also drawn smaller (data-small, see
  * steps.css): nine of the usual size would cover most of a board that is 140 px wide there.
  *
  * The marks are for the eye only: everything they say is also in the step card as text, so they

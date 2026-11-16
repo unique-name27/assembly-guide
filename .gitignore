@@ -10,4 +10,4 @@ guides-private/
 # Converter scratch and caches.
 .cache/
 tools/spike/out/
-shots/
+/shots/

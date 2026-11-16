@@ -6,7 +6,9 @@
  * here and on the picture alike (see markSpots() in engine/steps/marks.ts). When the picture the
  * step opens with cannot show every numbered piece (a screw hole behind a bracket that is already
  * fitted), a line "In the picture" says which numbers stay behind a part and how their marks are
- * drawn; the description of the 3D view points at the same line.
+ * drawn; the description of the 3D view points at the same line. It stands directly under "You
+ * need", above the tool and the torque: it explains a mark that is on the picture from the moment
+ * the step comes on screen, so it is read before the facts that matter only once the work starts.
  *
  * The tool and the torque are one band of their own (`facts-key`). When the card is too short to
  * show it without scrolling, the band rests along the bottom edge of the card until the card is
@@ -40,24 +42,32 @@ export function StepFacts({ plan, file, n, behind = [] }: { plan: GuidePlan; fil
   // Only numbers this step really has (the list is the viewer's, for the step it has on show).
   const most = Math.max(0, ...planned.movers.map((mover) => mover.number));
   const hidden = behindWords(behind.filter((number) => number <= most));
-  const rest = !!step.way || sides.length > 0 || cables.length > 0 || ordered.length > 0 || hidden !== null;
+  const rest = !!step.way || sides.length > 0 || cables.length > 0 || ordered.length > 0;
   return (
     <>
-      {rows.length > 0 && (
+      {(rows.length > 0 || hidden !== null) && (
         <dl class="step-facts">
-          <div class="fact" data-fact="need">
-            <dt>You need</dt>
-            <dd>
-              <ul>
-                {rows.map((row) => (
-                  <li key={row.binding}>
-                    <span class="need-what">{row.unit ? `${row.qty} ${row.unit} of ${row.name}` : `${times(row.qty)} ${row.name}`}</span>
-                    {(row.pn || row.found) && <span class="soft"> {[row.pn, row.found].filter(Boolean).join(' · ')}</span>}
-                  </li>
-                ))}
-              </ul>
-            </dd>
-          </div>
+          {rows.length > 0 && (
+            <div class="fact" data-fact="need">
+              <dt>You need</dt>
+              <dd>
+                <ul>
+                  {rows.map((row) => (
+                    <li key={row.binding}>
+                      <span class="need-what">{row.unit ? `${row.qty} ${row.unit} of ${row.name}` : `${times(row.qty)} ${row.name}`}</span>
+                      {(row.pn || row.found) && <span class="soft"> {[row.pn, row.found].filter(Boolean).join(' · ')}</span>}
+                    </li>
+                  ))}
+                </ul>
+              </dd>
+            </div>
+          )}
+          {hidden !== null && (
+            <div class="fact" data-fact="behind">
+              <dt>In the picture</dt>
+              <dd id={BEHIND_ID}>{hidden}</dd>
+            </div>
+          )}
         </dl>
       )}
       {(tools.length > 0 || torques.length > 0) && (
@@ -145,12 +155,6 @@ export function StepFacts({ plan, file, n, behind = [] }: { plan: GuidePlan; fil
               <dd>{row.order}</dd>
             </div>
           ))}
-          {hidden !== null && (
-            <div class="fact" data-fact="behind">
-              <dt>In the picture</dt>
-              <dd id={BEHIND_ID}>{hidden}</dd>
-            </div>
-          )}
         </dl>
       )}
     </>

@@ -162,6 +162,16 @@ describe('the rings of several pieces', () => {
     ]);
   });
 
+  it('a pin for a piece whose middle is not on the piece (a cable, a bracket) stands on the spot the engine names; its ring stays round its middle', () => {
+    const cable = (radius: number): RingSpot => ({ x: 300, y: 300, radius, visible: true, pin: { x: 280, y: 322 } });
+    // Small enough to ring, with nothing near: a ring round its middle.
+    expect(ringsOf([cable(20)])).toEqual([{ kind: 'ring', radius: 20 + RING_GAP }]);
+    // Too wide to ring among other marks: a pin, on the piece.
+    expect(ringsOf([cable(60)])).toEqual([{ kind: 'pin', radius: PIN_RADIUS, x: 280, y: 322 }]);
+    // Its ring would cross a neighbour's: a pin, on the piece.
+    expect(ringsOf([cable(20), at(320, 300, 20)])[0]).toEqual({ kind: 'pin', radius: PIN_RADIUS, x: 280, y: 322 });
+  });
+
   it('gives one shape for each spot, in order, and nothing for none', () => {
     expect(ringsOf([])).toEqual([]);
     expect(ringsOf([at(1, 1, 200)])).toEqual([{ kind: 'pin', radius: PIN_RADIUS }]);

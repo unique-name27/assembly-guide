@@ -25,6 +25,7 @@ function fakeEngine() {
     selectPart: () => undefined,
     frameAll: () => undefined,
     stepSeenFrom: () => 'front',
+    stepBehind: () => [],
     steps: { play: () => undefined, pause: () => undefined, seek: () => undefined, show: () => undefined, leave: () => undefined, setHeld: () => undefined, state: () => ({ t: 0, playing: false, active: true }), settled: () => Promise.resolve() },
   };
 }

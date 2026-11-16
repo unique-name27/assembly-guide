@@ -148,7 +148,8 @@ export function numberState(number: number, pose: Pick<StepPose, 'current' | 'do
  */
 export function marksAt(spots: readonly MarkSpot[], pose: Pick<StepPose, 'current' | 'done'>, project: Project, covered?: Covered, area?: MarkArea): StepMark[] {
   const corner: Vec3 = [0, 0, 0];
-  // In a strip of picture the numbers are drawn smaller: nine of the usual size cover most of a board that is 140 px wide.
+  // In a strip of picture the numbers are drawn smaller: nine of the usual size cover most of a board that is 140 px wide,
+  // and on a board a little bigger than that (a picture 226 px tall) the ring of the one going in still meets its neighbour's.
   const small = !!area && area.bottom - area.top < MARK_SMALL_UNDER_PX;
   const marks = spots.map((spot): StepMark => {
     const where = project(spot.at);
@@ -187,8 +188,16 @@ export const NUMBER_WIDTH_PX = 26;
  * A picture under this many CSS pixels tall is a strip (the picture above the card on a small
  * phone). The numbers are drawn smaller there (see PictureMarks.tsx and steps.css): 20 px across
  * still to do, 22 going in, a plate 24 wide once in, each with a ring 1 px wide round it...
+ *
+ * Why 240 and not less: a number of the usual size is 27 px across with its ring, and the one going
+ * in 36 (30 and a ring of 3 px each side), so two of them need 31.5 px between their middles not
+ * to touch. In the picture of a 360 x 640 phone (226 px tall) the closest two screws of the
+ * stand-in's board are 31 px apart: at the usual size their rings met. The small ones, 24 and 22 px
+ * across with their rings, leave 8 px between them there.
  */
-export const MARK_SMALL_UNDER_PX = 200;
+export const MARK_SMALL_UNDER_PX = 240;
+/** The widest a number of the usual size is drawn across its middle with its ring, still to do and going in (see steps.css). */
+export const NUMBER_DRAWN_PX = { todo: 27, now: 36 } as const;
 /**
  * ...and stand at least this far apart, middle to middle: more than the widest of them is drawn in
  * any of its three states (26 px with its ring), so that no number touches another whichever of

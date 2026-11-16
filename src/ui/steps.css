@@ -1641,7 +1641,7 @@ html[data-steps='stacked'] .step-nav-row {
 }
 
 /*
- * In a strip of picture (under 200 px tall: the picture above the card on a small phone; see
+ * In a strip of picture (under 240 px tall: the picture above the card on a small phone; see
  * MARK_SMALL_UNDER_PX in engine/steps/marks.ts) the numbers are smaller: nine of the usual size
  * cover most of a board that is 140 px wide there, and lie over one another. Still to do 20 px
  * across, going in 22 with the heavier ring, in a plate 24 wide; with its ring none is wider than

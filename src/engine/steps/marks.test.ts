@@ -4,7 +4,7 @@ import { compileGuide } from '../../guide/compile';
 import { newStepPose, stepPoseAt } from '../../guide/pose';
 import { standin } from '../../guide/testfiles';
 import { kitGuide, kitParts } from '../../guide/testkit';
-import { COVERED_STRENGTH, ENDS_NEAR_PX, HERE_LEAST_PX, HERE_PAD_PX, LEADER_PX, MARK_SMALL_UNDER_PX, markSpots, marksAt, marksKey, mergeHere, NUMBER_SMALL_APART_PX, NUMBER_WIDTH_PX, numberState, spreadNumbers, standOff, type Project, type StepMark } from './marks';
+import { COVERED_STRENGTH, ENDS_NEAR_PX, HERE_LEAST_PX, HERE_PAD_PX, LEADER_PX, MARK_SMALL_UNDER_PX, markSpots, marksAt, marksKey, mergeHere, NUMBER_DRAWN_PX, NUMBER_SMALL_APART_PX, NUMBER_WIDTH_PX, numberState, spreadNumbers, standOff, type Project, type StepMark } from './marks';
 
 const parts = kitParts();
 const plan = compileGuide(kitGuide(), parts);
@@ -269,7 +269,7 @@ describe('numbers that are closer together than their own width', () => {
     for (let a = 0; a < numbers.length; a++) for (let b = a + 1; b < numbers.length; b++) expect(apart(numbers[a], numbers[b])).toBeGreaterThanOrEqual(NUMBER_WIDTH_PX - 0.5);
   });
 
-  describe('in a strip of picture (under 200 px tall, a small phone)', () => {
+  describe('in a strip of picture (under 240 px tall, a small phone)', () => {
     /** The widest a small number is drawn, in any of its three states, with its ring (see steps.css): a plate 24 px wide and a ring of 1 px. */
     const SMALL_WIDEST_PX = 26;
     const squeezed: Project = (point) => ({ x: 60 + point[0] / 20, y: 40 + point[1] / 20, visible: true });
@@ -281,9 +281,28 @@ describe('numbers that are closer together than their own width', () => {
       const inStrip = marksAt(markSpots(plan, step, parts), { current: 1, done: 0 }, squeezed, undefined, strip);
       expect(inStrip.filter((mark) => mark.kind === 'number').length).toBe(3);
       expect(inStrip.filter((mark) => mark.kind === 'number').every((mark) => mark.small === true)).toBe(true);
-      // A picture 200 px tall, and one whose size is not known, keep the usual numbers.
+      // A picture 240 px tall, and one whose size is not known, keep the usual numbers.
       for (const marks of [marksAt(markSpots(plan, step, parts), { current: 1, done: 0 }, squeezed, undefined, tall), marksAt(markSpots(plan, step, parts), { current: 1, done: 0 }, squeezed)]) expect(marks.some((mark) => mark.small !== undefined)).toBe(false);
       for (const id of ['cables', 'paste']) expect(marksAt(markSpots(plan, stepOf(id), parts), { current: 0, done: 0 }, squeezed, undefined, strip).some((mark) => mark.small !== undefined)).toBe(false);
+    });
+
+    it('the picture of a 360 x 640 phone (226 px tall) is such a strip: at the usual size the ring of the number going in met its neighbour 31 px away', () => {
+      // What was seen there: the numbers 1 (going in) and 4, their middles 31 px apart.
+      const APART_PX = 31;
+      const usual = (NUMBER_DRAWN_PX.now + NUMBER_DRAWN_PX.todo) / 2;
+      expect(usual).toBeGreaterThan(APART_PX);
+      const step = stepOf('fit-board');
+      const phone = { left: 0, top: 0, right: 360, bottom: 226 };
+      const numbers = marksAt(markSpots(plan, step, parts), { current: 1, done: 0 }, squeezed, undefined, phone).filter((mark) => mark.kind === 'number');
+      expect(numbers.length).toBe(3);
+      expect(numbers.every((mark) => mark.small === true)).toBe(true);
+      // The small ones are 24 px (going in) and 22 px across with their rings: room to spare at 31 px, and in every state (26 px at most).
+      expect(APART_PX - (24 + 22) / 2).toBeGreaterThanOrEqual(8);
+      expect(APART_PX).toBeGreaterThan(SMALL_WIDEST_PX);
+      // Every picture too short for two usual numbers 31 px apart is a strip; the first that is not is 240 px tall.
+      expect(MARK_SMALL_UNDER_PX).toBe(240);
+      expect(marksAt(markSpots(plan, step, parts), { current: 1, done: 0 }, squeezed, undefined, { ...phone, bottom: 239 }).some((mark) => mark.small === true)).toBe(true);
+      expect(marksAt(markSpots(plan, step, parts), { current: 1, done: 0 }, squeezed, undefined, { ...phone, bottom: 240 }).some((mark) => mark.small !== undefined)).toBe(false);
     });
 
     it('stand further apart than the widest of them is drawn, whichever is going in or already in', () => {

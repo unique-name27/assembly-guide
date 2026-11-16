@@ -42,7 +42,7 @@ const tell = (element: HTMLElement | SVGElement, name: string, value: string): v
 
 export function MarkRings({ engine, writer }: { engine: Engine; writer: Writer }) {
   const root = useRef<HTMLDivElement>(null);
-  const spots = useRef<{ id: string; spot: ScreenSpot; behind: boolean; onSpot?: boolean }[]>([]);
+  const spots = useRef<{ id: string; spot: ScreenSpot; behind: boolean; onSpot?: boolean; pin?: { x: number; y: number } }[]>([]);
   const numbers = writer.picture.numbers.value;
   const latestNumbers = useRef(numbers);
   latestNumbers.current = numbers;
@@ -62,7 +62,7 @@ export function MarkRings({ engine, writer }: { engine: Engine; writer: Writer }
     const shownAt = one ? listed.findIndex((entry) => entry.id === one.id) : -1;
     // A ring round each piece; a pin where the piece is too big to ring, where its ring would cross another mark, or on a spot of a piece whose middle is covered;
     // a small dashed mark on a piece that is behind another part; one mark with their count for pieces that stand closer together than a mark is wide (see rings.ts).
-    const shapes = ringsOf(listed.map((entry) => ({ ...entry.spot, behind: entry.behind, onSpot: entry.onSpot === true })), shownAt);
+    const shapes = ringsOf(listed.map((entry) => ({ ...entry.spot, behind: entry.behind, onSpot: entry.onSpot === true, ...(entry.pin ? { pin: entry.pin } : {}) })), shownAt);
     let pieces = 0;
     for (const slot of SLOTS) {
       const group = groups[slot];

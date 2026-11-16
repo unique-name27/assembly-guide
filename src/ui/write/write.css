@@ -948,7 +948,7 @@ html[data-preview='true'][data-steps='stacked'] .details {
   display: none;
 }
 
-/* What the keyboard is on, while that has been scrolled out of the card's view: one line above the three buttons, outside the scrolling card. */
+/* What the keyboard is on, while that has been scrolled out of the card's view: a line (two with a long name) above the three buttons, outside the scrolling card. */
 .w-keyon {
   margin: 0 0 5px;
   padding: 3px 6px;
@@ -957,9 +957,7 @@ html[data-preview='true'][data-steps='stacked'] .details {
   color: var(--ink);
   font-size: 0.8rem;
   line-height: 1.25;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
 }
 
 .w-keyon[hidden] {

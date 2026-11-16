@@ -34,7 +34,7 @@ export interface GuideHook {
   /** What going to several marked pieces last counted from each side it tried (the first is the author's own): the pieces in plain sight, the share of the free area filled by what stands in front, and which side was taken. */
   markSides(): { plain: number; front: number; chosen: boolean; whole: boolean; seen?: number; focus?: boolean }[];
   /** The share of the free area that parts standing in front of the framed ones filled from the closest place the camera may take, how many times further back it stood because of that (1: not at all), and the share from there. */
-  markStand(): { front: number; stoodBack: number; frontThen: number };
+  markStand(): { front: number; stoodBack: number; frontThen: number; plainThen: number; away: number };
   setView(name: ViewName): void;
   /** Shows the whole model from any angle: degrees round from straight in front (towards the viewer's right) and degrees above the floor. */
   lookFrom(turnDeg: number, tiltDeg: number): void;
@@ -461,7 +461,7 @@ export function installTestHook(engine: Engine | null, startError: unknown, guid
     show: (ids, pieces, focus) => engine?.frameParts(ids, pieces, focus),
     seenAt: (x, y) => engine?.seenAt(x, y) ?? null,
     markSides: () => engine?.markSides() ?? [],
-    markStand: () => engine?.markStand() ?? { front: 0, stoodBack: 1, frontThen: 0 },
+    markStand: () => engine?.markStand() ?? { front: 0, stoodBack: 1, frontThen: 0, plainThen: 0, away: 0 },
     setView: (name) => engine?.setView(name),
     lookFrom: (turnDeg, tiltDeg) => engine?.lookFrom(turnDeg, tiltDeg),
     nudge: (move) => engine?.nudgeView(move),

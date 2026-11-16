@@ -486,8 +486,10 @@ export function createWriter(deps: WriterDeps) {
     const also = forRow !== undefined && rowsOfCard(now, to).includes(forRow) ? rowMarks(forRow) : NO_MARKS;
     const see = also.ids.length > 0 ? [...marks.ids, ...also.ids] : marks.ids;
     // (By pieces: the camera takes the side from which most of them are in plain sight. When the keyboard is about
-    // to land on a row, that row's pieces are the ones counted: they are what the author is asked about.)
-    if (see.length > 0) picture.frame(see, also.ids.length > 0 ? also.pieces : marks.pieces);
+    // to land on a row, that row's pieces are the ones counted: they are what the author is asked about, and where
+    // no side shows one of them the parts in front of it are drawn faint while the row has the keyboard. For the
+    // parts of a whole card nothing is drawn faint.)
+    if (see.length > 0) picture.frame(see, also.ids.length > 0 ? also.pieces : marks.pieces, undefined, also.ids.length > 0);
     else picture.wide();
     if (speak) say(`${cardTitle(to)}. ${cardState(to)}.`);
   };

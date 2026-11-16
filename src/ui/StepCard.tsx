@@ -175,6 +175,8 @@ export function StepCard({ player, plan, file }: { player: Player; plan: GuidePl
   const shape = (stepSide.value ? 'side' : 'stacked') + (stepLow.value ? '-low' : '');
   /** What the card was last put at its start for: an arrival, the warning being pointed at, or a window of another size. */
   const startedFor = useRef('');
+  /** The room the panel was told this step needs (--panel-need), and the visit it was measured for: a step, an arrival, a window, a layout. */
+  const roomFor = useRef({ visit: '', need: 0 });
 
   const arrivals = player.arrivals.value;
   // Where the card starts and whether the band may rest at its foot: measured on the card as it is drawn.
@@ -204,8 +206,15 @@ export function StepCard({ player, plan, file }: { player: Player; plan: GuidePl
       // A step with a warning and a tool or a torque: the cautions in view too, when the picture still keeps its fair share.
       const calloutsBottom = callouts ? callouts.offsetTop + callouts.offsetHeight : warningsBottom;
       const withCautions = others + Math.max(calloutsBottom, warningsBottom) + under + 1;
-      const need = panel.dataset.tall === 'true' && withCautions <= window.innerHeight * (1 - FAIR_PICTURE) ? withCautions : must;
-      panel.style.setProperty('--panel-need', `${Math.ceil(need)}px`);
+      const measured = Math.ceil(panel.dataset.tall === 'true' && withCautions <= window.innerHeight * (1 - FAIR_PICTURE) ? withCautions : must);
+      // The room a step was given when it came on screen is kept until the step is left (or the window changes): a
+      // warning that has just been confirmed is a few pixels shorter, and a panel that shrank by them would hand the
+      // picture a new free area, for which the place the step is seen from is chosen again. The picture would then
+      // jump to another place the moment "I have read this" is pressed, before anything moves. The card keeps the room.
+      const visit = `${n}|${arrivals}|${size.width}x${size.height}|${shape}`;
+      const need = roomFor.current.visit === visit ? Math.max(roomFor.current.need, measured) : measured;
+      roomFor.current = { visit, need };
+      panel.style.setProperty('--panel-need', `${need}px`);
     }
     const start = cardStart({ room: card.clientHeight, warningsTop, warningsBottom, band: bandHeight, gap: BAND_GAP, air: parseFloat(getComputedStyle(card).paddingTop) || 0, titleBottom, hasWarning: warnings.length > 0 });
     // Set on the card at once, not only through the next draw: what follows in this same pass

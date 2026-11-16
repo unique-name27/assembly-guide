@@ -70,6 +70,22 @@ export function behindWords(numbers: readonly number[]): string | null {
   return `Numbers ${sorted.slice(0, -1).join(', ')} and ${last} are behind other parts. Their marks are fainter, with a dashed edge.`;
 }
 
+/**
+ * What is said on arriving at a step, whole: the step's own sentence, then (for a step shown from
+ * the rear) that left and right are the other way round in the picture, then the card's line about
+ * numbers that stay behind a part, led by the name the card gives it ("In the picture"). The last
+ * is known only once the picture has its place (see the player: it waits for that).
+ */
+export function arrivalWords(words: string, rear: boolean, behind: readonly number[]): string {
+  const hidden = behindWords(behind);
+  return [words, ...(rear ? [SEEN_FROM_REAR_SENTENCE] : []), ...(hidden === null ? [] : [`In the picture: ${hidden}`])].join(' ');
+}
+
+/** True when step `n` has numbered pieces: only such a step can have numbers that stay behind a part. */
+export function hasNumbers(plan: GuidePlan, n: number): boolean {
+  return (plan.steps[n]?.movers ?? []).some((mover) => mover.number > 0);
+}
+
 export const inPlaceSentence = (n: number): string => `Step ${n + 1} is in place.`;
 /** Said when the pieces of a step are put back where they start without a move being played (reduced motion: "Show out"). */
 export const shownOutSentence = (n: number): string => `Step ${n + 1} is shown with its parts out.`;

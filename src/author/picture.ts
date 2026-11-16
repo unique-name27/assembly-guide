@@ -36,7 +36,7 @@ export interface PictureEngine {
   selected(): string | null;
   markParts?(ids: readonly string[] | null, pieces?: readonly (readonly string[])[]): void;
   marked?(): string[];
-  frameParts?(ids: readonly string[], pieces?: readonly (readonly string[])[], focus?: number): void;
+  frameParts?(ids: readonly string[], pieces?: readonly (readonly string[])[], focus?: number, faint?: boolean): void;
   /** Tells where the marked pieces are on the picture, which of them are behind another part, and for which of those the parts in front are drawn faint; only `markSpots` is listened to. */
   on?(type: 'markSpots', listener: (spots: readonly { id: string; behind: boolean; faint?: boolean }[]) => void): () => void;
   frameAll?(): void;
@@ -82,8 +82,9 @@ export interface Picture {
   /**
    * Brings these parts into view; what is marked stays as it is. `pieces`: the part ids of each piece, so that the side is taken from which most pieces are in sight.
    * `focus`: the piece on show, by its place in `pieces`: while it is in sight from where the row is held, the camera stays.
+   * `faint` false: the parts in front of pieces that stay behind are not drawn faint (a whole card's parts; faint parts are for the row the author is on).
    */
-  frame(ids: readonly string[], pieces?: readonly (readonly string[])[], focus?: number): void;
+  frame(ids: readonly string[], pieces?: readonly (readonly string[])[], focus?: number, faint?: boolean): void;
   one(id: string): void;
   /** Back to the whole model, as it stands now. */
   wide(): void;
@@ -196,9 +197,10 @@ export function createPicture(engine: PictureEngine, describe: (facts: MarkFacts
       }
       selectFirst(ids);
     },
-    frame(ids, pieces, focus) {
+    frame(ids, pieces, focus, faint) {
       if (ids.length === 0) return;
       if (!whole) selectFirst(ids);
+      else if (faint === false) engine.frameParts?.(ids, pieces, focus, false);
       else if (focus === undefined) engine.frameParts?.(ids, pieces);
       else engine.frameParts?.(ids, pieces, focus);
     },

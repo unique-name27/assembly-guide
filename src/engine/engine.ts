@@ -109,9 +109,10 @@ export interface EngineEvents {
    * Where the marks of "Write the steps" go, one for each marked piece. `behind`: the piece is
    * behind another part as the camera sees it. `onSpot`: its middle is covered but enough of it is
    * in sight, and the mark stands on a spot of the piece that is. `faint`: the piece is behind,
-   * and the parts in front of it are drawn faint.
+   * and the parts in front of it are drawn faint. `pin`: the middle of the piece is not on the
+   * piece (a cable, a bracket); a pin for it stands here, on a spot of it that is in sight.
    */
-  markSpots: { id: string; spot: ScreenSpot; behind: boolean; onSpot: boolean; faint: boolean }[];
+  markSpots: { id: string; spot: ScreenSpot; behind: boolean; onSpot: boolean; faint: boolean; pin?: { x: number; y: number } }[];
   /** The blow-up amount changed, or it started or stopped moving by itself. */
   explode: ExplodeState;
   /** The browser took the 3D context away (lost: true) or gave it back (lost: false). */
@@ -305,8 +306,11 @@ export interface Engine {
    * `focus`: the piece on show ("Previous part", "Next part"), by its place in `pieces`. While the
    * camera still holds these pieces and that one is in plain sight in the free area, it does not
    * move at all; else a side that shows that piece comes first.
+   *
+   * `faint` false: nothing is drawn faint for pieces that stay behind (on arriving at a card,
+   * where the parts of all its rows are marked: faint parts are for the row the author is on).
    */
-  frameParts(ids: readonly string[], pieces?: readonly (readonly string[])[], focus?: number): void;
+  frameParts(ids: readonly string[], pieces?: readonly (readonly string[])[], focus?: number, faint?: boolean): void;
   /** For checks: the id of the part the camera sees first at a point of the canvas (CSS pixels), or null where it sees none. */
   seenAt(x: number, y: number): string | null;
   /**
@@ -315,8 +319,12 @@ export interface Engine {
    * counts the pieces whose middle is in sight (never more than the whole count), and `front` is not measured (-1).
    */
   markSides(): { plain: number; front: number; chosen: boolean; whole: boolean; seen?: number; focus?: boolean }[];
-  /** For checks: the share of the free area that parts standing in front of the framed ones filled from the closest place frameParts last allowed, how many times further back it stood because of that (1: not at all), and the share from there. */
-  markStand(): { front: number; stoodBack: number; frontThen: number };
+  /**
+   * For checks: the share of the free area that parts standing in front of the framed ones filled from the closest place frameParts last allowed, how many
+   * times further back it stood because of that (1: not at all), and the share from there; how many of the counted pieces are in plain sight from there
+   * (`plainThen`: the count the marks are then drawn by), and how far from what it looks at the camera then stands (`away`, millimetres).
+   */
+  markStand(): { front: number; stoodBack: number; frontThen: number; plainThen: number; away: number };
   /**
    * Hands every click on a part to `taker` first (null puts things back). When it answers true the
    * click is used up: nothing is selected and the camera stays. For "Pick it in the picture" in
@@ -626,6 +634,9 @@ const MARK_BEHIND_AFTER_MS = 160;
  * them get through (its mark then goes on one of those spots), and behind other parts otherwise.
  */
 const MARK_BIG_POINTS = 6;
+/** A mark stands on a spot of a piece only where the piece is also what is seen this many pixels to every side of the spot, looked for up to this far (millimetres) behind the spot's own depth. */
+const MARK_SPOT_CLEAR_PX = 1;
+const MARK_SPOT_DEEPER = 4;
 const MARK_BIG_SEEN = 0.34;
 /** A line of sight to the middle of a marked piece ends this far (millimetres) before the piece itself: what touches it there is not in front of it. */
 const MARK_BEHIND_SHORT = 0.05;
@@ -892,6 +903,8 @@ export function createEngine(canvas: HTMLCanvasElement, options: EngineOptions =
 
   let amount = 0;
   let run: { from: number; to: number; startMs: number; ms: number; show: boolean } | null = null;
+  /** Sends the camera to the marked parts again as it was last asked to, once the blow-up that is playing has ended; null when it was asked while nothing moved. */
+  let markAgain: (() => void) | null = null;
   let autoplay: AutoplayState = 'none';
   let autoplayTimer = 0;
   let autoplayReadyAt: number | null = null;
@@ -956,6 +969,7 @@ export function createEngine(canvas: HTMLCanvasElement, options: EngineOptions =
     stopWaitingForView = null;
     const wasShow = autoplay === 'waiting' || (run?.show ?? false);
     run = null;
+    markAgain = null;
     if (wasShow) autoplay = 'stopped';
   };
 
@@ -970,6 +984,10 @@ export function createEngine(canvas: HTMLCanvasElement, options: EngineOptions =
         autoplay = 'finished';
         autoplayEndedAt = performance.now();
       }
+      // The camera went to marked parts while they were still moving: now that they stand, it goes to them again (see frameParts).
+      const again = markAgain;
+      markAgain = null;
+      if (again && markedParts.length > 0 && rig.framedSubject() === MARKED_SUBJECT) again();
     }
     emitExplode();
     return run !== null;
@@ -1163,6 +1181,7 @@ export function createEngine(canvas: HTMLCanvasElement, options: EngineOptions =
   let ringBoxesAt = -1;
   let lastRings = '';
   const ringCentre = new Vector3();
+  const ringSpot = new Vector3();
   const ringBox = new Box3();
   const ringSize = new Vector3();
   const ringForward = new Vector3();
@@ -1217,9 +1236,10 @@ export function createEngine(canvas: HTMLCanvasElement, options: EngineOptions =
   const behindBox = new Box3();
   const behindOne = new Box3();
   const behindMiddle = new Vector3();
-  const behindSpot = new Vector3();
   /** The parts a line of sight met, and how far off (see lineStopped). */
   const stoppers: { part: number; distance: number }[] = [];
+  /** Whether the line of sight lineStopped() last looked along met the piece itself before it reached its target (false: the target is in a hollow of the piece, or beside it). */
+  let lineMetOwn = false;
   /**
    * True when a line of sight from `eye` to `target` (points of the world) meets a part that is
    * drawn, on its real surface, before it meets the piece that is being looked at (the parts
@@ -1258,25 +1278,62 @@ export function createEngine(canvas: HTMLCanvasElement, options: EngineOptions =
       }
     }
     if (into) for (const each of stoppers) if (each.distance < own - MARK_BEHIND_SHORT) into.add(each.part);
+    lineMetOwn = own < reach - 1e-6;
     return other < own - MARK_BEHIND_SHORT;
+  };
+  const spotWay = new Vector3();
+  const spotRight = new Vector3();
+  const spotUp = new Vector3();
+  const spotAim = new Vector3();
+  /**
+   * True when a mark can stand on `point`, a spot of the surface of the piece that is being looked
+   * at (the parts flagged in ownFlags): the piece is the first thing a line of sight meets one
+   * pixel to the left of it, to the right, above and below. A spot on the very outline of the
+   * piece, or one seen through a gap of a part in front, is none: the mark's place is rounded to
+   * a tenth of a pixel, and would then stand on the other part.
+   */
+  const spotHolds = (eye: Vector3, point: Vector3, friends: Uint8Array | null): boolean => {
+    spotWay.copy(point).sub(eye);
+    const reach = spotWay.length();
+    if (reach < 1e-6) return false;
+    spotWay.divideScalar(reach);
+    const perMm = spanAtDistance(1, reach, stage.camera.fov, stage.size().height);
+    if (!(perMm > 0) || !Number.isFinite(perMm)) return true;
+    const step = MARK_SPOT_CLEAR_PX / perMm;
+    spotRight.set(0, 1, 0).cross(spotWay);
+    if (spotRight.lengthSq() < 1e-8) spotRight.set(1, 0, 0);
+    spotRight.normalize();
+    spotUp.crossVectors(spotWay, spotRight);
+    for (let side = 0; side < 4; side++) {
+      // (A little beyond the spot's own depth: beside it the surface of a round piece lies further off.)
+      spotAim.copy(point).addScaledVector(side < 2 ? spotRight : spotUp, side % 2 === 0 ? step : -step).addScaledVector(spotWay, MARK_SPOT_DEEPER);
+      if (lineStopped(eye, spotAim, friends) || !lineMetOwn) return false;
+    }
+    return true;
   };
   /** A piece as the camera sees it: its middle is in sight; or its middle is covered but enough of it is in sight; or it is behind other parts. */
   const IN_SIGHT = 0;
   const ON_A_SPOT = 1;
   const BEHIND = 2;
+  /** In sight, and the middle of its box is not on the piece (a cable, a bracket, a tub): a ring goes round it as for any piece, but a pin would stand on whatever is seen through it. */
+  const IN_SIGHT_HOLLOW = 3;
   /**
    * How a piece (the parts `group`) is seen from `eye` (a point of the world). ONE rule, whatever
    * the size of the piece and wherever it is asked from: the marks are drawn by it, and the camera
    * chooses its side by it (see frameParts).
    *
    * Its middle is in sight (IN_SIGHT): the mark goes there. A piece whose middle is hollow (a
-   * tub) is asked about that middle: what stands inside it is not in front of it.
+   * tub) is asked about that middle: what stands inside it is not in front of it. When `spot` is
+   * asked for and the line of sight to the middle does not meet the piece at all
+   * (IN_SIGHT_HOLLOW), `spot` gets how far from the middle the nearest spot of its surface is that
+   * is in sight: a pin for this piece goes there, on the piece, not on what is seen through it.
    *
    * Its middle is covered (a board with a cover over it, a screw whose shank is behind an edge):
    * lines of sight go to a few spots on its surface (of its first, middle and last part when it
-   * has more than three). When at least MARK_BIG_SEEN of them get through (ON_A_SPOT), the piece is
-   * in sight and the mark goes on the one of those spots that is nearest to its middle: `spot`
-   * gets how far that is from the middle. A mark on the middle would sit on the part in front.
+   * has more than three). When at least MARK_BIG_SEEN of them get through and a mark can stand on
+   * one of those (see spotHolds), the piece is in sight (ON_A_SPOT) and the mark goes on the
+   * nearest such spot to its middle: `spot` gets how far that is from the middle. A mark on the
+   * middle would sit on the part in front.
    *
    * Else it is behind other parts (BEHIND). `inFront` then gets the parts that cover its middle.
    *
@@ -1296,33 +1353,33 @@ export function createEngine(canvas: HTMLCanvasElement, options: EngineOptions =
     if (ownFlags.length !== count) ownFlags = new Uint8Array(count);
     for (const index of group) ownFlags[index] = 1;
     let state = IN_SIGHT;
-    if (lineStopped(eye, behindMiddle, friends)) {
-      state = BEHIND;
-      if (!quick) {
-        const parts = group.length <= MARK_SIGHT_PARTS ? group : [group[0] ?? -1, group[Math.floor(group.length / 2)] ?? -1, group[group.length - 1] ?? -1];
-        let tried = 0;
-        let through = 0;
-        let nearest = Infinity;
-        for (const index of parts) {
-          if (!store.isVisible(index)) continue;
-          for (const point of store.samplePoints(index, MARK_BIG_POINTS)) {
-            tried += 1;
-            point.applyMatrix4(stage.modelRoot.matrixWorld);
-            if (lineStopped(eye, point, friends)) continue;
-            through += 1;
-            const off = point.distanceToSquared(behindMiddle);
-            if (off < nearest) {
-              nearest = off;
-              behindSpot.copy(point);
-            }
-          }
+    const stopped = lineStopped(eye, behindMiddle, friends);
+    const hollow = !stopped && !lineMetOwn;
+    if (!quick && (stopped || (hollow && spot !== null))) {
+      // The spots of its surface that are in sight, nearest to its middle first.
+      const parts = group.length <= MARK_SIGHT_PARTS ? group : [group[0] ?? -1, group[Math.floor(group.length / 2)] ?? -1, group[group.length - 1] ?? -1];
+      let tried = 0;
+      const through: { point: Vector3; off: number }[] = [];
+      for (const index of parts) {
+        if (!store.isVisible(index)) continue;
+        for (const point of store.samplePoints(index, MARK_BIG_POINTS)) {
+          tried += 1;
+          point.applyMatrix4(stage.modelRoot.matrixWorld);
+          if (!lineStopped(eye, point, friends)) through.push({ point, off: point.distanceToSquared(behindMiddle) });
         }
-        if (tried > 0 && through / tried >= MARK_BIG_SEEN) {
-          state = ON_A_SPOT;
-          spot?.copy(behindSpot).sub(behindMiddle);
-        } else if (inFront) lineStopped(eye, behindMiddle, friends, inFront);
       }
-    }
+      through.sort((a, b) => a.off - b.off);
+      // The first of them a mark can stand on: the piece is what is seen there, and a pixel to every side of it (see spotHolds).
+      const place = stopped && !(tried > 0 && through.length / tried >= MARK_BIG_SEEN) ? undefined : through.find((each) => spotHolds(eye, each.point, friends));
+      if (place) {
+        state = stopped ? ON_A_SPOT : IN_SIGHT_HOLLOW;
+        spot?.copy(place.point).sub(behindMiddle);
+      } else if (stopped) {
+        // Too little of it is in sight, or what is in sight is seen through the gaps of a part in front (a grille): behind other parts.
+        state = BEHIND;
+        if (inFront) lineStopped(eye, behindMiddle, friends, inFront);
+      }
+    } else if (stopped) state = BEHIND;
     for (const index of group) ownFlags[index] = 0;
     return state;
   };
@@ -1371,12 +1428,13 @@ export function createEngine(canvas: HTMLCanvasElement, options: EngineOptions =
     markBehindView = key;
     stage.modelRoot.updateMatrixWorld(true);
     const many = Math.min(markedRings.length, MARK_SPOTS);
-    // The parts in front are drawn faint only for the pieces the camera went to and could find no side for.
-    const inFront = markFadeKey !== '' && markFadeKey === piecesKey(markedRings) ? new Set<number>() : null;
+    // The parts in front are drawn faint only for the pieces the camera went to and could find no side for, and
+    // only while it holds the place it took for them: a view the author has turned by hand is left as it is.
+    const inFront = markFadeKey !== '' && markFadeKey === piecesKey(markedRings) && rig.framedSubject() === MARKED_SUBJECT ? new Set<number>() : null;
     for (let i = 0; i < many; i++) {
       const state = pieceSight(markedRings[i] ?? [], position, guide.styler.state.marked ?? null, markSpotAt, inFront);
       markState[i] = state;
-      if (state === ON_A_SPOT) markSpotAt.toArray(markSpotOff, i * 3);
+      if (state === ON_A_SPOT || state === IN_SIGHT_HOLLOW) markSpotAt.toArray(markSpotOff, i * 3);
     }
     markFaint = inFront !== null && inFront.size > 0;
     setMarkGhosts(inFront ?? new Set());
@@ -1418,7 +1476,7 @@ export function createEngine(canvas: HTMLCanvasElement, options: EngineOptions =
   /** Where frameParts() last sent the camera: for which pieces (see piecesKey), from which side, how many times further back than the closest place allowed, and to where. */
   let lastMark: { key: string; direction: Vector3; back: number; position: Vector3 } | null = null;
   /** How much of the free area was filled by what stands in front from the closest place frameParts() last allowed, how many times further back it then stood, and how much is filled from there (see markStand). */
-  let lastStand = { front: 0, stoodBack: 1, frontThen: 0 };
+  let lastStand = { front: 0, stoodBack: 1, frontThen: 0, plainThen: 0, away: 0 };
   const frontAim = new Vector3();
   /**
    * The share of the free area, as `lens` sees it, in which the first thing seen is a part that
@@ -1463,7 +1521,7 @@ export function createEngine(canvas: HTMLCanvasElement, options: EngineOptions =
     const camera = stage.camera;
     camera.updateMatrixWorld();
     camera.getWorldDirection(ringForward);
-    const rings: { id: string; spot: ScreenSpot; behind: boolean; onSpot: boolean; faint: boolean }[] = [];
+    const rings: { id: string; spot: ScreenSpot; behind: boolean; onSpot: boolean; faint: boolean; pin?: { x: number; y: number } }[] = [];
     let key = '';
     const many = Math.min(markedRings.length, MARK_SPOTS);
     for (let i = 0; i < many; i++) {
@@ -1486,6 +1544,12 @@ export function createEngine(canvas: HTMLCanvasElement, options: EngineOptions =
       const across = ringBox.getSize(ringSize).length();
       // A piece whose middle is covered and that is in sight all the same: the mark goes on the spot of it that was found in sight.
       const onSpot = markState[i] === ON_A_SPOT;
+      // A piece whose middle is not on the piece itself: where a pin for it stands (a ring goes round its middle all the same).
+      let pin: { x: number; y: number } | undefined;
+      if (markState[i] === IN_SIGHT_HOLLOW) {
+        ringSpot.set(ringCentre.x + (markSpotOff[i * 3] ?? 0), ringCentre.y + (markSpotOff[i * 3 + 1] ?? 0), ringCentre.z + (markSpotOff[i * 3 + 2] ?? 0)).project(camera);
+        pin = { x: ((ringSpot.x + 1) / 2) * width, y: ((1 - ringSpot.y) / 2) * height };
+      }
       if (onSpot) ringCentre.set(ringCentre.x + (markSpotOff[i * 3] ?? 0), ringCentre.y + (markSpotOff[i * 3 + 1] ?? 0), ringCentre.z + (markSpotOff[i * 3 + 2] ?? 0));
       const depth = ringSize.copy(ringCentre).sub(camera.position).dot(ringForward);
       ringCentre.project(camera);
@@ -1495,8 +1559,8 @@ export function createEngine(canvas: HTMLCanvasElement, options: EngineOptions =
       const radius = visible ? (spanAtDistance(across, depth, camera.fov, height) / 2) * MARK_BOX_SHARE : 0;
       const behind = visible && markState[i] === BEHIND;
       const faint = behind && markFaint;
-      rings.push({ id, spot: { x, y, radius, visible }, behind, onSpot: visible && onSpot, faint });
-      key += `${index}:${x.toFixed(1)},${y.toFixed(1)},${radius.toFixed(1)},${visible},${behind},${onSpot},${faint};`;
+      rings.push({ id, spot: { x, y, radius, visible }, behind, onSpot: visible && onSpot, faint, ...(pin && visible ? { pin } : {}) });
+      key += `${index}:${x.toFixed(1)},${y.toFixed(1)},${radius.toFixed(1)},${visible},${behind},${onSpot},${faint},${pin ? `${pin.x.toFixed(1)},${pin.y.toFixed(1)}` : ''};`;
     }
     if (key === lastRings) return;
     lastRings = key;
@@ -3633,9 +3697,16 @@ export function createEngine(canvas: HTMLCanvasElement, options: EngineOptions =
 
     marked: () => (guide ? markedParts.map((index) => guide?.parts.parts[index]?.id ?? '').filter((id) => id !== '') : []),
 
-    frameParts(ids, pieces, focus) {
+    frameParts: function frameMarked(ids, pieces, focus, faint = true) {
       stage.wake();
       if (!guide || building) return;
+      // The blow-up is still playing by itself (the mode has just opened): the parts are on their way, and what is
+      // counted now is counted for places they are leaving. The camera goes to them now, and once more when they have arrived.
+      if (run !== null) {
+        const sameIds = [...ids];
+        const samePieces = pieces?.map((piece) => [...piece]);
+        markAgain = () => frameMarked(sameIds, samePieces, focus, faint);
+      } else markAgain = null;
       const model = guide;
       const box = new Box3();
       const one = new Box3();
@@ -3748,7 +3819,8 @@ export function createEngine(canvas: HTMLCanvasElement, options: EngineOptions =
       // keeps the side and the distance the row was shown from.
       const holding = onShow !== undefined && lastMark !== null && lastMark.key === key && rig.framedSubject() === MARKED_SUBJECT ? lastMark : null;
       if (holding && onShow) {
-        if (pieceSight(onShow, holding.position, pieceFlags) !== BEHIND) {
+        // (From where the camera is going, or, once it is there, from where it really stands: the free area may have changed since.)
+        if (pieceSight(onShow, rig.flying() && markFlyTo ? holding.position : stage.camera.position, pieceFlags) !== BEHIND) {
           lastSides = [{ plain: -1, front: -1, chosen: true, whole: false, focus: true }];
           markBehindView = '';
           lookBehindMarks(true);
@@ -3830,13 +3902,15 @@ export function createEngine(canvas: HTMLCanvasElement, options: EngineOptions =
           plainThen = further[at]?.plain ?? taken.plain;
         } else back = 1;
       }
-      lastStand = { front: here, stoodBack: back, frontThen };
+      lastStand = { front: here, stoodBack: back, frontThen, plainThen, away: place.framing.position.distanceTo(place.framing.target) };
       lastSides = tried.map((each, at) => ({ ...each, chosen: at === chosen, whole: whole[at] ?? false }));
       framedFlags.fill(0);
       pieceFlags.fill(0);
-      // Where no side shows every piece, the parts in front of the ones that stay behind are drawn
-      // faint for as long as these pieces are the marked ones (see lookBehindMarks).
-      markFadeKey = plainThen < total ? key : '';
+      // The camera has gone to these pieces, to the side that shows the most of them. The ones that
+      // stay behind other parts from there are shown by no side: the parts in front of them are
+      // drawn faint for as long as these pieces are the marked ones and the camera holds this place
+      // (see lookBehindMarks). Not when the caller asked for none of that (`faint`).
+      markFadeKey = faint ? key : '';
       const landed = rig.frameBox(box, place.options);
       // How the marked pieces are seen is looked at for the place the camera is going to, now.
       markFlyTo = landed ? landed.position.clone() : null;
@@ -3902,6 +3976,9 @@ export function createEngine(canvas: HTMLCanvasElement, options: EngineOptions =
       }
       const was = rig.insets();
       rig.setInsets(insets, ms, lastingArea);
+      // The free area changed while the camera holds marked parts: the rig frames them again for it, from the same side.
+      // Where it then stands is not where frameParts sent it, so how the marked pieces are seen is looked at where the camera really is.
+      if ((was.left !== insets.left || was.top !== insets.top || was.right !== insets.right || was.bottom !== insets.bottom) && rig.framedSubject() === MARKED_SUBJECT) markFlyTo = null;
       // The free area changed while the camera holds the selected part: is a second part still in the picture?
       if (was.left !== insets.left || was.top !== insets.top || was.right !== insets.right || was.bottom !== insets.bottom) keepLandmark();
       // The corner a step is seen from suits the shape of the free area. When that shape changes

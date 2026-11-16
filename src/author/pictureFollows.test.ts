@@ -32,6 +32,8 @@ function rig() {
   const framedPieces: (number | null)[] = [];
   /** Which piece the camera was told is the one on show each time (counted from 0; null: none). */
   const framedFocus: (number | null)[] = [];
+  /** Whether the camera was told it may draw the parts in front of hidden pieces faint, each time. */
+  const framedFaint: boolean[] = [];
   /** Who is told where the marks are and which are behind another part (the picture listens). */
   let spotsHeard: ((spots: readonly { id: string; behind: boolean; faint?: boolean }[]) => void) | null = null;
   const state = signal<{ mode: 'look' | 'build'; showing: number }>({ mode: 'look', showing: 0 });
@@ -49,10 +51,11 @@ function rig() {
         calls.push(`mark ${marked.length}`);
       },
       marked: () => [...marked],
-      frameParts: (ids: readonly string[], pieces?: readonly (readonly string[])[], focus?: number) => {
+      frameParts: (ids: readonly string[], pieces?: readonly (readonly string[])[], focus?: number, faint?: boolean) => {
         framed.push([...ids]);
         framedPieces.push(pieces ? pieces.length : null);
         framedFocus.push(focus ?? null);
+        framedFaint.push(faint !== false);
         calls.push(`frame ${ids.length}`);
       },
       frameAll: () => void calls.push('frame all'),
@@ -80,7 +83,7 @@ function rig() {
   const tellBehind = (behind: readonly string[]): void => spotsHeard?.(rings.slice(0, 24).map((ring) => ({ id: ring[0] ?? '', behind: behind.includes(ring[0] ?? '') })));
   /** The same, with the parts in front of those pieces drawn faint. */
   const tellFaint = (behind: readonly string[]): void => spotsHeard?.(rings.slice(0, 24).map((ring) => ({ id: ring[0] ?? '', behind: behind.includes(ring[0] ?? ''), faint: behind.includes(ring[0] ?? '') })));
-  return { writer, since, framed, framedPieces, framedFocus, marked: () => [...marked], rings: () => rings.map((ring) => [...ring]), tellBehind, tellFaint };
+  return { writer, since, framed, framedPieces, framedFocus, framedFaint, marked: () => [...marked], rings: () => rings.map((ring) => [...ring]), tellBehind, tellFaint };
 }
 
 async function opened(name: string) {
@@ -288,13 +291,22 @@ describe('marked pieces that are behind other parts', () => {
   });
 
   it('the camera is told the pieces of what it goes to: the whole row for "Show in the picture", and for "Next part" the whole row with the piece on show', async () => {
-    const { writer, framedPieces, framedFocus } = await opened('steps-clean.csv');
+    const { writer, framedPieces, framedFocus, framedFaint } = await opened('steps-clean.csv');
     const draft = writer.draft.peek();
     if (!draft) throw new Error('no draft');
     const gpu = draft.rows.find((row) => row.name === 'GPU module');
     if (!gpu) throw new Error('no GPU module row');
-    writer.go(draft.steps.findIndex((step) => step.rows.includes(gpu.key)) + 1);
+    const card = draft.steps.findIndex((step) => step.rows.includes(gpu.key)) + 1;
+    // Arriving on a card (the parts of all its rows): nothing may be drawn faint for pieces that stay hidden.
+    writer.go(card);
+    expect(framedFaint.at(-1)).toBe(false);
+    // Arriving for a row (the keyboard is about to land on it), and "Show in the picture" on a row: the parts in front of a piece no side shows may be drawn faint.
+    writer.go(0);
+    writer.goToRow(gpu.key);
+    expect(framedPieces.at(-1)).toBe(8);
+    expect(framedFaint.at(-1)).toBe(true);
     writer.showRow(gpu.key, 0);
+    expect(framedFaint.at(-1)).toBe(true);
     expect(framedPieces.at(-1)).toBe(8);
     writer.showRow(gpu.key, 1, true);
     expect(framedPieces.at(-1)).toBe(8);

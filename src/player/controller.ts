@@ -14,7 +14,7 @@ import { onMotionChange, reducedMotion, setPageReducedMotion } from '../engine/m
 import type { GuidePlan } from '../guide/compile';
 import { parseRoute, routeHash, type StepRef } from '../route';
 import type { PartsFile } from '../schema/parts';
-import { SEEN_FROM_REAR_SENTENCE } from './announce';
+import { arrivalWords, hasNumbers } from './announce';
 import { CARD_ID, focusStep, keyboardLost, keyboardPlaced, watchKeyboard } from './keyboard';
 import { initialState, reduce, resolveStepRef, type Command, type PlayerEvent, type PlayerState } from './reduce';
 import { stepLink } from './shareLink';
@@ -26,11 +26,15 @@ export const WARNING_HEADING_CLASS = 'callout-heading';
 
 /** How long settled() gives the page to draw its panels and tell the camera, when the browser is not drawing frames (a hidden tab). */
 const PAGE_DRAWN_LIMIT_MS = 250;
+/** How many times a step's sentence waits for the page to be drawn again while the numbers behind a part are still changing. */
+const ARRIVAL_ROUNDS = 4;
 /** Settles once the page has been drawn: its panels are measured, and the camera has been told where they are. */
 const pageDrawn = (): Promise<void> =>
   new Promise((done) => {
     let frames = 3;
     const limit = window.setTimeout(done, PAGE_DRAWN_LIMIT_MS);
+    // (Where nothing draws frames at all, the limit alone ends the wait.)
+    if (typeof requestAnimationFrame !== 'function') return;
     const next = () => {
       frames -= 1;
       if (frames > 0) {
@@ -160,10 +164,51 @@ export function createPlayer({ engine, local = browserLocal(), session = browser
   // The page's own "Reduce motion" adds to the system setting, from the first frame.
   setPageReducedMotion(settings.peek().reduceMotion);
 
-  const say = (text: string) => {
+  const sayNow = (text: string) => {
     log.push(text);
     // The same sentence twice in a row is still read twice: the second differs by a space that is not shown.
     spoken.value = spoken.peek() === text ? `${text} ` : text;
+  };
+
+  /**
+   * The sentence of a step with numbered pieces that has just come on screen, held back until the
+   * picture has its place: which numbers stay behind a part (the card's line "In the picture") is
+   * known only once the card is drawn, the panels are measured and the camera is told where they
+   * are, and the sentence ends with that line. A few frames, never a fixed time; it is said at once
+   * when anything else is about to be said, so nothing is ever said out of order or left unsaid.
+   */
+  let arriving: { words: string; n: number; rear: boolean; changed: boolean } | null = null;
+  /** Rises with every arrival that is held back: a wait that belongs to an earlier one gives up. */
+  let arrivingRound = 0;
+  const sayArrival = () => {
+    const held = arriving;
+    if (!held) return;
+    arriving = null;
+    const current = state.peek();
+    // Only numbers of the step that is still on show: the engine's list is for that step.
+    const behind = current.mode === 'build' && current.showing === held.n ? engine.stepBehind() : [];
+    sayNow(arrivalWords(held.words, held.rear, behind));
+  };
+  const holdArrival = (words: string, n: number, rear: boolean) => {
+    sayArrival();
+    arriving = { words, n, rear, changed: false };
+    const round = (arrivingRound += 1);
+    void (async () => {
+      // The card first (it reports by rendered(), or the wait in holdBack gives up), then the page around it;
+      // once more for as long as the list of numbers was still changing (a phone, where the card settles its height).
+      for (let turn = 0; turn < ARRIVAL_ROUNDS; turn++) {
+        if (pendingPlay || pendingFocus || placing > 0) await new Promise<void>((done) => waiting.add(done));
+        await pageDrawn();
+        if (round !== arrivingRound || !arriving) return;
+        if (!arriving.changed) break;
+        arriving.changed = false;
+      }
+      if (round === arrivingRound) sayArrival();
+    })();
+  };
+  const say = (text: string) => {
+    sayArrival();
+    sayNow(text);
   };
 
   watchKeyboard();
@@ -295,10 +340,18 @@ export function createPlayer({ engine, local = browserLocal(), session = browser
         case 'address':
           writeAddress(command.n, command.push);
           break;
-        case 'say':
+        case 'say': {
+          if (arrivedAt === null) {
+            say(command.text);
+            break;
+          }
           // On arriving at a step that is shown from the rear, that is said too: the card's left and right are the other way round in the picture.
-          say(arrivedAt !== null && engine.stepSeenFrom(arrivedAt) === 'rear' ? `${command.text} ${SEEN_FROM_REAR_SENTENCE}` : command.text);
+          const rear = engine.stepSeenFrom(arrivedAt) === 'rear';
+          // A step with numbers on its picture says which of them stay behind a part as well, once that is known (see holdArrival).
+          if (now && hasNumbers(now, arrivedAt)) holdArrival(command.text, arrivedAt, rear);
+          else say(arrivalWords(command.text, rear, []));
           break;
+        }
         case 'focus':
           pendingFocus = command.target;
           holdBack();
@@ -326,6 +379,11 @@ export function createPlayer({ engine, local = browserLocal(), session = browser
     // The engine has stopped: at the end of the move, or part of the way (something else stopped it).
     if (now.t >= 1) dispatch({ type: 'ended' });
     else if (was.playing) dispatch({ type: 'pause', at: now.t });
+  });
+
+  // The list of numbers behind a part changed while a step's sentence waits for it: the wait goes one more round.
+  const stopBehind = engine.on('behind', () => {
+    if (arriving) arriving.changed = true;
   });
 
   const stopMotion = onMotionChange(() => dispatch({ type: 'motion', reduced: reducedMotion() }));
@@ -388,6 +446,9 @@ export function createPlayer({ engine, local = browserLocal(), session = browser
       pendingTimer = 0;
       pendingPlay = false;
       pendingFocus = null;
+      // A sentence still waiting belongs to the guide that is being left: it is not said into the next one.
+      arriving = null;
+      arrivingRound += 1;
       guideId = id;
       storeKey = options.draft !== undefined ? `draft:${options.draft}` : id;
       draft.value = options.draft ?? null;
@@ -488,13 +549,18 @@ export function createPlayer({ engine, local = browserLocal(), session = browser
         if (pendingPlay || pendingFocus || placing > 0) await new Promise<void>((done) => waiting.add(done));
         await pageDrawn();
         await engine.steps.settled();
-        if (!pendingPlay && !pendingFocus) return;
+        if (!pendingPlay && !pendingFocus) break;
       }
+      // The picture is at rest: a step's sentence that was waiting for it is said now at the latest.
+      sayArrival();
     },
 
     dispose() {
       window.clearTimeout(pendingTimer);
+      arriving = null;
+      arrivingRound += 1;
       stopStep();
+      stopBehind();
       stopMotion();
     },
   };

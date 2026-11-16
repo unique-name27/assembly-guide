@@ -65,10 +65,10 @@ const endItem = (): void => {
 /**
  * Counts the answers of the item the keyboard was brought to, and how many of them are cut by the
  * foot of the card or lie below it. Said only when some are (a small phone, a phone on its side);
- * once said for an item, the line stays while the keyboard is in the item and follows the card as
- * it is scrolled, so that nothing jumps under the keyboard.
+ * once said for an item, the line stays while the keyboard moves on inside the item and follows
+ * the card as it is scrolled, so that nothing jumps under the keyboard.
  */
-function countAnswers(): void {
+function countAnswers(fresh = false): void {
   const block = item;
   const area = block?.closest<HTMLElement>('.step-card');
   const answers = block?.querySelector<HTMLElement>('.w-ask .w-answers');
@@ -81,7 +81,8 @@ function countAnswers(): void {
   const foot = area.getBoundingClientRect().top + area.clientHeight;
   const each = [...answers.children].filter((child) => child.getClientRects().length > 0);
   const below = each.filter((child) => child.getBoundingClientRect().bottom > foot + 1).length;
-  const say = each.length > 0 && (below > 0 || was?.heading === heading);
+  // (`fresh`: the item has just been brought into view. The line is then there only if an answer is cut now; afterwards it stays while the keyboard is in the item.)
+  const say = each.length > 0 && (below > 0 || (!fresh && was?.heading === heading));
   if (!say) {
     if (was !== null) answersNote.value = null;
   } else if (was?.heading !== heading || was.total !== each.length || was.below !== below) answersNote.value = { heading, total: each.length, below };
@@ -112,7 +113,7 @@ function noteKeyboard(area: HTMLElement): void {
     if (box.height > 0 && inView < Math.min(box.height, 14)) {
       const name = nameOf(active);
       const what = name === '' ? 'something' : `“${name}”`;
-      text = box.top < frame.top ? `The keyboard is on ${what}, above what the card shows now. Tab goes on from there.` : `The keyboard is on ${what}, below what the card shows now. Tab goes on from there.`;
+      text = box.top < frame.top ? `The keyboard is on ${what}, further up the card. Tab goes on from there.` : `The keyboard is on ${what}, further down the card. Tab goes on from there.`;
     }
   }
   if (line.textContent !== text) line.textContent = text;
@@ -213,7 +214,7 @@ function showWhole(heading: HTMLElement): void {
   }
   heading.style.setProperty('--rest-foot', `${Math.ceil(resting() ? cutUnder() : 0)}px`);
   rest = { area, top: area.scrollTop };
-  countAnswers();
+  countAnswers(true);
 }
 
 /**
