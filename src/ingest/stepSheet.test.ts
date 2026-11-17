@@ -349,9 +349,9 @@ describe('readStepSheet: what a step says', () => {
     expect(intake.steps.flatMap((step) => step.torque)).toEqual([]);
     expect(intake.notes.map((note) => [note.code, note.level, note.message, note.line])).toEqual([
       ['TORQUE_RANGE', 'check', '"0.5 to 0.7 Nm" is a range. Type the one value to show, or remove the torque.', 'r:csv!2'],
-      ['TORQUE_NO_UNIT', 'check', 'The torque "0.6" has no unit.', 'r:csv!3'],
-      ['TORQUE_UNIT_UNKNOWN', 'check', '"35 oz-in" uses a unit this tool does not carry.', 'r:csv!4'],
-      ['TORQUE_UNITS_DISAGREE', 'check', 'Your file says 0.6 N·m and 6.3 in-lb. Those are not the same: 0.6 N·m is 5.3 in-lb.', 'r:csv!5'],
+      ['TORQUE_NO_UNIT', 'check', 'The torque "0.6" has no unit. Type the value and choose its unit, or remove the torque.', 'r:csv!3'],
+      ['TORQUE_UNIT_UNKNOWN', 'check', '"35 oz-in" is in a unit this tool cannot show. Type the value in N·m, cN·m, in-lb, ft-lb or kgf·cm, or remove the torque.', 'r:csv!4'],
+      ['TORQUE_UNITS_DISAGREE', 'check', 'Your file says 0.6 N·m and 6.3 in-lb. Those are not the same: 0.6 N·m is 5.3 in-lb. Type the one value to show and choose its unit, or remove the torque.', 'r:csv!5'],
       ['TORQUE_UNREADABLE', 'check', '"hand tight" could not be read as a torque. Type the value and its unit, or remove the torque.', 'r:csv!6'],
     ]);
   });

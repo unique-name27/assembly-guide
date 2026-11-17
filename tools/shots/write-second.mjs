@@ -123,12 +123,15 @@ const secondKit = async () => {
   };
   // What the sentence must say about the marks that are dashed: nothing, or how many are behind other parts; and, where the
   // camera went to them and found no side that shows them, that the parts in front of them are drawn faint (`faint`).
-  s.behindWords = (behind, pieces, ringsMost = 24, faint = false) => {
+  // (`marks`: how many dashed marks are drawn for them. Pieces that stand closer together than a mark is wide share one mark with
+  // their count beside it, and the sentence counts the marks as they are drawn; left out: one mark each.)
+  s.behindWords = (behind, pieces, ringsMost = 24, faint = false, marks = behind) => {
     if (behind === 0) return '';
     const tail = faint ? ' The parts in front of ' + (behind === 1 ? 'it' : 'them') + ' are drawn faint.' : '';
     if (pieces === 1) return ' It is behind other parts (a dashed mark).' + tail;
-    if (behind >= Math.min(pieces, ringsMost) && pieces <= ringsMost) return ' ' + (pieces === 2 ? 'Both' : 'All ' + pieces) + ' are behind other parts (dashed marks).' + tail;
-    return ' ' + behind + (pieces > ringsMost ? ' of those' : '') + (behind === 1 ? ' is' : ' are') + ' behind other parts (' + (behind === 1 ? 'a dashed mark' : 'dashed marks') + ').' + tail;
+    const drawn = marks >= 1 && marks < behind ? (marks === 1 ? 'one dashed mark, with ×' + behind + ' beside it' : marks + ' dashed marks, with counts beside them') : behind === 1 ? 'a dashed mark' : 'dashed marks';
+    if (behind >= Math.min(pieces, ringsMost) && pieces <= ringsMost) return ' ' + (pieces === 2 ? 'Both' : 'All ' + pieces) + ' are behind other parts (' + drawn + ').' + tail;
+    return ' ' + behind + (pieces > ringsMost ? ' of those' : '') + (behind === 1 ? ' is' : ' are') + ' behind other parts (' + drawn + ').' + tail;
   };
   // A dashed mark is on a piece whose middle is behind another part, and on no other piece; the sentence says how many.
   s.dashedRight = (label, pieces, { solidPieces = false } = {}) => {
@@ -146,7 +149,7 @@ const secondKit = async () => {
     const behind = rings.filter((ring) => ring.behind).reduce((sum, ring) => sum + ring.count, 0);
     t.need(w.marks().behind === behind, label + ': the dashed marks stand for ' + behind + ' pieces and the page counts ' + w.marks().behind + ' behind other parts');
     const said = s.marked();
-    const tail = s.behindWords(behind, pieces.length, 24, w.marks().faint === true);
+    const tail = s.behindWords(behind, pieces.length, 24, w.marks().faint === true, rings.filter((ring) => ring.behind).length);
     if (behind > 0) t.need(said.endsWith(tail.trim()), label + ': ' + behind + ' of ' + pieces.length + ' marks are dashed and the sentence reads "' + said + '"');
     else t.need(!/behind other parts/.test(said), label + ': no mark is dashed and the sentence reads "' + said + '"');
     return { marks: rings.length, behind, inSight: rings.filter((ring) => ring.inSight).length, said };

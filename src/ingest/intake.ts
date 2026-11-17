@@ -99,6 +99,20 @@ export interface IntakeNote {
   at?: Where;
   step?: string;
   line?: string;
+  /**
+   * On a note about a torque that was refused (code TORQUE_...): the one torque unit this tool knows that the text the
+   * note quotes names, when it names exactly one and no other ("5-7 in-lb": in-lb). null when it names none, two, or one
+   * this tool cannot show. Only then may the answer start on a unit: anywhere else the author chooses it.
+   */
+  unit?: Torque['unit'] | null;
+  /**
+   * On a torque question of kind B (code TORQUE_CHECK, "check this torque"): the torque's own sentence or cell was understood in
+   * full, and something else in the step may bear on it. `reading` is what was read, `sentence` the whole sentence (or cell) it
+   * was read from, `other` the sentence, line or cell that raised the question, and `rule` the rule that read the torque. The
+   * torque is NOT in the step's `torque` list: it is written only when the author keeps it. The note's `at` is where the torque
+   * stands, and its `line` the row it is on.
+   */
+  check?: { reading: { value: number; unit: Torque['unit']; note?: string }; sentence: string; other: string; rule: string };
 }
 
 /** The end of the rule of a guide's name that was read from a line with another label than "Title" ("Name:", "Product:"). */

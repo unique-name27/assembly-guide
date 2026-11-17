@@ -145,8 +145,9 @@ describe('a raised digit in a Word file or a sheet is not a digit of the number 
     const intake = readProcedure(blocks, { name: 'p.docx', type: 'docx' });
     expect(intake.steps.flatMap((step) => step.torque)).toEqual([]);
     expect(intake.notes.filter((note) => note.code.startsWith('TORQUE_')).map((note) => [note.code, note.level, note.message])).toEqual([
-      ['TORQUE_UNCLEAR', 'check', '"0.6¹ Nm" could be read two ways, because of the "¹" in the number. Type the value.'],
-      ['TORQUE_UNCLEAR', 'check', '"6² Nm" could be read two ways, because of the "²" in the number. Type the value.'],
+      // (Fifth round, P4: the whole sentence is shown, never a stretch from inside it.)
+      ['TORQUE_UNCLEAR', 'check', '"Tighten to 0.6¹ Nm" could be read two ways, because of the "¹" in the number. Type the value.'],
+      ['TORQUE_UNCLEAR', 'check', '"Fit 16² screws to 6² Nm" could be read two ways, because of the "²" in the number. Type the value.'],
     ]);
     expect(intake.lines.every((line) => line.qty === undefined)).toBe(true);
   });

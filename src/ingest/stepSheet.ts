@@ -10,11 +10,11 @@ import { wordTable } from './table';
 import type { Callout, Direction, Torque } from '../schema/guide';
 import { columnDef, type Role } from './columns';
 import { cellAt, colLetter, isBlankRow, mergeWidth, rowNumber, widthOf, type Grid } from './grid';
-import type { ColumnMap, MappedColumn } from './headers';
+import { NO_TORQUE_CELL, torqueLikeColumns, type ColumnMap, type MappedColumn } from './headers';
 import { OTHER_LABEL, type Intake, type IntakeLine, type IntakeNote, type IntakeStep, type Said, type Where } from './intake';
 import { FITTED_WORDS, PACK_WORDS, SKIP_ROW_WORDS } from './lexicon';
-import { NOTE_WORDS, qtyRefused, torqueRefused } from './noteWords';
-import { calloutAt, foldTorqueUnit, parseQty, parseSide, parseTorqueCell, parseYes, splitList, torquesAgree } from './values';
+import { NOTE_WORDS, qtyRefused, torqueCheck, torqueRefused, torqueUnitOf } from './noteWords';
+import { calloutAt, foldTorqueUnit, limitOfNote, parseQty, parseSide, parseTorqueCell, parseUnitCell, parseYes, splitList, TORQUE_CHECK, torquesAgree } from './values';
 
 /** What a reader of one sheet works with. Shared with the parts-list reader. */
 export interface SheetRead {
@@ -314,6 +314,7 @@ export function readStepSheet(grid: Grid, map: ColumnMap, file: Intake['file'], 
   const labelRows = new Map<string, number>();
   let firstNumber: number | null = null;
   let lastNumber: number | null = null;
+  let noTorque = 0;
 
   const open = (r: number, label: string): StepBuild => {
     const at = whereRow(read, r);
@@ -498,70 +499,209 @@ export function readStepSheet(grid: Grid, map: ColumnMap, file: Intake['file'], 
         if (!build.step.checks.some((had) => same(had.value, check))) build.step.checks.push({ value: check, at, rule: 'cell.check' });
       }
     }
-    readTorque(read, r, build.step, line);
+    if (readTorque(read, r, build.step, line) === 'none') noTorque += 1;
   }
 
+  // A column that is not used and whose cells all read as torques: said, by its letter only (nothing of such a column is kept).
+  for (const column of torqueLikeColumns(grid, map)) notes.push({ code: 'COLUMN_LIKE_TORQUE', level: 'check', message: NOTE_WORDS.columnLikeTorque(colLetter(column.c)) });
+  // Rows whose Torque cell is a dash or "n/a": they give no torque, and are counted once.
+  if (noTorque > 0) notes.push({ code: 'NO_TORQUE_ROWS', level: 'info', message: NOTE_WORDS.noTorqueRows(noTorque) });
   if (restartRow !== null) notes.push({ code: 'NUMBERING_RESTARTS', level: 'info', message: NOTE_WORDS.numberingRestarts(restartRow, intake.steps.length) });
   closingNotes(read, hidden);
   return intake;
 }
 
-/** The Torque cell of a row: on the row's part when it has one, else for the whole step. */
-function readTorque(read: SheetRead, r: number, step: IntakeStep, line: IntakeLine | null): void {
-  const column = read.col('torque');
-  if (!column) return;
+/** A torque a Torque cell gave, ready for the step. */
+interface CellTorque {
+  value: { value: number; unit: Torque['unit']; note?: string };
+  from: number;
+  to: number;
+  rule: string;
+  comma: boolean;
+}
+
+/**
+ * One Torque cell of a row, read by itself: its torques, or the questions about it (never both).
+ * `unitText` is the row's Torque unit cell. A limit word of the heading ("Torque max") goes into the note of each torque; a
+ * heading that says something this tool does not understand ("Torque (old)") makes the cell a question, whatever is in it.
+ */
+function readTorqueCell(read: SheetRead, r: number, column: MappedColumn, unitText: string): { torques: CellTorque[]; asked: { code: string; message: string; unit: Torque['unit'] | null }[]; text: string; at: Where } {
   const cell = cellAt(read.grid, r, column.c);
-  if (cell.text === '' || cell.type === 'date' || cell.type === 'error') return;
   const at = whereCell(read, r, column.c);
-  const unitText = read.text('torqueUnit', r);
-  const refs = { step: step.key, ...(line ? { line: line.key } : {}) };
+  /** A question about the cell. `quoted` is the text its sentence shows: the unit it names, when it names one, goes with the question. */
+  const ask = (code: string, message: string, quoted: string) => ({ torques: [], asked: [{ code, message, ...torqueUnitOf(quoted) }], text: cell.text, at });
+  // Nothing is read in silence under a heading that was not understood: the heading and the cell are shown together.
+  if (column.torqueAsk) return ask('TORQUE_UNREADABLE', torqueRefused('TORQUE_UNREADABLE', `${squeeze(column.heading)}: ${cell.text}`), `${column.heading}: ${cell.text}`);
+  // A unit cell may hold a limit or note word beside its unit ("Nm max"): the word is the torque's note, as a limit word of the heading is.
+  const unitRead = unitText !== '' ? parseUnitCell(unitText) : null;
   // A unit column that is filled with something this tool does not carry is never passed over for the heading's unit.
-  if (unitText !== '' && foldTorqueUnit(unitText) === null) {
-    read.notes.push({ code: 'TORQUE_UNIT_UNKNOWN', level: 'check', message: torqueRefused('TORQUE_UNIT_UNKNOWN', `${cell.text} ${unitText}`), at, ...refs });
-    return;
-  }
-  const hint: Torque['unit'] | undefined = (unitText !== '' ? foldTorqueUnit(unitText) : null) ?? column.unitHint;
-  const noteText = read.text('torqueNote', r);
+  if (unitText !== '' && unitRead === null) return ask('TORQUE_UNIT_UNKNOWN', torqueRefused('TORQUE_UNIT_UNKNOWN', `${cell.text} ${unitText}`), `${cell.text} ${unitText}`);
+  const unitCell = unitRead?.unit ?? null;
+  const hint: Torque['unit'] | undefined = unitCell ?? column.unitHint;
   // The cell is read whole: every character of it must be accounted for, or nothing is written from it.
   const got = parseTorqueCell(cell.text, hint);
-  if (got.length === 0) {
-    read.notes.push({ code: 'TORQUE_UNREADABLE', level: 'check', message: torqueRefused('TORQUE_UNREADABLE', cell.text), at, ...refs });
-    return;
-  }
+  if (got.length === 0) return ask('TORQUE_UNREADABLE', torqueRefused('TORQUE_UNREADABLE', cell.text), cell.text);
   // The cell gives its own unit and the unit column gives another: the two cells disagree, and neither is taken.
-  const unitCell = unitText !== '' ? foldTorqueUnit(unitText) : null;
-  if (unitCell !== null && got.some((one) => one.ok && one.rule === 'torque.value-unit' && one.value.unit !== unitCell)) {
-    read.notes.push({ code: 'TORQUE_UNITS_DISAGREE', level: 'check', message: NOTE_WORDS.torqueUnitCell(cell.text, unitText), at, ...refs });
-    return;
-  }
+  if (unitCell !== null && got.some((one) => one.ok && one.rule === 'torque.value-unit' && one.value.unit !== unitCell)) return ask('TORQUE_UNITS_DISAGREE', NOTE_WORDS.torqueUnitCell(cell.text, unitText), `${cell.text} ${unitText}`);
   // One cell is one thing to understand. Two values in different units inside it are the same torque said twice, whatever
   // stands between them: one torque when they agree, a question when they do not.
   const understood = got.filter((one) => one.ok);
   const first = understood[0];
   let taken = got;
   if (first?.ok && understood.some((one) => one.ok && one.value.unit !== first.value.unit)) {
-    if (!understood.every((one) => one.ok && torquesAgree(first.value, one.value))) {
-      read.notes.push({ code: 'TORQUE_UNITS_DISAGREE', level: 'check', message: torqueRefused('TORQUE_UNITS_DISAGREE', cell.text), at, ...refs });
-      return;
-    }
+    if (!understood.every((one) => one.ok && torquesAgree(first.value, one.value))) return ask('TORQUE_UNITS_DISAGREE', torqueRefused('TORQUE_UNITS_DISAGREE', cell.text), cell.text);
     taken = got.filter((one) => !one.ok || one === first);
   }
   // And when any part of the cell was not understood, nothing is written from the rest of it: the author is asked about the cell.
-  const refusedAny = taken.some((one) => !one.ok);
+  const refused = taken.flatMap((one) => (one.ok ? [] : [{ code: one.code, message: torqueRefused(one.code, one.seen), ...torqueUnitOf(one.seen) }]));
+  if (refused.length > 0) return { torques: [], asked: refused, text: cell.text, at };
+  const torques: CellTorque[] = [];
   for (const one of taken) {
-    if (!one.ok) {
-      read.notes.push({ code: one.code, level: 'check', message: torqueRefused(one.code, one.seen), at, ...refs });
-      continue;
+    if (!one.ok) continue;
+    // The heading's limit word and the cell's own: the least and the most on one value are a range.
+    const headed = column.torqueNote;
+    const own = one.value.note;
+    if (headed !== undefined && limitOfNote(headed) !== null && limitOfNote(own) !== null && limitOfNote(headed) !== limitOfNote(own)) {
+      return ask('TORQUE_RANGE', torqueRefused('TORQUE_RANGE', `${squeeze(column.heading)}: ${cell.text}`), `${column.heading}: ${cell.text}`);
     }
-    if (refusedAny) continue;
+    // (And the word of the unit cell against the two: "0.6 min" beside "Nm max" is a range.)
+    const united = unitRead?.note;
+    const said = [headed, own].find((part) => limitOfNote(part) !== null);
+    if (united !== undefined && limitOfNote(united) !== null && said !== undefined && limitOfNote(said) !== limitOfNote(united)) {
+      return ask('TORQUE_RANGE', torqueRefused('TORQUE_RANGE', `${cell.text} ${unitText}`), `${cell.text} ${unitText}`);
+    }
+    const had = `${headed ?? ''}, ${own ?? ''}`.toLowerCase();
+    const note = [headed !== undefined && !(own ?? '').toLowerCase().includes(headed) ? headed : undefined, own, united !== undefined && !had.includes(united.toLowerCase()) ? united : undefined].filter((part) => part !== undefined && part !== '').join(', ');
+    torques.push({ value: { value: one.value.value, unit: one.value.unit, ...(note !== '' ? { note } : {}) }, from: one.from, to: one.to, rule: one.rule, comma: one.notes?.includes('DECIMAL_COMMA') === true });
+  }
+  return { torques, asked: [], text: cell.text, at };
+}
+
+/**
+ * The Torque cells of a row: on the row's part when it has one, else for the whole step.
+ *
+ * A sheet may have two torque columns or more ("Torque min | Torque max", "Torque (Nm) | Torque (in-lb)"). Each filled cell
+ * is read by itself, and the cells of one row are then held against each other as two values in one cell are: the least and
+ * the most are one range question; the same torque in two units that agree is one torque (the first); two that are not the
+ * same are one question. When any cell of the row was not understood, nothing is written from the others.
+ */
+function readTorque(read: SheetRead, r: number, step: IntakeStep, line: IntakeLine | null): 'none' | undefined {
+  const filled = read.cols('torque').filter((column) => {
+    const cell = cellAt(read.grid, r, column.c);
+    return cell.text !== '' && cell.type !== 'date' && cell.type !== 'error';
+  });
+  // A cell that is only a dash, "n/a", "na", "none" or "no" says the row has no torque: no torque, and no question.
+  const columns = filled.filter((column) => !NO_TORQUE_CELL.test(cellAt(read.grid, r, column.c).text.trim()));
+  if (columns.length === 0) return filled.length > 0 ? 'none' : undefined;
+  const unitText = read.text('torqueUnit', r);
+  const refs = { step: step.key, ...(line ? { line: line.key } : {}) };
+  const noteText = read.text('torqueNote', r);
+  // The least and the most in two columns ("Torque min | Torque max"), also as bare numbers with no unit: one range question for
+  // the row, or, when the two are the same, one torque.
+  const pair = pairOf(read, r, columns, unitText);
+  if (pair) {
+    if (pair.ask) read.notes.push({ code: pair.ask.code, level: 'check', message: torqueRefused(pair.ask.code, pair.ask.seen), ...torqueUnitOf(pair.ask.seen), at: pair.at, ...refs });
+    else if (pair.torque) step.torque.push({ value: { ...pair.torque, ...(noteText !== '' ? { note: noteText } : {}), line: line ? line.key : null }, at: pair.at, rule: pair.rule });
+    return undefined;
+  }
+  const cells = columns.map((column) => ({ column, ...readTorqueCell(read, r, column, unitText) }));
+  const firstCell = cells[0];
+  if (!firstCell) return undefined;
+  const asked = cells.flatMap((cell) => cell.asked.map((each) => ({ ...each, at: cell.at })));
+  if (asked.length > 0) {
+    // (The same thing said of two cells, as a unit column this tool does not know is, is said once.)
+    asked.forEach((each, index) => {
+      if (asked.findIndex((other) => other.code === each.code && other.message === each.message) === index) read.notes.push({ code: each.code, level: 'check', message: each.message, unit: each.unit, at: each.at, ...refs });
+    });
+    return;
+  }
+  let written = firstCell.torques;
+  if (cells.length > 1) {
+    /** A cell as it is shown in a question about two cells: with its heading's limit word and its unit. */
+    const shown = (cell: (typeof cells)[number]): string => {
+      const one = cell.torques[0];
+      const bare = one !== undefined && one.rule === 'torque.heading-unit';
+      return `${cell.column.torqueNote ? `${cell.column.torqueNote} ` : ''}${cell.text}${bare && one ? ` ${one.value.unit}` : ''}`;
+    };
+    const all = cells.map(shown).join(', ');
+    // Each cell must be one torque: "M3: 0.6 Nm; M4: 1.2 Nm" beside another torque column is more than this reader holds together.
+    if (cells.some((cell) => cell.torques.length !== 1)) {
+      read.notes.push({ code: 'TORQUE_UNREADABLE', level: 'check', message: torqueRefused('TORQUE_UNREADABLE', all), ...torqueUnitOf(all), at: firstCell.at, ...refs });
+      return;
+    }
+    const ones = cells.map((cell) => cell.torques[0] as CellTorque);
+    const limits = new Set(ones.map((one) => limitOfNote(one.value.note)).filter((limit) => limit !== null));
+    const first = ones[0] as CellTorque;
+    if (limits.size > 1) {
+      read.notes.push({ code: 'TORQUE_RANGE', level: 'check', message: torqueRefused('TORQUE_RANGE', all), ...torqueUnitOf(all), at: firstCell.at, ...refs });
+      return;
+    }
+    if (!ones.every((one) => torquesAgree(first.value, one.value))) {
+      const both = ones.map((one) => `${one.value.value} ${one.value.unit}`).join(', ');
+      read.notes.push({ code: 'TORQUE_UNITS_DISAGREE', level: 'check', message: torqueRefused('TORQUE_UNITS_DISAGREE', both), ...torqueUnitOf(both), at: firstCell.at, ...refs });
+      return;
+    }
+    // The same torque said in each column: written once, with every note that the first does not have.
+    const notes = [...new Set(ones.flatMap((one) => (one.value.note ?? '').split(', ').filter((part) => part !== '')))];
+    written = [{ ...first, value: { value: first.value.value, unit: first.value.unit, ...(notes.length > 0 ? { note: notes.join(', ') } : {}) } }];
+  }
+  // A column that goes with the torque (Angle, Turn, Then, Tolerance, Limit, Min/Max) with something in it on this row: the torque
+  // is not written. It is asked about ("check this torque"), with that cell.
+  const withCells = read.cols('torqueWith').flatMap((column) => {
+    const text = cellAt(read.grid, r, column.c).text.trim();
+    return text === '' ? [] : [`${squeeze(column.heading)}: ${text}`];
+  });
+  if (withCells.length > 0) {
+    for (const one of written) {
+      const note = [one.value.note, noteText].filter((part) => part !== undefined && part !== '').join('. ');
+      const reading = { value: one.value.value, unit: one.value.unit, ...(note !== '' ? { note } : {}) };
+      const check = { reading, sentence: `${firstCell.text.trim()}${one.rule === 'torque.heading-unit' ? ` ${one.value.unit}` : ''}`, other: withCells.join(', ') };
+      read.notes.push({ code: TORQUE_CHECK, level: 'check', message: torqueCheck(check), unit: one.value.unit, check: { ...check, rule: one.rule }, at: { ...firstCell.at, from: one.from, to: one.to }, ...refs });
+    }
+    return undefined;
+  }
+  for (const one of written) {
     const note = [one.value.note, noteText].filter((part) => part !== undefined && part !== '').join('. ');
     step.torque.push({
       value: { value: one.value.value, unit: one.value.unit, ...(note !== '' ? { note } : {}), line: line ? line.key : null },
-      at: { ...at, from: one.from, to: one.to },
+      at: { ...firstCell.at, from: one.from, to: one.to },
       rule: one.rule,
     });
-    if (one.notes?.includes('DECIMAL_COMMA')) read.notes.push({ code: 'DECIMAL_COMMA', level: 'info', message: NOTE_WORDS.decimalComma(cell.text.slice(one.from, one.to).trim(), one.value.value), at, ...refs });
+    if (one.comma) read.notes.push({ code: 'DECIMAL_COMMA', level: 'info', message: NOTE_WORDS.decimalComma(firstCell.text.slice(one.from, one.to).trim(), one.value.value), at: firstCell.at, ...refs });
   }
+}
+
+/**
+ * The least and the most of a row in two columns or more ("Torque min | Torque max", with "Torque nom" between them or not).
+ * null when the row is not that: its columns do not say the least and the most, or a cell is more than one plain value.
+ * Else one question for the whole row (`ask`): a range, or a torque with no unit; or, when every cell says the same value, the
+ * one torque (`torque`), with no limit word.
+ */
+function pairOf(read: SheetRead, r: number, columns: readonly MappedColumn[], unitText: string): { at: Where; rule: string; ask?: { code: string; seen: string }; torque?: { value: number; unit: Torque['unit'] } } | null {
+  const limits = new Set(columns.map((column) => limitOfNote(column.torqueNote)).filter((limit) => limit !== null));
+  if (columns.length < 2 || limits.size < 2 || columns.some((column) => column.torqueAsk)) return null;
+  const unitRead = unitText !== '' ? parseUnitCell(unitText) : null;
+  if (unitText !== '' && (unitRead === null || unitRead.note !== undefined)) return null;
+  const values: { column: MappedColumn; text: string; value: number; unit: Torque['unit'] | null; own: boolean }[] = [];
+  for (const column of columns) {
+    const text = cellAt(read.grid, r, column.c).text.trim();
+    const got = parseTorqueCell(text, unitRead?.unit ?? column.unitHint);
+    const one = got.length === 1 ? got[0] : undefined;
+    if (one?.ok && one.value.note === undefined) values.push({ column, text, value: one.value.value, unit: one.value.unit, own: one.rule === 'torque.value-unit' });
+    // (A bare number with no unit anywhere: its value is known, its unit is not.)
+    else if (one && !one.ok && one.code === 'TORQUE_NO_UNIT' && /^\d+(?:[.,]\d+)?$/.test(text)) values.push({ column, text, value: Number(text.replace(',', '.')), unit: null, own: false });
+    else return null;
+  }
+  const first = values[0];
+  if (!first) return null;
+  const at = whereCell(read, r, first.column.c);
+  const units = [...new Set(values.map((each) => each.unit).filter((unit) => unit !== null))];
+  const shown = values.map((each) => `${each.column.torqueNote ? `${each.column.torqueNote} ` : ''}${each.text}${each.unit !== null && !each.own ? ` ${each.unit}` : ''}`).join(', ');
+  const same = values.every((each) => each.value === first.value) && units.length <= 1;
+  if (!same) return { at, rule: 'torque.value-unit', ask: { code: 'TORQUE_RANGE', seen: shown } };
+  const unit = units[0];
+  if (unit === undefined || unit === null) return { at, rule: 'torque.value-unit', ask: { code: 'TORQUE_NO_UNIT', seen: first.text } };
+  return { at: { ...at, from: 0, to: first.text.length }, rule: first.own ? 'torque.value-unit' : 'torque.heading-unit', torque: { value: first.value, unit } };
 }
 
 /** The four cable cells. With only the part cells, "part: label" is split at the first colon. */

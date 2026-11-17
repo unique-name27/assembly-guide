@@ -140,14 +140,16 @@ describe('torques that are never guessed', () => {
   it('what was read before is still read', () => {
     expect(parseTorque('Tighten the 4 screws to 0.6 Nm.')).toMatchObject([{ ok: true, value: { value: 0.6, unit: 'Nm' } }]);
     expect(parseTorque('0.6 N·m (5.3 in-lb)')).toMatchObject([{ ok: true, value: { value: 0.6, unit: 'Nm' } }]);
-    expect(parseTorque('Tighten to 5 in-lb and then to 0.9 Nm.').map((each) => each.ok)).toEqual([true, true]);
+    expect(parseTorque('Tighten the nuts to 0.9 Nm and the screws to 5 in-lb.').map((each) => each.ok)).toEqual([true, true]);
+    // (Fifth round, R5: two torques of one sentence are written only when each says what it is for. This one was written as two before.)
+    expect(parseTorque('Tighten to 5 in-lb and then to 0.9 Nm.').map((each) => each.ok)).toEqual([false]);
   });
 
   it('a unit column with a unit this tool does not carry does not fall back to the heading', () => {
     const draft = sheetDraft([[1, 'Fit the fans', 'FAN-0218L4', 'Fan', 6, 35, 'oz-in']], ['Step', 'Instruction', 'Part number', 'Part name', 'Quantity', 'Torque (Nm)', 'Torque unit']);
     expect(draft.steps[0]?.torque).toEqual([]);
     const asked = openQuestions(draft, parts, kinds).filter((question) => question.code === 'STEP_TORQUE');
-    expect(asked.map((question) => question.message)).toEqual(['"35 oz-in" uses a unit this tool does not carry.']);
+    expect(asked.map((question) => question.message)).toEqual(['"35 oz-in" is in a unit this tool cannot show. Type the value in N·m, cN·m, in-lb, ft-lb or kgf·cm, or remove the torque.']);
   });
 });
 

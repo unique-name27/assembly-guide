@@ -140,7 +140,25 @@ describe('what is marked in the picture, in words', () => {
     expect(words.along(1, 'front')).toBe('first from the front');
     expect(words.along(12, 'top')).toBe('twelfth from the top');
     expect(words.along(13, 'left')).toBe('number 13 from the left');
-    expect(words.placeOnShow('second from the left', 'Rear left, at mid height')).toBe('second from the left, rear left, at mid height');
+    // (One place, not two: counted along the row when the row runs in one line, else the part of the machine.)
+    expect(words.placeOnShow('second from the left', 'Rear left, at mid height')).toBe('second from the left');
+    // Of two, the part is the left one or the right one (the front one, the rear one; the top one, the bottom one).
+    expect(words.along(1, 'left', 2)).toBe('the left one');
+    expect(words.along(2, 'left', 2)).toBe('the right one');
+    expect(words.along(1, 'front', 2)).toBe('the front one');
+    expect(words.along(2, 'front', 2)).toBe('the rear one');
+    expect(words.along(1, 'top', 2)).toBe('the top one');
+    expect(words.along(2, 'top', 2)).toBe('the bottom one');
+    expect(words.along(2, 'left', 8)).toBe('second from the left');
+    expect(words.marked(2, 'Heatsink', 'Centre, at the bottom', RINGS_MOST, false, { shown: { number: 1, place: words.placeOnShow(words.along(1, 'left', 2), 'Centre, at the bottom') } })).toBe('2 parts marked: Heatsink. On show: part 1 of 2, the left one.');
+    // The dashed marks are counted as they are drawn: pieces that stand close together share one mark, with their count beside it.
+    expect(words.marked(16, 'Memory module', 'Rear left', RINGS_MOST, false, { behind: 8, behindMarks: 1 })).toBe('16 parts marked: Memory module. The first: rear left. 8 are behind other parts (one dashed mark, with ×8 beside it).');
+    expect(words.marked(16, 'Memory module', 'Rear left', RINGS_MOST, false, { behind: 16, behindMarks: 2 })).toBe('16 parts marked: Memory module. The first: rear left. All 16 are behind other parts (2 dashed marks, with counts beside them).');
+    expect(words.marked(16, 'Memory module', 'Rear left', RINGS_MOST, false, { behind: 8, behindMarks: 8 })).toBe('16 parts marked: Memory module. The first: rear left. 8 are behind other parts (dashed marks).');
+    expect(words.marked(16, 'Memory module', 'Rear left', RINGS_MOST, false, { behind: 8, behindMarks: null })).toBe('16 parts marked: Memory module. The first: rear left. 8 are behind other parts (dashed marks).');
+    expect(words.marked(2, 'Heatsink', 'Centre', RINGS_MOST, false, { behind: 2, behindMarks: 1 })).toBe('2 parts marked: Heatsink. The first: centre. Both are behind other parts (one dashed mark, with ×2 beside it).');
+    // The tag of a card says what it counts.
+    expect(words.card.needsHere(1)).toBe('Needs you on this card: 1');
     expect(words.placeOnShow(null, 'Rear left, at mid height')).toBe('Rear left, at mid height');
     expect(words.placeOnShow(null, null)).toBe(null);
     expect(words.marked(8, 'GPU module', 'Rear left, at mid height', RINGS_MOST, false, { shown: { number: 2, place: 'second from the left, rear left, at mid height' } })).toBe('8 parts marked: GPU module. On show: part 2, second from the left, rear left, at mid height.');

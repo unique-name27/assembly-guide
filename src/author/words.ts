@@ -4,7 +4,9 @@
  * Plain, everyday wording. The code may say kind, piece, binding and intake; no sentence here
  * does. A CAD name is always shown as it is written in the CAD file, so the author can find it.
  */
-import type { Callout } from '../schema/guide';
+import { torqueWords as playerTorque, unitShown } from '../guide/words';
+import { unitWords } from '../ingest/noteWords';
+import type { Callout, Torque } from '../schema/guide';
 
 const many = (n: number, one: string, several: string): string => (n === 1 ? one : several);
 const pct = (score: number): number => Math.round(score * 100);
@@ -20,6 +22,20 @@ const inWords = (n: number): string => SMALL_NUMBERS[n] ?? String(n);
 const DIGIT_WORDS: Readonly<Record<string, string>> = { '0': 'zero', '1': 'one', '2': 'two', '5': 'five', '8': 'eight' };
 const charWords = (char: string): string => (/\d/.test(char) ? `a ${DIGIT_WORDS[char] ?? `digit ${char}`}` : `a letter ${char}`);
 const LEVEL_WORDS: Readonly<Record<Callout['level'], string>> = { warning: 'warning', caution: 'caution', note: 'note' };
+
+/** A torque as the guide's own player prints it after "Tighten to" (see words.torqueShown). */
+function torqueShown(value: number, unit: Torque['unit'], note?: string, what?: string): string {
+  const printed = playerTorque({ value, unit });
+  return `${printed.main} (${printed.other})${what !== undefined && what.trim() !== '' ? ` for the ${what.trim()}` : ''}${note !== undefined && note.trim() !== '' ? ` ${note.trim()}` : ''}`;
+}
+
+/**
+ * The torques of one step, each as the player prints it. Where a step has more than one, the player says what each is for
+ * ("0.8 N·m (7.1 lbf·in) for the M3 x 4 mm screws"): `nameOf` gives the name of the row a torque tightens ('' when it has none).
+ */
+export function torquesShown(torques: readonly { value: number; unit: Torque['unit']; note?: string | undefined; row: string | null }[], nameOf: (row: string) => string): string[] {
+  return torques.map((torque) => torqueShown(torque.value, torque.unit, torque.note, torques.length > 1 && torque.row !== null ? nameOf(torque.row) : undefined));
+}
 
 export const words = {
   // ---- what a row is ----
@@ -160,6 +176,8 @@ export const words = {
     suggested: 'Suggested by the tool, not confirmed',
     read: 'Read from your text, not confirmed',
     needs: (n: number) => `Needs you: ${n}`,
+    /** The tag on the card itself. It says what it counts: the head of the panel counts everything open in the whole draft, on every card. */
+    needsHere: (n: number) => `Needs you on this card: ${n}`,
     done: 'Done',
     /** Why "This step is right" has nothing to do yet: the rows that are open, and whatever else about the step is. */
     stillOpen: (rows: number, others: number) => {
@@ -210,6 +228,10 @@ export const words = {
     editWords: 'Edit the words',
     keepWritten: 'Keep it as written',
     removeTorque: 'Remove the torque',
+    /** The first answer of "check this torque": it names the value and the unit it keeps, as the guide will print them ("Keep 0.6 N·m (5.3 lbf·in)"). */
+    keepTorque: (shown: string) => `Keep ${shown}`,
+    /** The second answer of "check this torque": another value, typed. */
+    useOtherTorque: 'Use this value instead',
     yesAtStep: (n: number) => `Yes, at step ${n}`,
     showAtStep: (n: number) => `Show it at step ${n}`,
     seen: 'I have seen this',
@@ -228,7 +250,59 @@ export const words = {
     wordsOnly: 'The sentence will be added to the details of the step.',
     noShape: 'The guide will list it with no picture.',
     out: 'The guide will not mention it.',
+    /** Under the button that sets a torque, before it is pressed: what the guide will print ("The guide will show: Tighten to 6 lbf·in (0.68 N·m)."). */
+    torqueWill: (shown: string) => `The guide will show: Tighten to ${shown}.`,
   },
+
+  // ---- a torque the author types ----
+  /**
+   * A torque exactly as the guide's own player prints it after "Tighten to": the value in its unit, the same torque in the
+   * other common unit, what it is for when the step has several (`what`), and its note ("6 lbf·in (0.68 N·m)",
+   * "0.8 N·m (7.1 lbf·in) max", "0.8 N·m (7.1 lbf·in) for the M3 x 4 mm screws"). Every line of this mode that says
+   * a torque that is, or will be, in the guide says it this way: under the button before the press, in the line said back,
+   * in the card's own "Tighten to" line and on the button that keeps a reading. The second unit is the author's best check
+   * against a wrong unit.
+   */
+  torqueShown,
+  /**
+   * What a unit is called in the list of units: the word authors type for it, and, where the guide prints another word,
+   * that word too, once ("in-lb (shown as lbf·in)").
+   */
+  unitName: (unit: Torque['unit']) => (unitWords(unit) === unitShown(unit) ? unitWords(unit) : `${unitWords(unit)} (shown as ${unitShown(unit)})`),
+  unitNone: 'Choose the unit',
+  /**
+   * Why the button that sets a torque has nothing to do yet. The page writes "Not now: " in front of the reason of a
+   * button that has nothing to do (see .w-why in write.css), so the reason itself does not start with it: it did,
+   * and the page read "Not now: Not now: choose the unit first."
+   */
+  torqueNoValue: 'Type the value first.',
+  torqueNotPlain: 'Type the value as a plain number, such as 0.6.',
+  torqueNoUnit: 'Choose the unit first.',
+  /** Under the list of units, when the tool chose one: where it has that from. */
+  unitFromText: 'Chosen because it is the only unit your text names.',
+  /** In "Edit the words", where a step may have several torques: why "Done editing" has nothing to do yet, and what happens to a line with no value. */
+  torqueLineNoUnit: (n: number) => `Choose the unit of torque ${n} first.`,
+  torqueLineNotPlain: (n: number) => `Type torque ${n} as a plain number, such as 0.6.`,
+  torqueLineEmpty: 'Nothing typed: this torque will be left out.',
+  /** The field for a note beside a typed torque. It is never filled in by the tool. */
+  torqueNoteLabel: 'A note with it (such as max)',
+  /** The field for the value: of a torque that could not be read, and of another value in place of a reading. */
+  torqueValueLabel: 'Torque to show',
+  torqueOtherLabel: 'Another torque to show',
+  /**
+   * The question of "check this torque" (kind B): the whole sentence (or cell) the torque was read from, what was read, in
+   * the guide's own words, and the other sentence, line or cell of the step that may bear on it. `from`: where the words
+   * stood ("text" for a procedure, "file" for a spreadsheet).
+   */
+  torqueCheck: (check: { reading: { value: number; unit: Torque['unit']; note?: string }; sentence: string; other: string }, from: 'text' | 'file') =>
+    `Your ${from} says "${check.sentence}". The tool read: Tighten to ${torqueShown(check.reading.value, check.reading.unit, check.reading.note)}. The step also says "${check.other}". Does that change the torque?`,
+  /** On "What we found": how many torques the author will be asked about, the two sorts apart. '' when there are none. */
+  foundTorques: (unread: number, toCheck: number) =>
+    [unread > 0 ? `${unread} ${many(unread, 'torque', 'torques')} could not be read.` : '', toCheck > 0 ? `${toCheck} ${many(toCheck, 'torque was read and needs', 'torques were read and need')} a look.` : ''].filter((each) => each !== '').join(' '),
+  /** (Said of the torques that are asked about only: one that read plainly is in its step already.) */
+  foundTorquesNext: (n: number) => `${many(n, 'It is not', 'None of them is')} in the guide until you have answered: you are asked about ${many(n, 'it', 'each one')} after "Continue".`,
+  /** The head of the review counts what is open in the whole draft, and says so: "21 open in all". (The card's own tag counts the card.) */
+  openInAll: (n: number) => `${n} open in all`,
 
   // ---- the picture ----
   /**
@@ -239,33 +313,47 @@ export const words = {
    * (their marks are dashed). `more.shownBeyond`: the part on show carries a mark although it is
    * not among the first. `more.faint`: the parts in front of those that are behind are drawn
    * faint. `more.shown`: the part on show (Previous part, Next part), by its number and where it
-   * is; the sentence then says where that one is, not where the first is.
+   * is; the sentence then says where that one is, not where the first is. `more.behindMarks`:
+   * how many dashed marks are drawn for the pieces that are behind (pieces that stand closer
+   * together than a mark is wide share one mark, with their count beside it); left out, one each.
    */
-  marked: (n: number, what: string | null, where: string | null, ringsMost: number, asked = false, more: { behind?: number; shownBeyond?: boolean; faint?: boolean; shown?: { number: number; place: string | null } | null } = {}) => {
+  marked: (n: number, what: string | null, where: string | null, ringsMost: number, asked = false, more: { behind?: number; shownBeyond?: boolean; faint?: boolean; shown?: { number: number; place: string | null } | null; behindMarks?: number | null } = {}) => {
     const about = asked ? `${what ? ',' : ':'} the ${many(n, 'part', 'parts')} this row is asked about` : '';
     const head = `${n} ${many(n, 'part', 'parts')} marked${what ? `: ${what}` : ''}${about}.`;
     const hidden = more.behind ?? 0;
     const ringed = Math.min(n, ringsMost);
+    // The marks as they are drawn: one for each piece, or fewer where pieces share a mark ("8 are behind other parts" is not said over ONE mark as "dashed marks").
+    const drawn = more.behindMarks !== undefined && more.behindMarks !== null && more.behindMarks >= 1 && more.behindMarks < hidden ? more.behindMarks : hidden;
+    const marks = drawn >= hidden ? many(hidden, 'a dashed mark', 'dashed marks') : drawn === 1 ? `one dashed mark, with ×${hidden} beside it` : `${drawn} dashed marks, with counts beside them`;
     const behindOnly =
       hidden <= 0
         ? ''
         : n === 1
           ? ' It is behind other parts (a dashed mark).'
           : hidden >= ringed && n <= ringsMost
-            ? ` ${n === 2 ? 'Both' : `All ${n}`} are behind other parts (dashed marks).`
-            : ` ${hidden}${n > ringsMost ? ' of those' : ''} ${many(hidden, 'is', 'are')} behind other parts (${many(hidden, 'a dashed mark', 'dashed marks')}).`;
+            ? ` ${n === 2 ? 'Both' : `All ${n}`} are behind other parts (${marks}).`
+            : ` ${hidden}${n > ringsMost ? ' of those' : ''} ${many(hidden, 'is', 'are')} behind other parts (${marks}).`;
     const behind = hidden > 0 && more.faint ? `${behindOnly} The parts in front of ${many(hidden, 'it', 'them')} are drawn faint.` : behindOnly;
     const lower = (text: string): string => text.charAt(0).toLowerCase() + text.slice(1);
-    const onShow = more.shown && n > 1 ? ` On show: part ${more.shown.number}${more.shown.place ? `, ${lower(more.shown.place)}` : ''}.` : '';
+    // (Of two, the sentence says so: "part 1 of 2, the left one".)
+    const onShow = more.shown && n > 1 ? ` On show: part ${more.shown.number}${n === 2 ? ' of 2' : ''}${more.shown.place ? `, ${lower(more.shown.place)}` : ''}.` : '';
     if (n > ringsMost) return `${head} ${more.shownBeyond ? `Marks are on the first ${ringsMost - 1} and on the part on show` : `Marks are on the first ${ringsMost}`}.${onShow}${behind}`;
     if (onShow !== '') return `${head}${onShow}${behind}`;
     if (!where) return `${head}${behind}`;
     return `${head} ${n === 1 ? 'Where it is' : 'The first'}: ${lower(where)}.${behind}`;
   },
-  /** Where one part stands among the parts of its row, counted along the way the row runs: "second from the left". */
-  along: (rank: number, from: 'left' | 'front' | 'top') => `${ORDINALS[rank] ?? `number ${rank}`} from the ${from}`,
-  /** Both: counted along the row, then the part of the machine ("second from the left, rear left, at mid height"). */
-  placeOnShow: (along: string | null, where: string | null) => (along && where ? `${along}, ${where.charAt(0).toLowerCase() + where.slice(1)}` : (along ?? where)),
+  /**
+   * Where one part stands among the parts of its row, counted along the way the row runs: "second
+   * from the left". `of`: how many parts the row has; of two, the part is "the left one" or "the
+   * right one" (the front one, the rear one; the top one, the bottom one). Left and right are the
+   * machine's own, as everywhere in this mode.
+   */
+  along: (rank: number, from: 'left' | 'front' | 'top', of?: number) => {
+    if (of === 2 && (rank === 1 || rank === 2)) return `the ${rank === 1 ? from : from === 'left' ? 'right' : from === 'front' ? 'rear' : 'bottom'} one`;
+    return `${ORDINALS[rank] ?? `number ${rank}`} from the ${from}`;
+  },
+  /** Where the part on show is: its place along the row when the row runs in one line; else the part of the machine it is in. One place, not both. */
+  placeOnShow: (along: string | null, where: string | null) => along ?? where,
   markedCard: 'the parts of this card',
   markedChosen: 'the parts chosen so far',
   markedInOrder: 'the chosen parts, in their order',
@@ -327,6 +415,13 @@ export const words = {
     stepList: (n: number, list: string) => `Step ${n}: the ${list} were changed.`,
     stepAt: (n: number) => `Step ${n}: the picture now knows where to look.`,
     torque: (n: number, removed: boolean) => (removed ? `Step ${n}: the torque was removed.` : `Step ${n}: the torque was set.`),
+    /** Said back after a torque was typed or kept: the value and the unit that were written, as the guide will print them. */
+    torqueNow: (n: number, shown: string) => `Step ${n}: the torque is now ${shown}.`,
+    /**
+     * What a step holds after a torque was typed or kept, or after "Edit the words" changed its torques: every one of them
+     * as it now stands. A step that holds more than one says how many ("Step 2 now has 2 torques: ... and ...").
+     */
+    torquesNow: (n: number, shown: readonly string[]) => (shown.length === 0 ? `Step ${n} now has no torque.` : shown.length === 1 ? `Step ${n}: the torque is now ${shown[0] ?? ''}.` : `Step ${n} now has ${shown.length} torques: ${shown.slice(0, -1).join(', ')} and ${shown[shown.length - 1] ?? ''}.`),
     callout: () => 'The words were changed.',
     calloutPlaced: (n: number) => `It is shown at step ${n}.`,
     toolNote: (name: string) => `The extra line for "${name}" was changed.`,

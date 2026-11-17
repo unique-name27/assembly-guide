@@ -30,6 +30,17 @@
     "about": "f:seat-both-processors:0"
   },
   {
+    "type": "torque",
+    "step": "fit-both-heatsinks",
+    "index": 0,
+    "value": {
+      "value": 0.9,
+      "unit": "Nm",
+      "row": null
+    },
+    "about": "n:1"
+  },
+  {
     "type": "no-shape",
     "row": "p:21#1",
     "qty": 1

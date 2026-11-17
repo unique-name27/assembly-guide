@@ -655,8 +655,9 @@ describe('readProcedure: parts', () => {
     const intake = readText('1. Close the lid. Secure with 16 screws. Tighten to 0.5 to 0.7 Nm.\n2. Fit the cover. Tighten to 0.6 N·m (6.3 in-lb).');
     expect(intake.steps.flatMap((step) => step.torque)).toEqual([]);
     expect(intake.notes.map((note) => [note.code, note.level, note.message, note.step, note.line ?? null])).toEqual([
-      ['TORQUE_RANGE', 'check', '"0.5 to 0.7 Nm" is a range. Type the one value to show, or remove the torque.', 's:p1', 'p:1#2'],
-      ['TORQUE_UNITS_DISAGREE', 'check', 'Your file says 0.6 N·m and 6.3 in-lb. Those are not the same: 0.6 N·m is 5.3 in-lb.', 's:p2', null],
+      // (Fifth round, P4: the whole sentence is shown, never a stretch from inside it.)
+      ['TORQUE_RANGE', 'check', '"Tighten to 0.5 to 0.7 Nm" gives a range. Type the one value to show, or remove the torque.', 's:p1', 'p:1#2'],
+      ['TORQUE_UNITS_DISAGREE', 'check', 'Your file says 0.6 N·m and 6.3 in-lb. Those are not the same: 0.6 N·m is 5.3 in-lb. Type the one value to show and choose its unit, or remove the torque.', 's:p2', null],
     ]);
   });
 

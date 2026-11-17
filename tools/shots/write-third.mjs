@@ -119,12 +119,15 @@ const thirdKit = async () => {
     });
   };
   // What the sentence must say about the pieces that are behind other parts (src/author/words.ts, marked).
-  s.behindWords = (behind, pieces, faint, ringsMost = 24) => {
+  // (`marks`: how many dashed marks are drawn for them. Pieces that stand closer together than a mark is wide share one mark with
+  // their count beside it, and the sentence counts the marks as they are drawn; left out: one mark each.)
+  s.behindWords = (behind, pieces, faint, ringsMost = 24, marks = behind) => {
     if (behind === 0) return '';
     const tail = faint ? ' The parts in front of ' + (behind === 1 ? 'it' : 'them') + ' are drawn faint.' : '';
     if (pieces === 1) return ' It is behind other parts (a dashed mark).' + tail;
-    if (behind >= Math.min(pieces, ringsMost) && pieces <= ringsMost) return ' ' + (pieces === 2 ? 'Both' : 'All ' + pieces) + ' are behind other parts (dashed marks).' + tail;
-    return ' ' + behind + (pieces > ringsMost ? ' of those' : '') + (behind === 1 ? ' is' : ' are') + ' behind other parts (' + (behind === 1 ? 'a dashed mark' : 'dashed marks') + ').' + tail;
+    const drawn = marks >= 1 && marks < behind ? (marks === 1 ? 'one dashed mark, with ×' + behind + ' beside it' : marks + ' dashed marks, with counts beside them') : behind === 1 ? 'a dashed mark' : 'dashed marks';
+    if (behind >= Math.min(pieces, ringsMost) && pieces <= ringsMost) return ' ' + (pieces === 2 ? 'Both' : 'All ' + pieces) + ' are behind other parts (' + drawn + ').' + tail;
+    return ' ' + behind + (pieces > ringsMost ? ' of those' : '') + (behind === 1 ? ' is' : ' are') + ' behind other parts (' + drawn + ').' + tail;
   };
   // A dashed mark is on pieces that are behind another part, and on no other; the page's count and the sentence say the same.
   // `solidPieces`: the pieces are small (screws), so what is seen at the middle of a whole-line mark of one piece is a marked part.
@@ -139,7 +142,7 @@ const thirdKit = async () => {
     t.need(stood === Math.min(pieces.length, 24), label + ': the marks stand for ' + stood + ' pieces and ' + pieces.length + ' are marked');
     t.need(w.marks().behind === behind, label + ': the dashed marks stand for ' + behind + ' pieces and the page counts ' + w.marks().behind + ' behind other parts');
     const said = s.marked();
-    const tail = s.behindWords(behind, pieces.length, w.marks().faint);
+    const tail = s.behindWords(behind, pieces.length, w.marks().faint, 24, rings.filter((ring) => ring.behind).length);
     if (behind > 0) t.need(said.endsWith(tail.trim()), label + ': ' + behind + ' of ' + pieces.length + ' pieces are behind and the sentence reads "' + said + '", not "... ' + tail.trim() + '"');
     else t.need(!/behind other parts|drawn faint/.test(said), label + ': no piece is behind and the sentence reads "' + said + '"');
     return { marks: rings.length, behind, faint: w.marks().faint, said };
@@ -204,8 +207,11 @@ const thirdKit = async () => {
     } else t.need(!line || line.hidden, label + ': ' + u.focusName() + ' is in view and the line still reads "' + s.clean(line?.textContent) + '"');
     return out;
   };
-  // An item the keyboard was brought to: when not every answer fits the card, a line under the question says how many answers
-  // there are and how many are further down; when all fit, there is no such line.
+  // An item the keyboard was brought to: when an answer is further down than the card shows, a line under the question says how
+  // many answers there are and how many are further down; otherwise there is no such line.
+  // (Fifth round: an answer counts as further down only when none of its controls, its button, field or list, is in the card's
+  // view. Before, an answer whose last line was cut counted too, and the page said "2 answers. 2 are further down." with the
+  // first answer's field in view.)
   s.answersSaid = (label) => {
     const heading = document.activeElement;
     const block = heading?.closest?.('.w-rowblock, .w-own');
@@ -215,12 +221,17 @@ const thirdKit = async () => {
     const frame = card.getBoundingClientRect();
     const foot = frame.top + card.clientHeight;
     const each = [...answers.children].filter((child) => child.getClientRects().length > 0);
-    const below = each.filter((child) => child.getBoundingClientRect().bottom > foot + 1).length;
+    const seen = (control) => {
+      const box = control.getBoundingClientRect();
+      return box.height > 0 && Math.min(box.bottom, foot) - Math.max(box.top, frame.top) >= Math.min(box.height, 14);
+    };
+    const controlsOf = (answer) => (answer.matches('button, input, select, textarea') ? [answer] : [...answer.querySelectorAll('button, input, select, textarea')]);
+    const below = each.filter((child) => !controlsOf(child).some(seen)).length;
     const line = block.querySelector('.w-ask .w-below');
     const name = s.titleOf(heading).slice(0, 40);
     if (below > 0) {
       const want = each.length === 1 ? '1 answer. It is further down.' : each.length + ' answers. ' + below + (below === 1 ? ' is' : ' are') + ' further down.';
-      if (t.need(!!line, label + ', "' + name + '": ' + below + ' of ' + each.length + ' answers are cut by the foot of the card or below it, and nothing under the question says so')) {
+      if (t.need(!!line, label + ', "' + name + '": ' + below + ' of ' + each.length + ' answers have no control in the card\'s view, and nothing under the question says so')) {
         t.need(s.clean(line.innerText) === want, label + ', "' + name + '": the line under the question reads "' + s.clean(line.innerText) + '", not "' + want + '"');
         const box = line.getBoundingClientRect();
         t.need(box.top >= frame.top - 1 && box.bottom <= foot + 1, label + ', "' + name + '": the line that counts the answers is itself out of view (' + Math.round(box.top) + ' to ' + Math.round(box.bottom) + ', the card shows ' + Math.round(frame.top) + ' to ' + Math.round(foot) + ')');
@@ -228,7 +239,7 @@ const thirdKit = async () => {
         const sentence = block.querySelector('.w-ask .w-sentence');
         t.need(!!sentence && sentence.getBoundingClientRect().bottom <= box.top + 1 && box.bottom <= answers.getBoundingClientRect().top + 1, label + ', "' + name + '": the line does not stand under the question and above the answers');
       }
-    } else t.need(!line, label + ', "' + name + '": every answer shows, and a line reads "' + s.clean(line?.innerText) + '"');
+    } else t.need(!line, label + ', "' + name + '": every answer has a control in view, and a line reads "' + s.clean(line?.innerText) + '"');
     return { item: name, answers: each.length, below, line: line ? s.clean(line.innerText) : null };
   };
   // Under a title that rests at the top of the card: how tall the strip is that covers what is left of a cut line (0 when the title ends where a whole line starts).

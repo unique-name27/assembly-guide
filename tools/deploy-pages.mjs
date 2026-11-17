@@ -56,9 +56,12 @@ const PRIVATE_PATTERNS = [
 ];
 const TEXT_FILE = /\.(html|js|mjs|css|json|svg|txt|map|webmanifest)$/i;
 /** Files an author brings to "Write the steps". They are confidential and are never part of a site. */
-const INSTRUCTION_FILE = /\.(xlsx|xlsm|xlsb|xltx|xltm|xlt|xls|xla|xlam|slk|ods|ots|fods|docx|docm|dotx|dotm|dot|doc|odt|ott|fodt|wps|rtf|csv|tsv)$/i;
-/** A procedure may also be a text file or a PDF. The built site has none of its own outside its assets folder. */
-const TEXT_OR_PDF = /\.(txt|pdf)$/i;
+const INSTRUCTION_FILE = /\.(xlsx|xlsm|xlsb|xltx|xltm|xlt|xls|xla|xlam|slk|ods|ots|fods|docx|docm|dotx|dotm|dot|doc|odt|ott|fodt|wps|rtf|csv|tsv|pptx|ppt|odp)$/i;
+/**
+ * A procedure may also be a text file, a PDF, a Markdown file, a page saved from a browser or from Word (.htm, .mht) or an .xml
+ * file. The built site has none of its own outside its assets folder (its one page is index.html).
+ */
+const TEXT_OR_PDF = /\.(txt|pdf|md|markdown|htm|mht|mhtml|xml)$/i;
 const DRAFT_FILE = /\.draft\.json$/i;
 
 /** True when a value read from JSON holds a draft anywhere inside it, under any key: an object that says it is one (`kind`) or carries a draft's version (`draftV`). */
@@ -94,30 +97,54 @@ export function isDraftText(text) {
   }
 }
 
-/** A quote as it may stand in a file: plain, single, with backslashes in front of it (text held inside other text), or as `&quot;`. */
-const QUOTE = String.raw`(?:\\*["']|&quot;|&#34;|&#x22;)`;
+/**
+ * A quote as it may stand in a file: plain, single, with backslashes in front of it (text held inside other text), as a character
+ * reference in any of its spellings (`&quot;`, `&QUOT;`, `&#34;`, `&#034;`, `&#x22;`, `&#X22;`), or as `%22` in an address.
+ */
+const QUOTE = String.raw`(?:\\*["']|&[qQ][uU][oO][tT];|&#0*34;|&#[xX]0*22;|%22)`;
+/** White space as it stands in a file, in text held inside other text (`\n`), or in an address (`%20`, `%0A`). */
+const SPACE = String.raw`(?:\s|\\+[nrt]|%20|%0[aAdD]|%09)*`;
+/** A colon, and the white space round it, as they stand in a file or in an address (`%3A`). */
+const COLON = `${SPACE}(?::|%3[aA])${SPACE}`;
+/** An opening brace, as it stands in a file or in an address (`%7B`). */
+const OPEN = String.raw`(?:\{|%7[bB])`;
 /**
  * What a draft file says of itself, as it stands in the file: `"kind": "assembly-guide-draft"` or `"draftV": 1`. The quotes may be
  * written in any of those ways, and round `kind` and its value they may be missing. (The page's own code holds the two words too, but
  * never written like this: it says `kind===...` and `draftV:1` with no quotes, and `"draftV"in`.)
  */
-const DRAFT_MARK = new RegExp(`${QUOTE}?kind${QUOTE}?\\s*:\\s*${QUOTE}?assembly-guide-draft|${QUOTE}draftV${QUOTE}\\s*:\\s*\\d`);
+const DRAFT_MARK = new RegExp(`${QUOTE}?kind${QUOTE}?${COLON}${QUOTE}?assembly-guide-draft|${QUOTE}draftV${QUOTE}${COLON}\\d`);
 
 /**
  * True when a text starts as every draft file starts: its first keys, in the order the page writes them (`about`, then `aliases`
  * or `answered`). The start of a draft that was cut short holds the author's wording and no mark of what it is.
  */
 export function startsLikeDraft(text) {
-  const head = text.replace(/^\uFEFF/, '').slice(0, 20000);
-  if (!new RegExp(`^\\s*\\{\\s*${QUOTE}about${QUOTE}\\s*:\\s*\\{`).test(head)) return false;
-  if (new RegExp(`${QUOTE}(?:aliases|answered)${QUOTE}\\s*:`).test(head)) return true;
-  // Cut inside its first field: it does not close.
-  try {
-    JSON.parse(text);
-    return false;
-  } catch {
-    return true;
+  const whole = text.replace(/^\uFEFF/, '');
+  const head = whole.slice(0, 20000);
+  const start = new RegExp(`${OPEN}${SPACE}${QUOTE}about${QUOTE}${COLON}${OPEN}`, 'g');
+  for (let match = start.exec(head); match; match = start.exec(head)) {
+    // Where the draft may start: at the head of the text or of a line, straight or behind a quote (a draft held as a string:
+    // `"{\"about\":...`), and on the first line behind anything at all (`var d = {"about":...`).
+    const before = head.slice(0, match.index);
+    const lineStart = before.lastIndexOf('\n') + 1;
+    if (lineStart > 0 && !new RegExp(`^\\s*${QUOTE}?\\s*$`).test(before.slice(lineStart))) continue;
+    if (new RegExp(`${QUOTE}(?:aliases|answered)${QUOTE}${COLON}`).test(head.slice(match.index))) return true;
+    // Cut inside its first field: the brace it opens with is never closed.
+    let depth = 0;
+    let closed = false;
+    const braces = /[{}]|%7[bBdD]/g;
+    braces.lastIndex = match.index;
+    for (let brace = braces.exec(whole); brace && !closed; brace = braces.exec(whole)) {
+      if (brace[0] === '{' || /%7b/i.test(brace[0])) depth += 1;
+      else {
+        depth -= 1;
+        closed = depth === 0;
+      }
+    }
+    if (!closed) return true;
   }
+  return false;
 }
 
 /**
@@ -150,8 +177,10 @@ export function holdsDraftMark(bytes) {
   const words = ['assembly-guide-draft', 'draftV'];
   const there = words.some((word) => bytes.includes(word) || bytes.includes(Buffer.from(word, 'utf16le')) || bytes.includes(Buffer.from(word, 'utf16le').swap16()));
   if (there && readingsOf(bytes).some((text) => DRAFT_MARK.test(text))) return true;
-  // And the start of a draft that was cut short before it says what it is.
-  return (bytes[0] === 0x7b || bytes[0] === 0xef || bytes[0] === 0xff || bytes[0] === 0xfe || bytes[1] === 0 || bytes[0] === 0x20 || bytes[0] === 0x0a || bytes[0] === 0x0d || bytes[0] === 0x09) && readingsOf(bytes).some((text) => startsLikeDraft(text));
+  // And the start of a draft that was cut short before it says what it is: wherever in the file it stands (behind a quote, behind
+  // `var d = `, under a first line of other text). (A quick look at the bytes first: the word every draft starts with.)
+  const about = bytes.includes('about') || bytes.includes(Buffer.from('about', 'utf16le')) || bytes.includes(Buffer.from('about', 'utf16le').swap16());
+  return about && readingsOf(bytes).some((text) => startsLikeDraft(text));
 }
 
 /**

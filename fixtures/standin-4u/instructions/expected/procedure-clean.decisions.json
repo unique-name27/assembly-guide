@@ -20,6 +20,17 @@
     "ordered": true
   },
   {
+    "type": "torque",
+    "step": "fit-both-heatsinks",
+    "index": 0,
+    "value": {
+      "value": 0.9,
+      "unit": "Nm",
+      "row": null
+    },
+    "about": "n:0"
+  },
+  {
     "type": "no-shape",
     "row": "p:19#1",
     "qty": 1

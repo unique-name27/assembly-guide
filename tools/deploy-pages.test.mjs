@@ -274,3 +274,83 @@ describe('publishProblems: a draft kept as text inside something else, and the s
     for (const name of ['kit.xla', 'kit.xlam', 'kit.slk', 'kit.ott', 'kit.ots', 'assets/kit.wps']) expect(publishProblems(site({ [name]: 'x' }), ['demo'])).toEqual([`${name} is an instruction source file.`]);
   });
 });
+
+// ---- the fourth round: the start of a draft behind something else, quotes in every spelling, and more kinds of procedure file ----
+
+describe('publishProblems: what was left of the third round', () => {
+  /** The start of the draft, cut before it says what it is. */
+  const cut = savedDraft.slice(0, savedDraft.indexOf('"draftV"') - 3);
+  /** The same, cut inside its very first field: no key but "about" is left. */
+  const early = savedDraft.slice(0, savedDraft.indexOf('ACME internal') + 13);
+
+  it('the texts made for this test are what they are meant to be', () => {
+    expect(cut).not.toContain('draftV');
+    expect(cut).not.toContain('assembly-guide-draft');
+    expect(early).toContain('ACME internal');
+    expect(early).not.toContain('aliases');
+  });
+
+  it.each([
+    ['held as a string, every quote written with a backslash', (text) => JSON.stringify(text)],
+    ['the same without the closing quote', (text) => JSON.stringify(text).slice(0, -1)],
+    ['behind "var d = "', (text) => `var d = ${text}`],
+    ['behind "export default "', (text) => `export default ${text}`],
+    ['under a first line of other text', (text) => `Notes kept for later\n${text}`],
+    ['under a first line of other text, as a string', (text) => `saved:\n${JSON.stringify(text)}`],
+  ])('the start of a draft, cut short, %s, stops the publish', (_, wrap) => {
+    for (const start of [cut, early]) {
+      const text = wrap(start);
+      expect(startsLikeDraft(text), text.slice(0, 60)).toBe(true);
+      expect(publishProblems(site({ 'assets/notes.txt': text }), ['demo'])).toEqual(['assets/notes.txt is a draft.']);
+      expect(publishProblems(site({ 'assets/notes.js': text }), ['demo'])).toEqual(['assets/notes.js is a draft.']);
+    }
+  });
+
+  it.each([
+    ['&#X22;', (text) => text.replace(/"/g, '&#X22;')],
+    ['&#034;', (text) => text.replace(/"/g, '&#034;')],
+    ['&QUOT;', (text) => text.replace(/"/g, '&QUOT;')],
+    ['&Quot;', (text) => text.replace(/"/g, '&Quot;')],
+    ['&#x0022;', (text) => text.replace(/"/g, '&#x0022;')],
+    ['%22 (as in an address)', (text) => encodeURIComponent(text)],
+    ['%22 with the colons left as they are', (text) => text.replace(/"/g, '%22')],
+  ])('a whole draft with its quotes written as %s stops the publish', (_, write) => {
+    const text = write(savedDraft);
+    expect(text).not.toContain('"');
+    expect(holdsDraftMark(Buffer.from(text))).toBe(true);
+    expect(publishProblems(site({ 'assets/page.html': `<pre>${text}</pre>` }), ['demo'])).toEqual(['assets/page.html is a draft.']);
+    // And the start of it, cut short, in the same writing.
+    expect(startsLikeDraft(write(cut))).toBe(true);
+  });
+
+  it('files that only look a little like it are not drafts', () => {
+    expect(startsLikeDraft('{"about":{"version":1}}')).toBe(false);
+    expect(startsLikeDraft('var d = {"about":{"version":1}};')).toBe(false);
+    expect(startsLikeDraft('var d = {about:{intro:"x"},aliases:[]};')).toBe(false);
+    expect(startsLikeDraft('A page about the product.\nRead {"about" for more.')).toBe(false);
+    expect(startsLikeDraft('first line\n  x = {"about":{"intro":"cut')).toBe(false);
+    expect(
+      publishProblems(
+        site({
+          'assets/about.js': 'const page={about:{intro:"x"},answered:{}};export default page;',
+          'assets/app.js': 'const t=JSON.parse(\'{"about":{"version":1}}\');export{t};',
+          'assets/licence.txt': 'This text is about {a thing} and "about": nothing else.',
+          'assets/page.html': '<p>&quot;kind&quot; of thing, and a &#34;draft&#34; of a letter: 1</p>',
+        }),
+        ['demo'],
+      ),
+    ).toEqual([]);
+  });
+
+  it.each([['procedure.md'], ['procedure.MD'], ['guides/demo/procedure.htm'], ['procedure.mht'], ['guides/demo/steps.xml'], ['notes.markdown']])('a procedure as Markdown, a saved page or .xml outside the assets folder stops the publish: %s', (name) => {
+    expect(publishProblems(site({ [name]: '1. Fit the lid.' }), ['demo'])).toEqual([`${name} is a text file or a PDF outside the assets folder. It may be an instruction source file.`]);
+  });
+
+  it.each([['procedure.pptx'], ['assets/procedure.ppt'], ['procedure.odp']])('and a procedure as slides stops it wherever it is: %s', (name) => {
+    expect(publishProblems(site({ [name]: 'x' }), ['demo'])).toEqual([`${name} is an instruction source file.`]);
+  });
+
+  it('the one page of the site and what the build puts in its assets folder still go out', () => {
+    expect(publishProblems(site({ 'assets/icons.xml': '<svg/>', 'assets/readme.md': 'A library says thanks.' }), ['demo'])).toEqual([]);
+  });
+});

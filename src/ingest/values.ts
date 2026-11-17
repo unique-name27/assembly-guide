@@ -6,8 +6,8 @@
  */
 import { wordTable } from './table';
 import type { Callout, Direction, Torque } from '../schema/guide';
-import { foldWidth, holdAgainst, howRead, parseTorqueCell, parseTorqueSentence, writtenOf, type Held, type TorqueRead } from './torque';
-import { ABBREVIATIONS, AS_REQUIRED_WORDS, COUNT_UNITS, MEASURE_UNITS, NOT_FITTED_WORDS, NUMBER_WORDS, PACK_WORDS, SIGNAL_WORDS } from './lexicon';
+import { foldWidth, namesTorqueUnit, parseTorqueCell, readPiece, sentences, stepReads, type StepPiece, type TorqueRead } from './torque';
+import { AS_REQUIRED_WORDS, COUNT_UNITS, MEASURE_UNITS, NOT_FITTED_WORDS, NUMBER_WORDS, PACK_WORDS, SIGNAL_WORDS } from './lexicon';
 
 /** A value read from a text, or the reason it was refused. `from` and `to` are the characters of `text` it was read from. */
 export type Read<T> =
@@ -82,54 +82,49 @@ export function parseQty(text: string): Read<{ n: number; unit: string | null }>
 
 // ---- torque ----
 
-export { foldTorqueUnit, foldWidth, looksLikeTorqueUnit, parseTorqueCell, parseTorqueSentence, torquesAgree, unitValues, unitsNamed } from './torque';
+export { foldTorqueUnit, foldWidth, goesOnFromAbove, judgeStep, limitOfNote, looksLikeTorqueUnit, namesTorqueUnit, oneUnitOf, parseTorqueCell, parseTorqueSentence, parseUnitCell, readPiece, sentences, shownOf, stepReads, TORQUE_CHECK, torquesAgree, unitValues, unitsNamed, withoutUnits } from './torque';
+export type { PieceKind, StepAsk, StepPiece, StepTorque, TorqueCheck, TorqueRead } from './torque';
 
 /**
  * Every torque of a text, in order. The reader itself is in torque.ts: it reads by a grammar, and
  * writes a torque only when the grammar has accounted for what stands around the value.
  *
  * With `unitHint` (the unit of a heading or of a unit column) the text is a Torque cell of a step
- * spreadsheet, and every character of it must be accounted for (parseTorqueCell). Without one it is
- * read sentence by sentence (parseTorqueSentence): a torque is read after "to", "at", "torque", a
- * limit word, an opening bracket or at the start, with one clean number directly before the unit.
+ * spreadsheet, and every character of it must be accounted for (parseTorqueCell). Without one the
+ * text is read as the words of one step: sentence by sentence by the closed rules of prose (R1 to
+ * R3: readPiece), and then the sentences are judged together (R4 and R5: judgeStep). One torque
+ * said twice is written once; the least and the most are a range; two torques are written only
+ * when each says what it is for.
  *
  * The unit is folded to one of the guide's five and never converted. "0,6" is read as 0.6 and says
  * so (notes: DECIMAL_COMMA). "0.6 ± 0.05 Nm" keeps "± 0.05" as the torque's note, "max 0.8 Nm"
  * keeps "max", and "2 Nm + 90°" keeps the turn. "0.6 N·m (5.3 in-lb)" is one torque, in the first
  * unit, when the two agree within 3 in 100.
  *
- * Refused, never guessed: a range (TORQUE_RANGE), no unit (TORQUE_NO_UNIT), a unit this tool does
- * not carry (TORQUE_UNIT_UNKNOWN), a number that could be read two ways (TORQUE_UNCLEAR), two
- * values that are not the same (TORQUE_UNITS_DISAGREE), zero (TORQUE_ZERO), a fraction
- * (TORQUE_FRACTION), a sign in front (TORQUE_SIGN), and anything else that holds a torque unit and
- * was not understood (TORQUE_UNREADABLE). A text with no torque unit in it: an empty list.
+ * Refused, never guessed. Kind A, "could not be read": a range (TORQUE_RANGE), no unit
+ * (TORQUE_NO_UNIT), a unit this tool does not carry (TORQUE_UNIT_UNKNOWN), a number that could be
+ * read two ways (TORQUE_UNCLEAR), two values that are not the same (TORQUE_UNITS_DISAGREE), zero
+ * (TORQUE_ZERO), a fraction (TORQUE_FRACTION), a sign in front (TORQUE_SIGN), and anything else
+ * that holds a torque unit and was not understood (TORQUE_UNREADABLE). Kind B, "check this torque"
+ * (TORQUE_CHECK): the torque's own sentence was understood and another sentence of the text may
+ * bear on it; the refusal carries the reading (`check`). A text with no torque unit in it: an
+ * empty list.
  */
 export function parseTorque(text: string, unitHint?: Torque['unit']): TorqueRead[] {
   if (unitHint) return parseTorqueCell(text, unitHint);
-  const out: TorqueRead[] = [];
-  // The torques of the sentences are held against each other as the reader of a step holds them (holdAgainst).
-  const held: (Held & { read: TorqueRead })[] = [];
-  const parts = sentences(text);
-  for (const part of parts) {
-    for (const read of parseTorqueSentence(part.text, text.slice(0, part.from), parts.length === 1, text.slice(part.to))) {
-      if (!read.ok) {
-        out.push(read);
-        continue;
-      }
-      const written = writtenOf(part.text, read);
-      const verdict = holdAgainst(held, read, written);
-      if (verdict.is === 'again') continue;
-      if (verdict.is === 'clash') {
-        out.splice(out.indexOf(verdict.with.read), 1, { ok: false, code: verdict.code, seen: verdict.seen });
-        held.splice(held.indexOf(verdict.with), 1);
-        continue;
-      }
-      const placed: TorqueRead = { ...read, from: read.from + part.from, to: read.to + part.from };
-      out.push(placed);
-      held.push({ value: read.value, note: read.value.note, written, limit: howRead(read).limit, read: placed });
-    }
-  }
-  return out;
+  // (The number of a list at the head of a line, with a sentence behind it that names no torque, is no sentence: "1. Fit the lid."
+  // Not "1. 5 Nm" and not "1. Max. 2 Nm": there the number may be the head of the value.)
+  const parts = sentences(text, true).filter((part, index, all) => {
+    const next = all[index + 1];
+    const heads = /^\(?\d{1,3}[.)]$/.test(part.text) && /^\s*$/.test(text.slice(text.lastIndexOf('\n', part.from - 1) + 1, part.from));
+    return !(heads && next !== undefined && !text.slice(part.to, next.from).includes('\n') && /^\p{L}/u.test(next.text) && !namesTorqueUnit(next.text));
+  });
+  const pieces: StepPiece[] = [];
+  for (const part of parts) pieces.push(readPiece(part.text, 'sentence', pieces[pieces.length - 1] ?? null, parts.length === 1));
+  return stepReads(
+    pieces,
+    parts.map((part) => part.from),
+  );
 }
 
 // ---- small readers ----
@@ -162,47 +157,6 @@ export function parseSide(text: string): Direction | null {
     .replace(/^the\s+/, '')
     .replace(/[.\s]+$/, '');
   return SIDES[work] ?? null;
-}
-
-/**
- * The sentences of a text, each with its place in it. A sentence ends at ". ", "! " or "? " and at
- * a line break; not inside a number (0.6), not after an abbreviation (No., approx., e.g., i.e.,
- * Fig., min., max., Rev.), and not before a word that starts in lower case.
- */
-export function sentences(text: string): { text: string; from: number; to: number }[] {
-  const out: { text: string; from: number; to: number }[] = [];
-  let start = 0;
-  const push = (end: number) => {
-    let from = start;
-    let to = end;
-    while (from < to && /\s/.test(text[from] ?? '')) from += 1;
-    while (to > from && /\s/.test(text[to - 1] ?? '')) to -= 1;
-    if (to > from) out.push({ text: text.slice(from, to), from, to });
-    start = end;
-  };
-  for (let i = 0; i < text.length; i += 1) {
-    const char = text[i] ?? '';
-    if (char === '\n') {
-      push(i + 1);
-      continue;
-    }
-    if (char !== '.' && char !== '!' && char !== '?') continue;
-    // Closing brackets and quotes belong to the sentence they close.
-    let end = i + 1;
-    while (end < text.length && /[)\]"'”’]/.test(text[end] ?? '')) end += 1;
-    if (end < text.length && !/\s/.test(text[end] ?? '')) continue; // "0.6", "e.g.", "file.txt"
-    let next = end;
-    while (next < text.length && (text[next] === ' ' || text[next] === '\t')) next += 1;
-    if (next >= text.length || text[next] === '\n') continue; // the end of the line ends it anyway
-    if (char === '.') {
-      const word = /([\p{L}.]+)$/u.exec(text.slice(start, i))?.[1]?.toLowerCase() ?? '';
-      if (ABBREVIATIONS.includes(word)) continue;
-      if (/^\p{Ll}/u.test(text.slice(next))) continue;
-    }
-    push(end);
-  }
-  push(text.length);
-  return out;
 }
 
 const SIGNAL = new RegExp(`^(\\s*)(${Object.keys(SIGNAL_WORDS).join('|')})\\b(\\s*[:!]+|\\s+[-–—](?=\\s))?\\s*`, 'i');

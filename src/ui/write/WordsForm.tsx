@@ -6,10 +6,11 @@ import { useLayoutEffect, useState } from 'preact/hooks';
 import type { Writer } from '../../author/controller';
 import { sameWords, type DraftFile } from '../../author/draft';
 import type { DraftAction } from '../../author/reduce';
-import type { Callout, Torque } from '../../schema/guide';
+import { torquesShown, words } from '../../author/words';
+import type { Callout } from '../../schema/guide';
 import { Btn, Choice, Field, focusOn, setFallback } from './bits';
+import { torqueAnswer, UNIT_CHOICES } from './torqueAnswer';
 
-const UNITS: Torque['unit'][] = ['Nm', 'cNm', 'in-lb', 'ft-lb', 'kgf-cm'];
 const LEVELS: { value: Callout['level']; label: string }[] = [
   { value: 'warning', label: 'Warning' },
   { value: 'caution', label: 'Caution' },
@@ -49,20 +50,26 @@ export function WordsForm({ writer, stepId, back }: { writer: Writer; stepId: st
     writer.closeSub();
     focusOn(back, 'card-title');
   };
+  // The torques as they are typed now: a line with no value is left out; a line with a value needs a plain number and a unit the
+  // author chose (a new line starts on "Choose the unit"), and until then "Done editing" has nothing to do. Nothing is dropped in silence.
+  const lines = torques.map((entry) => ({ entry, empty: entry.value.trim() === '', answer: torqueAnswer(entry.value, entry.unit, entry.note) }));
+  const badAt = lines.findIndex((line) => !line.empty && line.answer.torque === null);
+  const torqueWhy = badAt < 0 ? null : lines[badAt]?.answer.why === words.torqueNoUnit ? words.torqueLineNoUnit(badAt + 1) : words.torqueLineNotPlain(badAt + 1);
   const done = () => {
     const actions: (DraftAction | ((now: DraftFile) => DraftAction | null))[] = [];
-    const words: ['title' | 'text' | 'way' | 'section', string, string][] = [
+    const texts: ['title' | 'text' | 'way' | 'section', string, string][] = [
       ['title', title, step.title],
       ['text', text, step.text ?? ''],
       ['way', way, step.way ?? ''],
       ['section', section, step.section ?? ''],
     ];
-    for (const [field, now, was] of words) if (now.trim() !== was.trim()) actions.push({ type: 'step-words', step: step.id, field, value: now });
+    for (const [field, now, was] of texts) if (now.trim() !== was.trim()) actions.push({ type: 'step-words', step: step.id, field, value: now });
     const toolNames = tools.map((name) => name.trim()).filter((name) => name !== '');
     const toolsBefore = step.tools.map((key) => draft.tools[key]?.name ?? '');
     if (toolNames.join('\n') !== toolsBefore.join('\n')) actions.push({ type: 'step-list', step: step.id, list: 'tools', values: toolNames });
     // Torques: each one typed is set in its place; what is left over at the end is taken away.
-    const good = torques.map((entry) => ({ value: Number(entry.value.replace(',', '.')), unit: entry.unit as Torque['unit'], row: entry.row === '' ? null : entry.row, ...(entry.note.trim() !== '' ? { note: entry.note.trim() } : {}) })).filter((entry) => Number.isFinite(entry.value) && entry.value > 0);
+    if (torqueWhy !== null) return;
+    const good = lines.flatMap(({ entry, answer }) => (answer.torque ? [{ ...answer.torque, row: entry.row === '' ? null : entry.row, ...(entry.note.trim() !== '' ? { note: entry.note.trim() } : {}) }] : []));
     const same = good.length === step.torque.length && good.every((entry, index) => { const was = step.torque[index]; return was !== undefined && was.value === entry.value && was.unit === entry.unit && was.row === entry.row && (was.note ?? '') === (entry.note ?? ''); });
     if (!same) {
       good.forEach((entry, index) => actions.push({ type: 'torque', step: step.id, index, value: entry }));
@@ -80,7 +87,8 @@ export function WordsForm({ writer, stepId, back }: { writer: Writer; stepId: st
     const checkList = checks.map((check) => check.trim()).filter((check) => check !== '');
     if (checkList.join('\n') !== step.checks.join('\n')) actions.push({ type: 'step-list', step: step.id, list: 'checks', values: checkList });
     setFallback('card-title');
-    if (actions.length > 0) writer.actMany(actions, `The words of step ${number} were changed.`);
+    // (Torques that changed are said back as they now stand, each with its value and its unit.)
+    if (actions.length > 0) writer.actMany(actions, `The words of step ${number} were changed.${same ? '' : ` ${words.say.torquesNow(number, torquesShown(good, (key) => draft.rows.find((row) => row.key === key)?.name ?? ''))}`}`);
     else writer.say('Nothing was changed.');
     close();
   };
@@ -130,10 +138,10 @@ export function WordsForm({ writer, stepId, back }: { writer: Writer; stepId: st
         <legend>Tighten to</legend>
         {torques.map((torque, index) => (
           <div class="w-line" key={index}>
-            <Field id={`words-torque-${index + 1}`} label={`Torque ${index + 1}`} value={torque.value} onInput={(value) => setTorques(set(torques, index, { ...torque, value }))} type="number" />
-            <Choice id={`words-torque-${index + 1}-unit`} label="Unit" value={torque.unit} options={UNITS.map((unit) => ({ value: unit, label: unit }))} onChange={(unit) => setTorques(set(torques, index, { ...torque, unit }))} />
+            <Field id={`words-torque-${index + 1}`} label={`Torque ${index + 1}`} value={torque.value} onInput={(value) => setTorques(set(torques, index, { ...torque, value }))} type="number" hint={lines[index]?.empty ? words.torqueLineEmpty : (lines[index]?.answer.will ?? lines[index]?.answer.why ?? null)} />
+            <Choice id={`words-torque-${index + 1}-unit`} label="Unit" value={torque.unit} options={UNIT_CHOICES} onChange={(unit) => setTorques(set(torques, index, { ...torque, unit }))} />
             <Choice id={`words-torque-${index + 1}-on`} label="What is tightened" value={torque.row} options={rowChoices} onChange={(row) => setTorques(set(torques, index, { ...torque, row }))} />
-            <Field id={`words-torque-${index + 1}-note`} label="A note with it" value={torque.note} onInput={(note) => setTorques(set(torques, index, { ...torque, note }))} />
+            <Field id={`words-torque-${index + 1}-note`} label={words.torqueNoteLabel} value={torque.note} onInput={(note) => setTorques(set(torques, index, { ...torque, note }))} />
             <Btn id={`words-torque-${index + 1}-remove`} onPress={() => setTorques(without(torques, index))}>
               Remove
             </Btn>
@@ -142,7 +150,7 @@ export function WordsForm({ writer, stepId, back }: { writer: Writer; stepId: st
         <Btn
           id="words-torque-add"
           onPress={() => {
-            setTorques([...torques, { value: '', unit: 'Nm', row: '', note: '' }]);
+            setTorques([...torques, { value: '', unit: '', row: '', note: '' }]);
             focusOn(`words-torque-${torques.length + 1}`);
           }}
         >
@@ -197,7 +205,7 @@ export function WordsForm({ writer, stepId, back }: { writer: Writer; stepId: st
         <Btn id="words-cancel" onPress={close}>
           Cancel
         </Btn>
-        <Btn id="words-done" primary onPress={done}>
+        <Btn id="words-done" primary why={torqueWhy} onPress={done}>
           Done editing
         </Btn>
       </div>

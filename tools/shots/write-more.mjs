@@ -152,7 +152,7 @@ const moreKit = async () => {
       .filter((group) => group.style.display !== 'none' && !document.getElementById('mark-rings').hidden)
       .map((group) => {
         const ring = group.querySelector('.marker-ring');
-        return { id: group.dataset.part, kind: group.dataset.kind, x: Number(ring.getAttribute('cx')), y: Number(ring.getAttribute('cy')), r: Number(ring.getAttribute('r')) };
+        return { id: group.dataset.part, kind: group.dataset.kind, x: Number(ring.getAttribute('cx')), y: Number(ring.getAttribute('cy')), r: Number(ring.getAttribute('r')), count: Number(group.dataset.count ?? 1) };
       });
   m.marked = () => document.getElementById('write-marked')?.innerText.replace(/\s+/g, ' ').replace(/^◯\s*/, '').trim() ?? '';
   // The numbers beside the rings (parts in a set order): the piece each belongs to, what it reads and where its middle is.
@@ -1114,9 +1114,11 @@ export function moreRuns({ js, jw: jwBase, verdict, fresh, ready, file, fixtures
             const ring = rings.find((each) => each.id === id);
             if (!t.need(!!tag && !!ring, label + ': part ' + (index + 1) + ' (' + id + ') has ' + (ring ? 'a ring' : 'no ring') + ' and ' + (tag ? 'a number' : 'no number'))) return;
             t.need(tag.text === String(index + 1), label + ': part ' + (index + 1) + ' in the order carries the number "' + tag.text + '"');
-            // Beside its own ring: up and to the right of it, just outside.
+            // Beside its own ring, just outside it, at one of its four corners (the one furthest from the other marks), and nearer to its own ring than to any other.
             const away = Math.hypot(tag.x - ring.x, tag.y - ring.y);
-            t.need(away >= ring.r * 0.6 && away <= ring.r + 40 && tag.x > ring.x && tag.y < ring.y, label + ': the number ' + tag.text + ' is ' + Math.round(away) + ' px from the middle of its ring (radius ' + Math.round(ring.r) + ') at ' + Math.round(tag.x - ring.x) + ',' + Math.round(tag.y - ring.y));
+            t.need(away >= ring.r * 0.6 && away <= ring.r + 40 && Math.abs(tag.x - ring.x) > 4 && Math.abs(tag.y - ring.y) > 4, label + ': the number ' + tag.text + ' is ' + Math.round(away) + ' px from the middle of its ring (radius ' + Math.round(ring.r) + ') at ' + Math.round(tag.x - ring.x) + ',' + Math.round(tag.y - ring.y));
+            const nearer = rings.filter((other) => other !== ring && Math.hypot(tag.x - other.x, tag.y - other.y) - other.r < away - ring.r - 1);
+            t.need(nearer.length === 0, label + ': the number ' + tag.text + ' stands nearer to the ring of ' + nearer.map((other) => other.id).join(', ') + ' than to its own');
             t.need(tag.w >= 16 && tag.h >= 16 && tag.x > 0 && tag.x < innerWidth && tag.y > 0 && tag.y < innerHeight, label + ': the number ' + tag.text + ' is ' + Math.round(tag.w) + ' x ' + Math.round(tag.h) + ' at ' + Math.round(tag.x) + ',' + Math.round(tag.y));
             // What is under the number's middle is the number itself (it can be read: nothing of the page lies over it).
             const top = document.elementFromPoint(tag.x, tag.y);
@@ -1204,7 +1206,8 @@ export function moreRuns({ js, jw: jwBase, verdict, fresh, ready, file, fixtures
           t.need(w.marks().pieces === pieces && w.marks().row === null, 'card ' + card + ': the page counts ' + w.marks().pieces + ' marked pieces (row ' + w.marks().row + ') and its rows hold ' + pieces);
           const rings = m.rings();
           const wanted = Math.min(pieces, 24);
-          t.need(rings.length === wanted, 'card ' + card + ': ' + rings.length + ' rings are drawn for ' + pieces + ' marked pieces');
+          const stood = rings.reduce((sum, ring) => sum + ring.count, 0);
+          t.need(stood === wanted, 'card ' + card + ': ' + rings.length + ' marks are drawn, which stand for ' + stood + ' of the ' + pieces + ' marked pieces');
           t.need(rings.every((ring) => marked.includes(ring.id)) && new Set(rings.map((ring) => ring.id)).size === rings.length, 'card ' + card + ': a ring is on a part that is not marked, or two rings name the same piece');
           m.ringsInFree('card ' + card, rings);
           m.ringsApart('card ' + card, rings);
@@ -1649,7 +1652,7 @@ export function moreRuns({ js, jw: jwBase, verdict, fresh, ready, file, fixtures
         const onCanvas = w.marked().slice(0, 24).filter((id) => g.screenPos(id)?.visible).length;
         t.need(rings.length === onCanvas && rings.length <= 24, rings.length + ' rings are drawn; ' + onCanvas + ' of the first 24 marked parts are on the canvas');
         const sentence = many + ' parts marked: ' + list[at].querySelector('.pick-title').innerText.trim() + '. Marks are on the first 24.';
-        t.need(m.marked() === sentence || (m.marked().startsWith(sentence + ' ') && / \d+ of those (is|are) behind other parts \((a dashed mark|dashed marks)\)\.$/.test(m.marked())), 'the sentence reads "' + m.marked() + '"');
+        t.need(m.marked() === sentence || (m.marked().startsWith(sentence + ' ') && / \d+ of those (is|are) behind other parts \((a dashed mark|dashed marks|one dashed mark, with ×\d+ beside it|\d+ dashed marks, with counts beside them)\)\.$/.test(m.marked())), 'the sentence reads "' + m.marked() + '"');
         await t.idle(many + ' parts marked');
         // "Show in the picture" moves the view, once.
         await k.press('choose-show', 300);
@@ -2636,6 +2639,25 @@ export function moreRuns({ js, jw: jwBase, verdict, fresh, ready, file, fixtures
         // A step as it is arrived at from the card before it, by "Next".
         await k.goCard(0);
         await k.goCard(1);
+      } else if (state === 'first-step-again') {
+        // The same first step reached again by "Back" and "Next", each once the picture has come to rest.
+        await k.goCard(0);
+        await t.settle(8000, 500);
+        await k.goCard(1);
+        how = 'the card before it ("Back"), then "Next"';
+      } else if (state === 'processors-card') {
+        // The card of the two processors (two pieces in the model), arrived at from the card before it, by "Next".
+        const isIt = (key) => {
+          const row = rows.find((each) => each.key === key);
+          return !!row && row.pieces === 2 && /processor|cpu/i.test(row.text) && !/heat ?sink|cooler|socket|fan/i.test(row.text);
+        };
+        const at = draft.steps.findIndex((step) => step.rows.some(isIt));
+        if (t.need(at >= 0, 'no step of this draft holds a row of two processors: ' + rows.filter((row) => row.pieces === 2).map((row) => row.text).join(' | '))) {
+          await k.goCard(at);
+          await t.settle(8000, 500);
+          await k.goCard(at + 1);
+          how = 'step ' + (at + 1) + ' ("' + rows.find((row) => draft.steps[at].rows.includes(row.key) && isIt(row.key)).text + '") after the card before it, by "Next"';
+        }
       } else if (state === 'nothing') {
         // A step that has nothing to mark, arrived at from the nearest card that has.
         const keysOf = (card) => (card === 0 ? draft.fitted : card <= draft.steps.length ? draft.steps[card - 1].rows : rows.filter((row) => row.step === null && row.band !== 'Left out').map((row) => row.key));
@@ -2709,6 +2731,8 @@ export function moreRuns({ js, jw: jwBase, verdict, fresh, ready, file, fixtures
     fileStep('bom-messy.csv'),
     design('found', 'design-03-found-parts-list-on-arrival'),
     design('first-step', 'design-10-parts-list-step-on-arrival'),
+    design('first-step-again', 'design-28-parts-list-first-step-after-back-and-next'),
+    design('processors-card', 'design-29-parts-list-two-processors-card-on-arrival'),
     design('outline', 'design-11-parts-list-steps-list'),
     design('move-list', 'design-21-parts-list-move-to-step-list-drawn-open'),
     design('todo', 'design-22-parts-list-to-do'),

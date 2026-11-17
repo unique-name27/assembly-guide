@@ -25,7 +25,7 @@ import type { Writer } from '../../author/controller';
 import { RINGS_MOST } from '../../author/picture';
 import type { Engine, ScreenSpot } from '../../engine/engine';
 import { keepInView } from './bits';
-import { ringsOf } from './rings';
+import { plateSpots, ringsOf, type PlateAsk } from './rings';
 
 export { ringOf } from './rings';
 
@@ -42,7 +42,7 @@ const tell = (element: HTMLElement | SVGElement, name: string, value: string): v
 
 export function MarkRings({ engine, writer }: { engine: Engine; writer: Writer }) {
   const root = useRef<HTMLDivElement>(null);
-  const spots = useRef<{ id: string; spot: ScreenSpot; behind: boolean; onSpot?: boolean; pin?: { x: number; y: number } }[]>([]);
+  const spots = useRef<{ id: string; spot: ScreenSpot; behind: boolean; onSpot?: boolean; pin?: { x: number; y: number }; thin?: boolean }[]>([]);
   const numbers = writer.picture.numbers.value;
   const latestNumbers = useRef(numbers);
   latestNumbers.current = numbers;
@@ -57,13 +57,17 @@ export function MarkRings({ engine, writer }: { engine: Engine; writer: Writer }
     const tags = element.querySelectorAll<HTMLSpanElement>('span[data-ring-number]');
     let drawn = 0;
     let behind = 0;
+    let dashed = 0;
     const listed = spots.current.slice(0, RINGS_MOST);
     const one = latestShown.current;
     const shownAt = one ? listed.findIndex((entry) => entry.id === one.id) : -1;
     // A ring round each piece; a pin where the piece is too big to ring, where its ring would cross another mark, or on a spot of a piece whose middle is covered;
     // a small dashed mark on a piece that is behind another part; one mark with their count for pieces that stand closer together than a mark is wide (see rings.ts).
-    const shapes = ringsOf(listed.map((entry) => ({ ...entry.spot, behind: entry.behind, onSpot: entry.onSpot === true, ...(entry.pin ? { pin: entry.pin } : {}) })), shownAt);
+    const shapes = ringsOf(listed.map((entry) => ({ ...entry.spot, behind: entry.behind, onSpot: entry.onSpot === true, ...(entry.pin ? { pin: entry.pin } : {}), ...(entry.thin ? { thin: true } : {}) })), shownAt);
     let pieces = 0;
+    // The marks as they are drawn, and the plates that want a place beside them (see plateSpots in rings.ts).
+    const marks: ({ x: number; y: number; radius: number } | null)[] = SLOTS.map(() => null);
+    const asks: (PlateAsk & { tag: HTMLSpanElement })[] = [];
     for (const slot of SLOTS) {
       const group = groups[slot];
       const tag = tags[slot];
@@ -87,6 +91,7 @@ export function MarkRings({ engine, writer }: { engine: Engine; writer: Writer }
       }
       if (!group || !entry || !on) continue;
       drawn++;
+      if (entry.behind) dashed++;
       const { kind, radius } = shape;
       const x = shape.x ?? entry.spot.x;
       const y = shape.y ?? entry.spot.y;
@@ -95,6 +100,8 @@ export function MarkRings({ engine, writer }: { engine: Engine; writer: Writer }
       tell(group, 'behind', entry.behind ? 'true' : 'false');
       tell(group, 'now', now ? 'true' : 'false');
       tell(group, 'count', String(shape.count ?? 1));
+      tell(group, 'hollow', shape.hollow ? 'true' : 'false');
+      marks[slot] = { x, y, radius };
       for (const circle of group.querySelectorAll('circle')) {
         circle.setAttribute('cx', x.toFixed(1));
         circle.setAttribute('cy', y.toFixed(1));
@@ -103,15 +110,25 @@ export function MarkRings({ engine, writer }: { engine: Engine; writer: Writer }
       if (tag && number !== undefined) {
         tag.textContent = number;
         tag.dataset.part = entry.id;
-        // Up and to the right of the mark, where the mark itself does not cover the part.
-        tag.style.transform = `translate(${Math.round(x + radius * 0.7071 + 2)}px, ${Math.round(y - radius * 0.7071 - 22)}px)`;
+        // (How big the plate is drawn, from the stylesheet's own numbers: nothing is measured here.)
+        const big = now;
+        asks.push({ mark: slot, tag, width: Math.max(big ? 26 : 20, number.length * 7 + (big ? 14 : 12)), height: big ? 26 : 20 });
       }
     }
+    // Each plate at the corner of its own mark that is furthest from every other mark and plate; the plate of the piece on show first.
+    asks.sort((a, b) => Number(b.tag.dataset.now === 'true') - Number(a.tag.dataset.now === 'true'));
+    const places = plateSpots(marks, asks, { width: window.innerWidth, height: window.innerHeight });
+    asks.forEach((ask, at) => {
+      const spot = places[at];
+      if (spot) ask.tag.style.transform = `translate(${Math.round(spot.x)}px, ${Math.round(spot.y)}px)`;
+    });
     // How many marks are drawn, how many pieces they stand for, and how many of those pieces are behind another part.
     tell(element, 'rings', String(drawn));
     tell(element, 'pieces', String(pieces));
     tell(element, 'behind', String(behind));
     element.hidden = drawn === 0;
+    // The sentence under the card counts the dashed marks as they are drawn here: one mark may stand for several pieces.
+    writer.picture.drawn(dashed);
   };
   const latestPlace = useRef(place);
   latestPlace.current = place;

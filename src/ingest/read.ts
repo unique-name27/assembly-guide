@@ -60,8 +60,9 @@ const refused = (code: string, message: string): ReadResult => ({ state: 'refuse
 const megabytes = (bytes: number): string => `${Math.ceil(bytes / (1024 * 1024))} MB`;
 
 /** What is said about how a text file was decoded: a guess is listed; damage is something the author must look at. */
-function encodingNotes(encoding: string, damaged: number | undefined): IntakeNote[] {
+function encodingNotes(encoding: string, damaged: number | undefined, unsure = false): IntakeNote[] {
   if (damaged !== undefined && damaged > 0) return [{ code: 'ENCODING_DAMAGED', level: 'check', message: NOTE_WORDS.encodingDamaged(damaged) }];
+  if (unsure) return [{ code: 'ENCODING_UNSURE', level: 'check', message: NOTE_WORDS.encodingUnsure() }];
   return encoding === 'windows-1252' ? [{ code: 'ENCODING_GUESSED', level: 'info', message: NOTE_WORDS.encodingGuessed() }] : [];
 }
 
@@ -130,8 +131,10 @@ export function readGrid(grids: Grid[], file: Intake['file'], options: ReadOptio
   }
 
   const checks = verifyColumns(grid, map);
-  const screenNotes = checks.filter((note) => note.code === 'COLUMN_UNUSED');
-  const forIntake = checks.filter((note) => note.code !== 'COLUMN_UNUSED');
+  // (For the screen only: the notes that name a column that is not used by its heading, or quote a cell of it. Nothing of such a column is kept.)
+  const forScreen = (note: IntakeNote): boolean => note.code === 'COLUMN_UNUSED' || note.code === 'COLUMN_LIKE_TORQUE_SHOWN';
+  const screenNotes = checks.filter(forScreen);
+  const forIntake = checks.filter((note) => !forScreen(note));
   if (forIntake.some((note) => note.level === 'stop')) {
     return { state: 'read', intake: emptyIntake(map.input, { ...file, ...(grid.sheet === '' ? {} : { sheet: grid.sheet }), headerRow: map.headerRow }, [...early, ...forIntake]), grids, map, screenNotes };
   }
@@ -210,15 +213,15 @@ export async function readInstructions(bytes: Uint8Array, name: string, readers:
       }
     }
     case 'table-text': {
-      const { text, encoding, damaged } = decodeText(bytes);
-      const early = encodingNotes(encoding, damaged);
+      const { text, encoding, damaged, unsure } = decodeText(bytes);
+      const early = encodingNotes(encoding, damaged, unsure);
       const grid = csvToGrid(text, sniffDelimiter(text));
       early.push(...cutNotes(grid, false));
       return readGrid([grid], { name, type: 'csv', encoding }, options, early);
     }
     case 'prose-text': {
-      const { text, encoding, damaged } = decodeText(bytes);
-      const early = encodingNotes(encoding, damaged);
+      const { text, encoding, damaged, unsure } = decodeText(bytes);
+      const early = encodingNotes(encoding, damaged, unsure);
       return readBlocks(textToBlocks(text), { name, type: 'text', encoding }, options, early);
     }
   }

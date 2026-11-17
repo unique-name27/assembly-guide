@@ -227,7 +227,7 @@ describe('a heading that names two torque units', () => {
       expect(got.column).toMatchObject({ role: 'torque', unsure: true });
       expect(got.column?.unitHint).toBeUndefined();
       expect(got.torque).toEqual([[], ['0.6 Nm']]);
-      expect(got.asked).toEqual([['TORQUE_NO_UNIT', 'The torque "0.6" has no unit.']]);
+      expect(got.asked).toEqual([['TORQUE_NO_UNIT', 'The torque "0.6" has no unit. Type the value and choose its unit, or remove the torque.']]);
     });
   }
 
@@ -239,33 +239,37 @@ describe('a heading that names two torque units', () => {
 
 describe('a sentence: a torque is read only where it stands in a form the reader knows', () => {
   it('after "to", "at", "torque", a limit word, an opening bracket, a name and a colon, or at the start', () => {
-    for (const text of ['Tighten to 0.6 Nm.', 'Tighten the screws at 0.6 Nm.', 'The torque is 0.6 Nm.', 'Use a torque of 0.6 Nm.', 'Torque: 0.6 Nm', 'Tighten the screws (0.6 Nm).', 'M3: 0.6 Nm', '0.6 Nm for every screw.']) {
+    for (const text of ['Tighten to 0.6 Nm.', 'Tighten the screws at 0.6 Nm.', 'The torque is 0.6 Nm.', 'Use a torque of 0.6 Nm.', 'Torque: 0.6 Nm', 'Tighten the screws (0.6 Nm).', 'M3: 0.6 Nm']) {
       expect(sentenceCodes(text), text).toEqual(['READ 0.6 Nm']);
     }
+    // (Fifth round, R1c and R3: a value alone is a value and nothing else. "for every screw" behind it is no tail of the closed list: asked. It was read in the fourth round.)
+    expect(sentenceCodes('0.6 Nm for every screw.')).toEqual(['TORQUE_UNREADABLE']);
   });
 
   it('anywhere else it is asked about, never passed over and never guessed', () => {
+    // (Fifth round, P4: each question shows the whole sentence as it was written, without its closing stop, never a stretch from inside it.)
     const asked: [string, string, string][] = [
-      ['Use the 1.5 Nm driver.', 'TORQUE_UNREADABLE', '1.5 Nm driver'],
-      ['Never use 6 Nm.', 'TORQUE_UNREADABLE', 'use 6 Nm'],
-      ['The old value was 0.8 Nm.', 'TORQUE_UNREADABLE', 'was 0.8 Nm'],
-      ['Fit the screws, 0.6 Nm.', 'TORQUE_UNREADABLE', '0.6 Nm'],
-      ['Tighten with 0.6 Nm.', 'TORQUE_UNREADABLE', 'with 0.6 Nm'],
-      ['Step 3 0.6 Nm', 'TORQUE_UNCLEAR', '3 0.6 Nm'],
-      ['Step 3 12 Nm', 'TORQUE_UNCLEAR', '3 12 Nm'],
-      ['(1) 0.6 Nm', 'TORQUE_UNCLEAR', '1) 0.6 Nm'],
+      ['Use the 1.5 Nm driver.', 'TORQUE_UNREADABLE', 'Use the 1.5 Nm driver'],
+      ['Never use 6 Nm.', 'TORQUE_UNREADABLE', 'Never use 6 Nm'],
+      ['The old value was 0.8 Nm.', 'TORQUE_UNREADABLE', 'The old value was 0.8 Nm'],
+      ['Fit the screws, 0.6 Nm.', 'TORQUE_UNREADABLE', 'Fit the screws, 0.6 Nm'],
+      ['Tighten with 0.6 Nm.', 'TORQUE_UNREADABLE', 'Tighten with 0.6 Nm'],
+      ['Step 3 0.6 Nm', 'TORQUE_UNREADABLE', 'Step 3 0.6 Nm'],
+      ['Step 3 12 Nm', 'TORQUE_UNREADABLE', 'Step 3 12 Nm'],
       ['3:0.6 Nm', 'TORQUE_UNCLEAR', '3:0.6 Nm'],
-      ['M3 0.6 Nm', 'TORQUE_UNREADABLE', 'M3 0.6 Nm'],
     ];
     for (const [text, code, seen] of asked) expect(parseTorque(text), text).toEqual([{ ok: false, code, seen }]);
+    expect(parseTorque('(1) 0.6 Nm')).toEqual([{ ok: false, code: 'TORQUE_UNCLEAR', seen: '(1) 0.6 Nm', part: '1) 0.6 Nm' }]);
+    // (Fifth round, R1b: a thread size is a label, with a colon or without: "M3 0.6 Nm" is 0.6 N·m for M3. It was asked about in the fourth round.)
+    expect(wantOf(parseTorque('M3 0.6 Nm'))).toEqual([[0.6, 'Nm', 'M3']]);
   });
 
   it('a torque unit from which no torque was read is a question, never silence', () => {
     const orphans: [string, string][] = [
-      ['Tighten to six Nm.', 'six Nm'],
-      ['Tighten to 0.6 (0.8) Nm.', 'to 0.6 (0.8) Nm'],
-      ['Tighten to 0.6 [1] Nm.', 'to 0.6 [1] Nm'],
-      ['Tighten to max.0.8 Nm.', 'max.0.8 Nm'],
+      ['Tighten to six Nm.', 'Tighten to six Nm'],
+      ['Tighten to 0.6 (0.8) Nm.', 'Tighten to 0.6 (0.8) Nm'],
+      ['Tighten to 0.6 [1] Nm.', 'Tighten to 0.6 [1] Nm'],
+      ['Tighten to max.0.8 Nm.', 'Tighten to max.0.8 Nm'],
       ['M10.6 Nm', 'M10.6 Nm'],
       ['M3×0.5 Nm', 'M3×0.5 Nm'],
       ['4x0.6 Nm', '4x0.6 Nm'],
@@ -277,14 +281,17 @@ describe('a sentence: a torque is read only where it stands in a form the reader
 
   it('a size before "to" is passed over, and each named thing has its own torque', () => {
     expect(wantOf(parseTorque('Tighten M3 to 0.6 Nm.'))).toEqual([[0.6, 'Nm']]);
-    expect(wantOf(parseTorque('Tighten the M3 to 0.6 Nm and the M4 to 1.2 Nm.'))).toEqual([[0.6, 'Nm'], [1.2, 'Nm']]);
+    // (Fifth round, R5: each of two torques keeps the thread size it is for.)
+    expect(wantOf(parseTorque('Tighten the M3 to 0.6 Nm and the M4 to 1.2 Nm.'))).toEqual([[0.6, 'Nm', 'M3'], [1.2, 'Nm', 'M4']]);
     expect(wantOf(parseTorque('Tighten the M3x8 screws to 0.6 Nm.'))).toEqual([[0.6, 'Nm']]);
   });
 
   it('every other number of the sentence must be something the reader knows: a count and its noun, a measure, a named number', () => {
-    for (const text of ['Tighten the 9 screws to 0.6 Nm.', 'Tighten the nine (9) screws to 0.6 Nm.', 'Tighten to 0.6 Nm with the 2.5 mm hex key.', 'Tighten to 0.6 Nm, 2 at a time.', 'Tighten to 0.6 Nm at 20 °C.', 'Tighten to 0.6 Nm as in step 4.', 'Tighten the screws in bay 3 to 0.6 Nm.']) {
+    for (const text of ['Tighten the 9 screws to 0.6 Nm.', 'Tighten the nine (9) screws to 0.6 Nm.', 'Tighten to 0.6 Nm with the 2.5 mm hex key.', 'Tighten the screws in bay 3 to 0.6 Nm.', 'Tighten to 0.6 Nm (4 places).', 'Tighten to 0.6 Nm, then wait 5 minutes.']) {
       expect(sentenceCodes(text), text).toEqual(['READ 0.6 Nm']);
     }
+    // (Fifth round, R3: behind the value only a tail of the closed list, or a break and an instruction. These were read in the fourth round.)
+    for (const text of ['Tighten to 0.6 Nm, 2 at a time.', 'Tighten to 0.6 Nm at 20 °C.', 'Tighten to 0.6 Nm as in step 4.']) expect(sentenceCodes(text), text).toEqual(['TORQUE_UNREADABLE']);
     const asked: [string, string][] = [
       ['Tighten to 0.6 bis 0.8 Nm.', 'TORQUE_RANGE'],
       ['Tighten to 0;6 Nm.', 'TORQUE_UNCLEAR'],
@@ -293,7 +300,8 @@ describe('a sentence: a torque is read only where it stands in a form the reader
       ['Tighten to 5 +0.5 -0.2 Nm.', 'TORQUE_SIGN'],
       ['Tighten to 0.6 Nm 0.8.', 'TORQUE_UNREADABLE'],
       ['Tighten to 0.6 Nm + 90.', 'TORQUE_UNREADABLE'],
-      ['Tighten the screws in holes 1 to 4 to 0.6 Nm.', 'TORQUE_RANGE'],
+      // (Fifth round, P4: numbers of screws or holes before "to" are not a range.)
+      ['Tighten the screws in holes 1 to 4 to 0.6 Nm.', 'TORQUE_UNREADABLE'],
       ['Tighten to 0.6 Nm (100%).', 'TORQUE_UNREADABLE'],
       ['Tighten 0.5 0.6 Nm.', 'TORQUE_UNCLEAR'],
     ];
@@ -312,9 +320,11 @@ describe('a sentence: a torque is read only where it stands in a form the reader
   });
 
   it('a second value with no "to" of its own is the first one said again, or a question', () => {
-    expect(wantOf(parseTorque('Tighten to 0.6 Nm, which in imperial units is 5.3 in-lb.'))).toEqual([[0.6, 'Nm']]);
-    expect(parseTorque('Tighten to 0.6 Nm, which in imperial units is 9 in-lb.')).toEqual([{ ok: false, code: 'TORQUE_UNITS_DISAGREE', seen: '0.6 Nm, which in imperial units is 9 in-lb.' }]);
-    expect(torqueRefused('TORQUE_UNITS_DISAGREE', '0.6 Nm, which in imperial units is 9 in-lb')).toBe('Your file says 0.6 N·m and 9 in-lb. Those are not the same: 0.6 N·m is 5.3 in-lb.');
+    expect(wantOf(parseTorque('Tighten to 0.6 Nm, which is 5.3 in-lb.'))).toEqual([[0.6, 'Nm']]);
+    // (Fifth round, R3: only the joins the grammar knows stand between a value and its second saying. "which in imperial units is" was read in the fourth round.)
+    expect(sentenceCodes('Tighten to 0.6 Nm, which in imperial units is 5.3 in-lb.')).toEqual(['TORQUE_UNREADABLE']);
+    expect(parseTorque('Tighten to 0.6 Nm, which in imperial units is 9 in-lb.')).toEqual([{ ok: false, code: 'TORQUE_UNITS_DISAGREE', seen: 'Tighten to 0.6 Nm, which in imperial units is 9 in-lb', part: '0.6 Nm, which in imperial units is 9 in-lb' }]);
+    expect(torqueRefused('TORQUE_UNITS_DISAGREE', '0.6 Nm, which in imperial units is 9 in-lb')).toBe('Your file says 0.6 N·m and 9 in-lb. Those are not the same: 0.6 N·m is 5.3 in-lb. Type the one value to show and choose its unit, or remove the torque.');
     expect(sentenceCodes('Tighten to 0.6 Nm (in the old units: 9 in-lb).')).toEqual(['TORQUE_UNITS_DISAGREE']);
     expect(sentenceCodes('Tighten to 0.6 Nm (not 6 Nm).')).toEqual(['TORQUE_UNITS_DISAGREE']);
     expect(sentenceCodes('Tighten to 0.6 Nm, tolerance 0.05 Nm.')).toEqual(['TORQUE_UNITS_DISAGREE']);
@@ -338,14 +348,18 @@ describe('a sentence: a torque is read only where it stands in a form the reader
 
   it('a value that starts a sentence is read only when nothing stands before the sentence on its line', () => {
     // The full stop before it may be the stop of a short form or of a number.
-    expect(parseTorque('Tighten to appr. 0.6 Nm.')).toEqual([{ ok: false, code: 'TORQUE_UNREADABLE', seen: 'appr. 0.6 Nm' }]);
-    expect(parseTorque('Tighten to c. 0.6 Nm.')).toEqual([{ ok: false, code: 'TORQUE_UNREADABLE', seen: 'c. 0.6 Nm' }]);
-    expect(parseTorque('Set it to 0. 6 Nm.')).toEqual([{ ok: false, code: 'TORQUE_UNCLEAR', seen: '0. 6 Nm' }]);
+    // (Fifth round, P4: both halves are shown, as the author wrote them.)
+    expect(parseTorque('Tighten to appr. 0.6 Nm.')).toEqual([{ ok: false, code: 'TORQUE_UNREADABLE', seen: 'Tighten to appr. 0.6 Nm' }]);
+    expect(parseTorque('Tighten to c. 0.6 Nm.')).toEqual([{ ok: false, code: 'TORQUE_UNREADABLE', seen: 'Tighten to c. 0.6 Nm' }]);
+    expect(parseTorque('Set it to 0. 6 Nm.')).toEqual([{ ok: false, code: 'TORQUE_UNCLEAR', seen: 'Set it to 0. 6 Nm', part: '0. 6 Nm' }]);
     expect(parseTorque('3. 0.6 Nm')).toEqual([{ ok: false, code: 'TORQUE_UNCLEAR', seen: '3. 0.6 Nm' }]);
-    expect(sentenceCodes('0.9 Nm at the front. 5 in-lb at the rear')).toEqual(['READ 0.9 Nm', 'TORQUE_UNREADABLE']);
-    // On a line of its own it is read, unless the line above leaves something open.
-    expect(sentenceCodes('Tighten to\n0.6 Nm')).toEqual(['READ 0.6 Nm']);
-    expect(sentenceCodes('Torque values\n0.6 Nm for all screws')).toEqual(['READ 0.6 Nm']);
+    // (Fifth round, R3: "at the front" behind a value is no tail of the closed list.)
+    expect(sentenceCodes('0.9 Nm at the front. 5 in-lb at the rear')).toEqual(['TORQUE_UNREADABLE', 'TORQUE_UNREADABLE']);
+    // On a line of its own it is read after a finished sentence. (Fifth round, P3: a line that ends in a lead-in, "to", leaves the value
+    // open, and "for all screws" behind a value is no tail: both are asked about. They were read in the fourth round.)
+    expect(sentenceCodes('Fit the lid.\n0.6 Nm')).toEqual(['READ 0.6 Nm']);
+    expect(sentenceCodes('Tighten to\n0.6 Nm')).toEqual(['TORQUE_UNREADABLE']);
+    expect(sentenceCodes('Torque values\n0.6 Nm for all screws')).toEqual(['TORQUE_UNREADABLE']);
     expect(sentenceCodes('Set it to 0.\n6 Nm')).toEqual(['TORQUE_UNCLEAR']);
     expect(sentenceCodes('Set it to 0.6 ±\n0.05 Nm')).toEqual(['TORQUE_UNREADABLE']);
     expect(sentenceCodes('from 0.5 to\n0.7 Nm')).toEqual(['TORQUE_UNREADABLE']);
@@ -360,13 +374,15 @@ describe('a sentence: a torque is read only where it stands in a form the reader
       expect(parseTorque(text).length, text).toBeGreaterThan(0);
     }
     expect(sentenceCodes('Tighten to 0.6 Nm\nThen fit the lid.')).toEqual(['READ 0.6 Nm']);
-    expect(sentenceCodes('Tighten to 0.6 Nm.\nmax 3 turns of the key')).toEqual(['READ 0.6 Nm']);
+    // A limit word or a turn at the start of the next sentence or line may belong to the value: asked, never dropped.
+    // (Fifth round, R4: the torque's own sentence was understood, and the line after it may bear on it: "check this torque", kind B.)
+    expect(sentenceCodes('Tighten to 0.6 Nm.\nmax 3 turns of the key')).toEqual(['TORQUE_CHECK']);
   });
 
   it('in a sentence about tightening, a value after "to" with no unit the reader knows is asked about', () => {
-    expect(parseTorque('Tighten to 0.6.')).toEqual([{ ok: false, code: 'TORQUE_UNREADABLE', seen: '0.6' }]);
-    expect(parseTorque('Tighten to 0.6 Nxm.')).toEqual([{ ok: false, code: 'TORQUE_UNREADABLE', seen: '0.6 Nxm' }]);
-    expect(parseTorque('Tighten the screws to 6 Nxm.')).toEqual([{ ok: false, code: 'TORQUE_UNREADABLE', seen: '6 Nxm' }]);
+    expect(parseTorque('Tighten to 0.6.')).toEqual([{ ok: false, code: 'TORQUE_UNREADABLE', seen: 'Tighten to 0.6' }]);
+    expect(parseTorque('Tighten to 0.6 Nxm.')).toEqual([{ ok: false, code: 'TORQUE_UNREADABLE', seen: 'Tighten to 0.6 Nxm' }]);
+    expect(parseTorque('Tighten the screws to 6 Nxm.')).toEqual([{ ok: false, code: 'TORQUE_UNREADABLE', seen: 'Tighten the screws to 6 Nxm' }]);
     expect(sentenceCodes('Torque: 6 daNm')).toEqual(['TORQUE_UNREADABLE']);
     // Other things after "to" and "at" are left alone.
     for (const text of ['Tighten to 2 turns.', 'Tighten until the gap is down to 5 mm.', 'Tighten the screws at 4 corners.', 'Tighten the screws in holes 1 to 4.', 'Go to step 4 and tighten the screws.', 'Wait 5 minutes.']) expect(parseTorque(text), text).toEqual([]);
@@ -391,18 +407,35 @@ describe('a procedure: the torques of a step are held against each other across 
   };
 
   it('the least on one line and the most on the next are a range', () => {
-    expect(read('1. Fit the lid.\nMin: 0.6 Nm\nMax: 0.8 Nm')).toEqual({ torque: [[]], asked: [['TORQUE_RANGE', '"Min 0.6 Nm, Max 0.8 Nm" is a range. Type the one value to show, or remove the torque.']] });
+    // (The two lines are shown as they stand, one after the other.)
+    expect(read('1. Fit the lid.\nMin: 0.6 Nm\nMax: 0.8 Nm')).toEqual({ torque: [[]], asked: [['TORQUE_RANGE', '"Min: 0.6 Nm Max: 0.8 Nm" is a range. Type the one value to show, or remove the torque.']] });
   });
 
   it('a value on a line of its own after another torque is that torque said again, or a question', () => {
-    expect(read('1. Fit the lid. Tighten to 0.6 Nm.\n5.3 in-lb is the same torque.')).toEqual({ torque: [['0.6 Nm']], asked: [] });
-    expect(read('1. Fit the lid. Tighten to 0.6 Nm.\n9 in-lb is the same torque.')).toEqual({ torque: [[]], asked: [['TORQUE_UNITS_DISAGREE', 'Your file says 0.6 N·m and 9 in-lb. Those are not the same: 0.6 N·m is 5.3 in-lb.']] });
-    expect(read('1. Fit the lid.\n0.6 Nm for the short screws.\n\n0.8 Nm for the long screws.')).toEqual({ torque: [[]], asked: [['TORQUE_UNITS_DISAGREE', '"0.6 Nm, 0.8 Nm" gives two torques that are not the same.']] });
+    expect(read('1. Fit the lid. Tighten to 0.6 Nm.\n5.3 in-lb')).toEqual({ torque: [['0.6 Nm']], asked: [] });
+    expect(read('1. Fit the lid. Tighten to 0.6 Nm.\n9 in-lb')).toEqual({ torque: [[]], asked: [['TORQUE_UNITS_DISAGREE', 'Your file says 0.6 N·m and 9 in-lb. Those are not the same: 0.6 N·m is 5.3 in-lb. Type the one value to show and choose its unit, or remove the torque.']] });
+    // (Fifth round, R3 and R5: words behind a value that are no tail of the closed list make its line a question (kind A), and then the torque
+    // that was understood is not written either: it is asked about (kind B), with that line. In the fourth round "is the same torque" was passed over.)
+    expect(read('1. Fit the lid. Tighten to 0.6 Nm.\n5.3 in-lb is the same torque.')).toEqual({
+      torque: [[]],
+      asked: [
+        ['TORQUE_UNREADABLE', '"5.3 in-lb is the same torque" could not be read as a torque. Type the value and its unit, or remove the torque.'],
+        ['TORQUE_CHECK', '"Tighten to 0.6 Nm" was read as 0.6 N·m. This step also says "5.3 in-lb is the same torque". Keep 0.6 N·m, type another value and its unit, or remove the torque.'],
+      ],
+    });
+    expect(read('1. Fit the lid.\n0.6 Nm for the short screws.\n\n0.8 Nm for the long screws.')).toEqual({
+      torque: [[]],
+      asked: [
+        ['TORQUE_UNREADABLE', '"0.6 Nm for the short screws" could not be read as a torque. Type the value and its unit, or remove the torque.'],
+        ['TORQUE_UNREADABLE', '"0.8 Nm for the long screws" could not be read as a torque. Type the value and its unit, or remove the torque.'],
+      ],
+    });
   });
 
   it('two named things, each with its own "to", keep their torques', () => {
-    expect(read('1. Fit the lid. Tighten the nuts to 0.9 N·m and the screws to 5 in-lb.')).toEqual({ torque: [['0.9 Nm', '5 in-lb']], asked: [] });
-    expect(read('1. Fit the lid. Tighten the nuts to 0.9 Nm.\nThen tighten the screws to 0.6 Nm.')).toEqual({ torque: [['0.9 Nm', '0.6 Nm']], asked: [] });
+    // (Fifth round, R5: and each keeps what it is for as its note.)
+    expect(read('1. Fit the lid. Tighten the nuts to 0.9 N·m and the screws to 5 in-lb.')).toEqual({ torque: [['0.9 Nm (nuts)', '5 in-lb (screws)']], asked: [] });
+    expect(read('1. Fit the lid. Tighten the nuts to 0.9 Nm.\nThen tighten the screws to 0.6 Nm.')).toEqual({ torque: [['0.9 Nm (nuts)', '0.6 Nm (screws)']], asked: [] });
   });
 
   it('a line break inside a torque is asked about, never read as its last part', () => {
@@ -410,7 +443,8 @@ describe('a procedure: the torques of a step are held against each other across 
     // (Two things are said of it: "0" after "to" has no unit, and "0. 6 Nm" could be read two ways.)
     expect(read('1. Fit the lid. Tighten to 0.\n6 Nm.').asked.map((each) => each[0])).toEqual(['TORQUE_UNREADABLE', 'TORQUE_UNCLEAR']);
     expect(read('1. Fit the lid. Tighten to 2 Nm\n+ 90° for each screw in turn.').torque).toEqual([[]]);
-    expect(read('1. Fit the lid. Tighten to 2 Nm\n+ 90° for each screw in turn.').asked.map((each) => each[0])).toEqual(['TORQUE_UNREADABLE']);
+    // (Fifth round, R4: "check this torque", kind B. The reading is not written until the author answers.)
+    expect(read('1. Fit the lid. Tighten to 2 Nm\n+ 90° for each screw in turn.').asked.map((each) => each[0])).toEqual(['TORQUE_CHECK']);
     expect(read('1. Fit the lid. Tighten to 0.8 Nm\nmax. for every screw of the lid.').torque).toEqual([[]]);
   });
 });
@@ -431,7 +465,9 @@ describe('a limit said after the value with "and" or "or"', () => {
   });
 
   it('words that go on after it are a place, and nothing is added to the torque', () => {
-    expect(wantOf(parseTorque('Tighten to 0.6 Nm and above the fan fit the cover.'))).toEqual([[0.6, 'Nm']]);
+    // (Fifth round, R3: behind "and" a clause must begin as an instruction does. "and above the fan fit the cover" is asked about. It was read in the fourth round.)
+    expect(sentenceCodes('Tighten to 0.6 Nm and above the fan fit the cover.')).toEqual(['TORQUE_UNREADABLE']);
+    expect(wantOf(parseTorque('Tighten to 0.6 Nm and fit the cover above the fan.'))).toEqual([[0.6, 'Nm']]);
     expect(cellCodes('0.6 Nm and above the fan')).toEqual(['TORQUE_UNREADABLE']);
   });
 });
@@ -439,11 +475,11 @@ describe('a limit said after the value with "and" or "or"', () => {
 describe('a limit word further on in the sentence, where the grammar has no place for it', () => {
   it('makes the value a question: the torque is never written without its limit', () => {
     for (const [text, seen] of [
-      ['Tighten to 0.6 Nm as a minimum.', '0.6 Nm as a minimum'],
-      ['Tighten to 0.8 Nm as a maximum.', '0.8 Nm as a maximum'],
-      ['Tighten to 0.8 Nm, which is the maximum.', '0.8 Nm, which is the maximum'],
-      ['Tighten to 0.6 Nm and upwards.', '0.6 Nm and upwards'],
-      ['Tighten to 0.8 Nm (this is the upper limit).', '0.8 Nm (this is the upper limit'],
+      ['Tighten to 0.6 Nm as a minimum.', 'Tighten to 0.6 Nm as a minimum'],
+      ['Tighten to 0.8 Nm as a maximum.', 'Tighten to 0.8 Nm as a maximum'],
+      ['Tighten to 0.8 Nm, which is the maximum.', 'Tighten to 0.8 Nm, which is the maximum'],
+      ['Tighten to 0.6 Nm and upwards.', 'Tighten to 0.6 Nm and upwards'],
+      ['Tighten to 0.8 Nm (this is the upper limit).', 'Tighten to 0.8 Nm (this is the upper limit)'],
     ] as const) {
       expect(parseTorque(text).map((read) => (read.ok ? read.value : [read.code, read.seen])), text).toEqual([['TORQUE_UNREADABLE', seen]]);
     }
@@ -452,7 +488,7 @@ describe('a limit word further on in the sentence, where the grammar has no plac
   it('a limit word the grammar does take is kept as before, and a sentence with none is read as before', () => {
     expect(wantOf(parseTorque('Tighten to 0.8 Nm max.'))).toEqual([[0.8, 'Nm', 'max']]);
     expect(wantOf(parseTorque('Tighten to 0.8 Nm (max).'))).toEqual([[0.8, 'Nm', 'max']]);
-    expect(wantOf(parseTorque('Tighten the screws to 0.6 Nm and the nuts to 0.9 Nm max.'))).toEqual([[0.6, 'Nm'], [0.9, 'Nm', 'max']]);
+    expect(wantOf(parseTorque('Tighten the screws to 0.6 Nm and the nuts to 0.9 Nm max.'))).toEqual([[0.6, 'Nm', 'screws'], [0.9, 'Nm', 'nuts, max']]);
     expect(wantOf(parseTorque('Tighten to 0.6 Nm using the torque driver.'))).toEqual([[0.6, 'Nm']]);
     expect(wantOf(parseTorque('Tighten to 0.6 Nm in a cross pattern, then fit the lid.'))).toEqual([[0.6, 'Nm']]);
   });

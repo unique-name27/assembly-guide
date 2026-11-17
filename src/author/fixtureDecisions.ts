@@ -234,6 +234,9 @@ function procedure(a: Author, messy: boolean): void {
   a.answer(a.row(screws, 1, 1), 'Yes, these 9');
   a.press({ type: 'pieces', row: a.row(screws, 1, 1).key, pieces: MAINBOARD_SCREW_ORDER, ordered: true });
   if (messy) a.answerCode('STEP_REFERS', 'Keep it as written');
+  // "Tighten to 0.9 N·m." and then "Four nuts on each heatsink, a little at a time, ...": the sentence after the torque does not begin
+  // as an instruction does, so the tool asks before it writes the torque. The author keeps it as it was read.
+  a.answerCode('STEP_TORQUE_CHECK', 'Keep 0.9 N·m (8 lbf·in)', a.stepTitled('Fit both heatsinks'));
   // Thermal paste has no shape. The text says what it goes on.
   a.press({ type: 'no-shape', row: a.row('thermal paste').key, qty: 1 });
   if (messy) {

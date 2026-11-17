@@ -55,7 +55,8 @@ describe('the table of columns', () => {
 
     for (const def of defs) {
       // "Unit" is the torque's unit only straight after the Torque column: tested in headers.test.ts.
-      if (def.role === 'torqueUnit') continue;
+      // (And "Angle", "Limit" and their like go with the torque only beside its columns: tested in fifthRound.test.ts.)
+      if (def.role === 'torqueUnit' || def.role === 'torqueWith') continue;
       it(`${input}: "${def.heading}" and its ${def.also.length} other headings are read as ${def.role}, and are not unsure`, () => {
         for (const heading of [def.heading, ...def.also]) {
           // In a parts list "#" and "Item" over text are names; here the cell under them is "x", so give them a number column.
@@ -135,6 +136,6 @@ describe('the template', () => {
     const moreSheet = (grids[2]?.cells ?? []).map((row) => row[0]?.text ?? '');
     for (const def of COLUMNS.filter((column) => column.on === 'more')) expect(moreSheet, def.heading).toContain(def.heading);
     // The "More columns" are read when an author adds them to the Steps sheet.
-    for (const def of COLUMNS.filter((column) => column.on === 'more' && column.role !== 'torqueUnit')) expect(roleOf(def.heading, 'steps').role).toBe(def.role);
+    for (const def of COLUMNS.filter((column) => column.on === 'more' && column.role !== 'torqueUnit' && column.role !== 'torqueWith')) expect(roleOf(def.heading, 'steps').role).toBe(def.role);
   });
 });

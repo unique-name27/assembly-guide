@@ -187,7 +187,8 @@ export const NUMBER_WIDTH_PX = 26;
 /**
  * A picture under this many CSS pixels tall is a strip (the picture above the card on a small
  * phone). The numbers are drawn smaller there (see PictureMarks.tsx and steps.css): 20 px across
- * still to do, 22 going in, a plate 24 wide once in, each with a ring 1 px wide round it...
+ * still to do, 22 going in, a plate 22 wide once in (the tick stands inside it), each with a ring
+ * 1 px wide round it...
  *
  * Why 240 and not less: a number of the usual size is 27 px across with its ring, and the one going
  * in 36 (30 and a ring of 3 px each side), so two of them need 31.5 px between their middles not
@@ -200,13 +201,16 @@ export const MARK_SMALL_UNDER_PX = 240;
 export const NUMBER_DRAWN_PX = { todo: 27, now: 36 } as const;
 /**
  * ...and stand at least this far apart, middle to middle: more than the widest of them is drawn in
- * any of its three states (26 px with its ring), so that no number touches another whichever of
- * them is going in or already in, and none has to move when a screw goes in.
+ * any of its three states (24 px with its ring), so that no number touches another whichever of
+ * them is going in or already in (4 px are left between the rings of two that are both in), and
+ * none has to move when a screw goes in.
  */
 export const NUMBER_SMALL_APART_PX = 28;
 /** Numbers are moved apart in at most this many rounds; a number moved less than the second (CSS pixels) stays on its hole. */
 const SPREAD_ROUNDS = 40;
 const SPREAD_LEAST_PX = 3;
+/** Rounding only: two numbers this much nearer than they have to be count as far enough apart. */
+const SPREAD_SLACK_PX = 0.05;
 
 /**
  * Numbers that are closer together on the canvas than their own width (the nine screws of a board
@@ -217,6 +221,10 @@ const SPREAD_LEAST_PX = 3;
  * two numbers have to be, middle to middle (the small numbers of a strip of picture are given more
  * than their own width, see NUMBER_SMALL_APART_PX). O(numbers of the step, squared): nine screws
  * are 36 pairs.
+ *
+ * A number that would move less than SPREAD_LEAST_PX stays on its hole, but only while that leaves
+ * it `width` from every other number where that one ends up: two holes 27 px apart in a strip of
+ * picture would otherwise both stay, and their marks, once ticked, would all but touch.
  */
 export function spreadNumbers(marks: StepMark[], area?: MarkArea, width: number = NUMBER_WIDTH_PX): StepMark[] {
   const which: number[] = [];
@@ -263,14 +271,30 @@ export function spreadNumbers(marks: StepMark[], area?: MarkArea, width: number 
     }
     if (!moved) break;
   }
+  // Which stay on their holes: the ones that would hardly move, as long as the room between the numbers is kept.
+  const holeX = which.map((index) => marks[index]?.x ?? 0);
+  const holeY = which.map((index) => marks[index]?.y ?? 0);
+  const stays = which.map((_, a) => Math.hypot((xs[a] ?? 0) - (holeX[a] ?? 0), (ys[a] ?? 0) - (holeY[a] ?? 0)) < SPREAD_LEAST_PX);
+  for (let again = true; again; ) {
+    again = false;
+    for (let a = 0; a < which.length; a++) {
+      if (!stays[a]) continue;
+      for (let b = 0; b < which.length; b++) {
+        if (b === a) continue;
+        const bx = stays[b] ? (holeX[b] ?? 0) : (xs[b] ?? 0);
+        const by = stays[b] ? (holeY[b] ?? 0) : (ys[b] ?? 0);
+        if (Math.hypot((holeX[a] ?? 0) - bx, (holeY[a] ?? 0) - by) >= width - SPREAD_SLACK_PX) continue;
+        stays[a] = false;
+        again = true;
+        break;
+      }
+    }
+  }
   const out = marks.slice();
   which.forEach((index, a) => {
     const mark = marks[index];
-    if (!mark) return;
-    const x = xs[a] ?? mark.x;
-    const y = ys[a] ?? mark.y;
-    if (Math.hypot(x - mark.x, y - mark.y) < SPREAD_LEAST_PX) return;
-    out[index] = { ...mark, x, y, spotX: mark.x, spotY: mark.y };
+    if (!mark || stays[a]) return;
+    out[index] = { ...mark, x: xs[a] ?? mark.x, y: ys[a] ?? mark.y, spotX: mark.x, spotY: mark.y };
   });
   return out;
 }

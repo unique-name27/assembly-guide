@@ -136,6 +136,11 @@ export interface CameraRig {
   framedSubject(): string | null;
   /** The named view of the framing that still stands, or null when it has none or the person has moved the camera. */
   framedView(): ViewName | null;
+  /**
+   * The direction a named view is seen from once the model stands `apart` open (0 to 1), whatever
+   * it stands at now: where the angled view is GOING while a blow-up still plays (see setApart).
+   */
+  directionWhen(name: ViewName, apart: number): Vector3;
   setView(name: ViewName, ms?: number): void;
   /**
    * Frames the whole model from any angle: `turnDeg` round from straight in front (towards the
@@ -660,6 +665,14 @@ export function createCameraRig(stage: Stage): CameraRig {
     follow,
     framedSubject: () => framed?.options.subject ?? null,
     framedView: () => framed?.options.view ?? null,
+
+    directionWhen(name, apartThen) {
+      const was = apart;
+      apart = Number.isFinite(apartThen) ? MathUtils.clamp(apartThen, 0, 1) : was;
+      const direction = viewDirection(name);
+      apart = was;
+      return direction;
+    },
 
     setView(name, ms) {
       frameBox(modelBounds, { direction: viewDirection(name), ms, subject: MODEL, view: name });

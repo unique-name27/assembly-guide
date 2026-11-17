@@ -18,7 +18,7 @@ export type TextEncoding = 'utf-8' | 'utf-16le' | 'utf-16be' | 'windows-1252';
  * would come out wrong. It is read as UTF-8, each damaged place shows as "\uFFFD", and `damaged`
  * says how many there are. The same is said of a file with a byte-order mark that has damaged places.
  */
-export function decodeText(bytes: Uint8Array): { text: string; encoding: TextEncoding; damaged?: number } {
+export function decodeText(bytes: Uint8Array): { text: string; encoding: TextEncoding; damaged?: number; /** Windows-1252 was chosen over UTF-8 with some doubt left: the author is asked to look. */ unsure?: boolean } {
   const [a, b, c] = [bytes[0], bytes[1], bytes[2]];
   if (a === 0xef && b === 0xbb && c === 0xbf) {
     // The mark says UTF-8. Bytes that are not are shown as "\uFFFD", and counted, so that they are said.
@@ -65,9 +65,41 @@ export function decodeText(bytes: Uint8Array): { text: string; encoding: TextEnc
     // damage is shown and said. Read as Windows-1252 that letter, and every other good one, would come out wrong with nothing
     // said. (A pair of bytes that only happens to be valid UTF-8 and is a letter of another script, as the "ß“" of „Maß“ is, does
     // not count, unless more is written that way than is damaged.)
+    // But a real Windows-1252 file may hold one pair of bytes that happens to be good UTF-8 ("Â°", "Ã©") among many accented
+    // letters that are not. When the places that are not UTF-8 outnumber the letters that are by three to one or more, and every
+    // byte at such a place is a letter in Windows-1252 (é, ï, ü, Ã ...), it is read as Windows-1252, and the doubt is said.
+    const mixed = splitUtf8(bytes);
+    if (everyday > 0 && mixed.bad.length >= 3 * mixed.whole && mixed.bad.every(isLetter1252)) return { text: new TextDecoder('windows-1252').decode(bytes), encoding: 'windows-1252', unsure: true };
     if (everyday > 0 || (written > 0 && damaged <= written)) return { text: lossy, encoding: 'utf-8', damaged };
     return { text: new TextDecoder('windows-1252').decode(bytes), encoding: 'windows-1252' };
   }
+}
+
+/** A byte that is a letter in Windows-1252: À to ÿ (not × and ÷), and Š, Œ, Ž, š, œ, ž, Ÿ, ƒ, ª, º, µ. */
+const isLetter1252 = (byte: number): boolean => (byte >= 0xc0 && byte !== 0xd7 && byte !== 0xf7) || [0x83, 0x8a, 0x8c, 0x8e, 0x9a, 0x9c, 0x9e, 0x9f, 0xaa, 0xb5, 0xba].includes(byte);
+
+/** The bytes above 0x7F of a text, told apart: how many whole characters are written the UTF-8 way, and the bytes that are not part of one. */
+function splitUtf8(bytes: Uint8Array): { whole: number; bad: number[] } {
+  let whole = 0;
+  const bad: number[] = [];
+  for (let i = 0; i < bytes.length; ) {
+    const byte = bytes[i] ?? 0;
+    if (byte < 0x80) {
+      i += 1;
+      continue;
+    }
+    const length = byte >= 0xc2 && byte <= 0xdf ? 2 : byte >= 0xe0 && byte <= 0xef ? 3 : byte >= 0xf0 && byte <= 0xf4 ? 4 : 0;
+    let good = length > 0 && i + length <= bytes.length;
+    for (let k = 1; good && k < length; k += 1) if (((bytes[i + k] ?? 0) & 0xc0) !== 0x80) good = false;
+    if (good) {
+      whole += 1;
+      i += length;
+    } else {
+      bad.push(byte);
+      i += 1;
+    }
+  }
+  return { whole, bad };
 }
 
 /** The records of a delimited text: quotes, doubled quotes and line breaks inside quotes are handled. */

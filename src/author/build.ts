@@ -175,7 +175,8 @@ export function buildGuide(draft: DraftFile, parts: PartsFile, mode: 'final' | '
     const sorted = beforeKeys.map((key, order) => ({ key, order, rank: levelRank[ownOf(draft.callouts, key)?.level ?? 'note'] })).sort((a, b) => a.rank - b.rank || a.order - b.order);
     const toolKeys = step.tools.filter((key) => ownOf(draft.tools, key) !== undefined);
     const fileStep = step.from !== null ? fileSteps.get(step.from) : undefined;
-    const torque: Torque[] = step.torque.map((each) => {
+    // (The builder's own check: a torque whose value is not a whole, finite number above nought is never written. In a file it would be "null".)
+    const torque: Torque[] = step.torque.filter((each) => Number.isFinite(each.value) && each.value > 0).map((each) => {
       const on = each.row !== null ? keyOf(each.row) : null;
       const entry: Torque = { value: each.value, unit: each.unit, ...(on !== null ? { on } : {}), ...(each.note !== undefined ? { note: each.note } : {}) };
       return withCarry({ ...entry, ...source(each.at, each.rule) }, each.carry);

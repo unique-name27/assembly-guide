@@ -71,6 +71,23 @@ export function behindWords(numbers: readonly number[]): string | null {
 }
 
 /**
+ * The words of the short note on the picture itself, after the numbers (each drawn there as its
+ * mark is: fainter, with a dashed edge): "7 is behind another part", "3, 7 and 9 are behind other
+ * parts". The card's line (behindWords) says the same in full, and is the one that is read out.
+ */
+export function behindNoteWords(count: number): string {
+  return count === 1 ? 'is behind another part' : 'are behind other parts';
+}
+
+/**
+ * The same note in its short form, for a picture too narrow for the words above (the strip of
+ * picture on a small phone, once the tag stands where the note stood): the copies of the marks and
+ * this one word, "3 7 9 behind". Short enough to find room beside the tag; the card's line still
+ * says it in full.
+ */
+export const BEHIND_NOTE_SHORT = 'behind';
+
+/**
  * What is said on arriving at a step, whole: the step's own sentence, then (for a step shown from
  * the rear) that left and right are the other way round in the picture, then the card's line about
  * numbers that stay behind a part, led by the name the card gives it ("In the picture"). The last

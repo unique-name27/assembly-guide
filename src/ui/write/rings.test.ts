@@ -2,7 +2,7 @@
 // big to ring, and pins on pieces that stand so close together that their rings would cover each other.
 import { describe, expect, it } from 'vitest';
 import { PIN_RADIUS, RING_GAP, RING_MAX_RADIUS, RING_MIN_RADIUS } from '../marker';
-import { GROUP_PIN_RADIUS, MARK_GROUP_PX, MARK_RING_MOST, ringOf, ringsOf, SHOWN_CLEAR, SHOWN_PIN_RADIUS, SHOWN_RING_LEAST, SHOWN_RING_SMALLEST, type RingSpot } from './rings';
+import { GROUP_PIN_RADIUS, MARK_GROUP_PX, MARK_RING_MOST, plateSpots, RING_CLEAR, RING_SMALLEST, ringOf, ringsOf, SHOWN_CLEAR, SHOWN_PIN_RADIUS, SHOWN_RING_LEAST, SHOWN_RING_SMALLEST, type RingSpot } from './rings';
 
 const at = (x: number, y: number, radius: number, visible = true, behind = false, onSpot = false): RingSpot => ({ x, y, radius, visible, behind, onSpot });
 
@@ -73,22 +73,42 @@ describe('the rings of several pieces', () => {
     expect(ringsOf([at(100, 100, 3), at(400, 100, 3)], 0)[0]).toEqual({ kind: 'ring', radius: SHOWN_RING_LEAST });
     expect(ringsOf([at(100, 100, 30), at(400, 100, 3)], 0)[0]).toEqual({ kind: 'ring', radius: 30 + RING_GAP });
     expect(ringsOf([at(100, 100, 3, true, true), at(400, 100, 3)], 0)[0]).toEqual({ kind: 'ring', radius: SHOWN_RING_LEAST });
-    // Two pieces behind another part whose rings would cross: both are pins (drawn dashed by the page).
+    // Two pieces behind another part whose rings would cross: both shrink (drawn dashed by the page); with no room for that, both are pins.
     expect(ringsOf([at(100, 100, 30, true, true), at(120, 100, 30, true, true)])).toEqual([
+      { kind: 'ring', radius: RING_SMALLEST },
+      { kind: 'ring', radius: RING_SMALLEST },
+    ]);
+    expect(ringsOf([at(100, 100, 30, true, true), at(116, 100, 30, true, true)])).toEqual([
       { kind: 'pin', radius: PIN_RADIUS },
       { kind: 'pin', radius: PIN_RADIUS },
     ]);
   });
 
-  it('small rings that would cross are pins: screws 20 to 27 px apart are not a knot of rings', () => {
-    // Each ring is 14 px in radius: 28 px between two middles is the least at which they do not cross.
-    for (const gap of [20, 24, 27]) expect(ringsOf([at(600, 200, 3), at(600 + gap, 200, 3), at(600, 200 + gap, 3)]).map((shape) => shape.kind)).toEqual(['pin', 'pin', 'pin']);
-    expect(ringsOf([at(600, 200, 3), at(629, 200, 3)]).map((shape) => shape.kind)).toEqual(['ring', 'ring']);
-    // A dashed ring that would cross a solid one: both are pins; no ring is left that crosses another mark.
+  it('small rings that would cross shrink before they become pins: screws 20 to 27 px apart keep rings that show them, and are no knot', () => {
+    // Each ring is 14 px in radius: 28 px between two middles is the least at which they do not cross as they are.
+    for (const gap of [20, 24, 27]) {
+      const spots = [at(600, 200, 3), at(600 + gap, 200, 3), at(600, 200 + gap, 3)];
+      const drawn = ringsOf(spots);
+      expect(drawn.map((shape) => shape.kind), `gap ${gap}`).toEqual(['ring', 'ring', 'ring']);
+      // A ring that gave way holds its screw (3 px), is at least RING_SMALLEST, and keeps RING_CLEAR from the next.
+      for (const shape of drawn) expect(shape.radius, `gap ${gap}`).toBeGreaterThanOrEqual(RING_SMALLEST);
+      expect((drawn[0]?.radius ?? 0) + (drawn[1]?.radius ?? 0), `gap ${gap}`).toBeLessThanOrEqual(gap - RING_CLEAR);
+      expect((drawn[0]?.radius ?? 0) + (drawn[2]?.radius ?? 0), `gap ${gap}`).toBeLessThanOrEqual(gap - RING_CLEAR);
+    }
+    // Closer than two rings of RING_SMALLEST with their clearance: pins, as before (a row of pins can be counted, a knot cannot).
+    for (const gap of [13, 16, 19]) expect(ringsOf([at(600, 200, 3), at(600 + gap, 200, 3), at(600, 200 + gap, 3)]).map((shape) => shape.kind), `gap ${gap}`).toEqual(['pin', 'pin', 'pin']);
+    expect(ringsOf([at(600, 200, 3), at(629, 200, 3)])).toEqual([ringOf({ radius: 3 }), ringOf({ radius: 3 })]);
+    // A ring never shrinks so far that it no longer holds its piece: a piece of 12 px with a neighbour 24 px away gets a pin.
+    expect(ringsOf([at(600, 200, 12), at(624, 200, 12)]).map((shape) => shape.kind)).toEqual(['pin', 'pin']);
+    // A dashed ring that would cross a solid one: both give way; no ring is left that crosses another mark.
     const mixed = [at(600, 200, 3, true, true), at(622, 200, 3), at(700, 200, 3)];
-    expect(ringsOf(mixed).map((shape) => shape.kind)).toEqual(['pin', 'pin', 'ring']);
-    const drawn = ringsOf(Array.from({ length: 9 }, (_, index) => at(610 + (index % 3) * 25, 195 + Math.floor(index / 3) * 26, 3, true, index % 2 === 0)));
-    expect(drawn.every((shape) => shape.kind === 'pin')).toBe(true);
+    expect(ringsOf(mixed)).toEqual([{ kind: 'ring', radius: 9 }, { kind: 'ring', radius: 9 }, ringOf({ radius: 3 })]);
+    const grid = Array.from({ length: 9 }, (_, index) => at(610 + (index % 3) * 25, 195 + Math.floor(index / 3) * 26, 3, true, index % 2 === 0));
+    const drawn = ringsOf(grid);
+    expect(drawn.every((shape) => shape.kind === 'ring' && shape.radius >= RING_SMALLEST)).toBe(true);
+    grid.forEach((a, i) => grid.forEach((b, j) => {
+      if (j > i) expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThanOrEqual((drawn[i]?.radius ?? 0) + (drawn[j]?.radius ?? 0));
+    }));
   });
 
   it('the ring of the piece on show holds no neighbour: it shrinks to the room it has, and with no room it is a bigger pin', () => {
@@ -170,6 +190,38 @@ describe('the rings of several pieces', () => {
     expect(ringsOf([cable(60)])).toEqual([{ kind: 'pin', radius: PIN_RADIUS, x: 280, y: 322 }]);
     // Its ring would cross a neighbour's: a pin, on the piece.
     expect(ringsOf([cable(20), at(320, 300, 20)])[0]).toEqual({ kind: 'pin', radius: PIN_RADIUS, x: 280, y: 322 });
+    // A thin piece (a cable): its pin is hollow, so that a plate does not cover what is in sight of it. Its ring is a ring as any.
+    expect(ringsOf([{ ...cable(60), thin: true }])).toEqual([{ kind: 'pin', radius: PIN_RADIUS, x: 280, y: 322, hollow: true }]);
+    expect(ringsOf([{ ...cable(20), thin: true }])).toEqual([{ kind: 'ring', radius: 20 + RING_GAP }]);
+  });
+
+  it('the plate of a mark goes to the corner of its mark that is furthest from the other marks and plates', () => {
+    const plate = { width: 26, height: 26 };
+    // Alone: up and to the right, where a number has always stood.
+    const alone = plateSpots([{ x: 300, y: 300, radius: 18 }], [{ mark: 0, ...plate }]);
+    expect(alone[0]?.x).toBeGreaterThan(300);
+    expect((alone[0]?.y ?? 0) + plate.height).toBeLessThan(300);
+    // A neighbour up and to the right (the next module of a row): the plate goes to another corner, and lies over no mark.
+    const marks = [{ x: 300, y: 300, radius: 18 }, { x: 328, y: 278, radius: 9 }, { x: 272, y: 322, radius: 9 }];
+    const [spot] = plateSpots(marks, [{ mark: 0, ...plate }]);
+    if (!spot) throw new Error('no place');
+    const toMark = (mark: { x: number; y: number; radius: number }): number => Math.hypot(Math.max(spot.x - mark.x, 0, mark.x - spot.x - plate.width), Math.max(spot.y - mark.y, 0, mark.y - spot.y - plate.height)) - mark.radius;
+    expect(toMark(marks[1] ?? marks[0]!)).toBeGreaterThan(0);
+    expect(toMark(marks[2] ?? marks[0]!)).toBeGreaterThan(0);
+    expect(toMark(marks[0]!)).toBeLessThan(6);
+    // Two marks side by side, each with its count: the plates go to the outer sides, each nearer to its own mark, and do not lie on one another.
+    const pair = [{ x: 150, y: 200, radius: 11 }, { x: 176, y: 200, radius: 11 }];
+    const counts = plateSpots(pair, [{ mark: 0, width: 26, height: 20 }, { mark: 1, width: 26, height: 20 }]);
+    const [left, right] = counts;
+    if (!left || !right) throw new Error('no places');
+    expect(left.x + 26).toBeLessThanOrEqual(150);
+    expect(right.x).toBeGreaterThanOrEqual(176);
+    expect(left.x + 26 <= right.x || right.x + 26 <= left.x || left.y + 20 <= right.y || right.y + 20 <= left.y).toBe(true);
+    // A corner outside the picture is not taken while another is inside it.
+    const edge = plateSpots([{ x: 395, y: 10, radius: 9 }], [{ mark: 0, ...plate }], { width: 400, height: 300 });
+    expect(edge[0]?.y).toBeGreaterThanOrEqual(0);
+    expect((edge[0]?.x ?? 0) + plate.width).toBeLessThanOrEqual(400);
+    expect(plateSpots([null], [{ mark: 0, ...plate }])).toEqual([{ x: 0, y: 0 }]);
   });
 
   it('gives one shape for each spot, in order, and nothing for none', () => {

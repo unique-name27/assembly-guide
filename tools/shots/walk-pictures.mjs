@@ -271,10 +271,13 @@ const pictureKit = async () => {
     // none has no such line. Before anything moves, with the camera where the step put it.
     let behindLine = null;
     let behindPlace = '';
+    let behindNote = null;
     if (tt === 0) {
       const blocked = w.markBlockers().filter((mark) => mark.kind === 'number' && mark.behind.length > 0).map((mark) => Number(mark.label)).sort((a, b) => a - b);
       const told = w.behind();
       t.need(JSON.stringify(told) === JSON.stringify(blocked), label + ': a fitted part stands in front of the hole of number(s) ' + (blocked.join(', ') || 'none') + ' from here; the viewer says ' + (told.join(', ') || 'none') + ' stay behind a part');
+      // In sight on the picture itself as well: a short note beside a copy of each such mark, over no number and not over the tag (see t.behindNote).
+      behindNote = t.behindNote(label, blocked);
       const line = document.getElementById('step-behind');
       const pointsAt = (document.getElementById('stage').getAttribute('aria-describedby') || '').split(/\s+/).includes('step-behind');
       if (blocked.length === 0) t.need(!line && !pointsAt, label + ': no number stays behind a fitted part, and the card has a line about it' + (line ? ': "' + line.textContent.trim() + '"' : ' named in the description of the 3D view'));
@@ -501,7 +504,7 @@ const pictureKit = async () => {
       const box = g.modelBox();
       t.need(!!box && box.left >= f.left - 1 && box.right <= f.right + 1, label + ': seen from above, the machine runs out of the free area at a side: ' + (box ? Math.round(box.left) + ' to ' + Math.round(box.right) : 'no box') + ' in ' + f.left + ' to ' + f.right);
     }
-    return { n, t: state.t, behindLine: behindLine === null ? null : behindLine + behindPlace, outlinesThroughWalls: throughWalls, routePasses: passes.map((each) => 'in sight ' + each.inSight.widthPx + ' px at ' + each.inSight.strength.toFixed(2) + ', behind ' + each.behind.widthPx + ' px at ' + each.behind.strength.toFixed(2)).join(' | '), view: w.viewKey().split('|').slice(0, 3).join(' '), sight: +sight.toFixed(2), place: +place.toFixed(2), faded: faded.map((id) => id.split('/').pop()), seat, marks: marks.length, behind: marks.filter((mark) => mark.covered).map((mark) => mark.label).join(' '), calledHere: called, leaders: marks.filter((mark) => mark.spotX !== undefined).map((mark) => mark.label).join(' '), behindTheBody: behindBody, front: anyWord && !bearing ? 'floor word' : pointing, end: cameraEnd, tagSays, holes };
+    return { n, t: state.t, behindLine: behindLine === null ? null : behindLine + behindPlace, behindNote, outlinesThroughWalls: throughWalls, routePasses: passes.map((each) => 'in sight ' + each.inSight.widthPx + ' px at ' + each.inSight.strength.toFixed(2) + ', behind ' + each.behind.widthPx + ' px at ' + each.behind.strength.toFixed(2)).join(' | '), view: w.viewKey().split('|').slice(0, 3).join(' '), sight: +sight.toFixed(2), place: +place.toFixed(2), faded: faded.map((id) => id.split('/').pop()), seat, marks: marks.length, behind: marks.filter((mark) => mark.covered).map((mark) => mark.label).join(' '), calledHere: called, leaders: marks.filter((mark) => mark.spotX !== undefined).map((mark) => mark.label).join(' '), behindTheBody: behindBody, front: anyWord && !bearing ? 'floor word' : pointing, end: cameraEnd, tagSays, holes };
   };
   window.__p = p;
   return p;

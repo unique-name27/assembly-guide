@@ -32,6 +32,11 @@
     "message": "This step was read from your text. Check its title, parts, tool, torque and warnings against your document, then press \"This step is right\"."
   },
   {
+    "code": "STEP_TORQUE_CHECK",
+    "step": "fit-both-heatsinks",
+    "message": "Your text says \"Tighten to 0.9 N·m\". The tool read: Tighten to 0.9 N·m (8 lbf·in). The step also says \"Four nuts on each heatsink, a little at a time, in the order 1 to 4 printed on it\". Does that change the torque?"
+  },
+  {
     "code": "STEP_READ",
     "step": "fit-both-heatsinks",
     "message": "This step was read from your text. Check its title, parts, tool, torque and warnings against your document, then press \"This step is right\"."
@@ -140,7 +145,7 @@
   {
     "code": "STEP_TORQUE",
     "step": "close-lid-and-fit",
-    "message": "\"0.5 to 0.7 Nm\" is a range. Type the one value to show, or remove the torque."
+    "message": "\"Tighten to 0.5 to 0.7 Nm\" gives a range. Type the one value to show, or remove the torque."
   },
   {
     "code": "STEP_READ",

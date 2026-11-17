@@ -416,3 +416,48 @@ describe('files', () => {
     expect((await shelf.list(parts.id)).length).toBe(1);
   });
 });
+
+// (Fifth round.) A torque question that is answered is said back as what the step now holds, in the words the guide's own
+// player prints (the value, its unit, the same torque in the second unit, its note), and each answer keeps its own line.
+describe('the answer to a torque question is said back as what the step now holds', () => {
+  it('each answer keeps its line; the second says how many torques the step has; "Remove the torque" says there is none', async () => {
+    const { writer } = rig();
+    await writer.setRoute(true);
+    expect(await writer.takeText(['1. Close the lid. The thread strips at 1.2 Nm. Tighten the screws to 0.8 Nm.', '2. Fit the fan wall. Tighten to 6 in-lb. No more.'].join('\n'))).toBe(true);
+    expect(writer.continueFound()).toBe(true);
+    await writer.hook.settled();
+    const asked = () => writer.questions.peek().filter((question) => question.code === 'STEP_TORQUE' || question.code === 'STEP_TORQUE_CHECK');
+    expect(asked().map((question) => question.code)).toEqual(['STEP_TORQUE', 'STEP_TORQUE_CHECK', 'STEP_TORQUE_CHECK']);
+    const [unread, keep, other] = asked();
+    const first = writer.draft.peek()?.steps[0];
+    if (!unread || !keep || !other || !first) throw new Error('the three torque questions are not there');
+    // The button that keeps a reading names it as the guide will print it, and says so under itself.
+    expect(keep.answers.map((answer) => answer.label)).toEqual(['Keep 0.8 N·m (7.1 lbf·in)', 'Use this value instead', 'Remove the torque']);
+    expect(keep.answers[0]?.tells).toBe('The guide will show: Tighten to 0.8 N·m (7.1 lbf·in).');
+    expect(other.answers[0]?.label).toBe('Keep 6 lbf·in (0.68 N·m)');
+    expect(other.message).toBe('Your text says "Tighten to 6 in-lb". The tool read: Tighten to 6 lbf·in (0.68 N·m). The step also says "No more". Does that change the torque?');
+    // A value typed with a note for the sentence that could not be read.
+    const typed = writer.act({ type: 'torque', step: first.id, index: 0, value: { value: 0.5, unit: 'Nm', row: null, note: 'max' }, ...(unread.about !== undefined ? { about: unread.about } : {}) }, { question: unread, answer: 'value' });
+    expect(typed).toBe('Step 1: the torque is now 0.5 N·m (4.4 lbf·in) max.');
+    expect(writer.undoLabel.peek()).toBe(typed);
+    // The reading that is kept: the step now has two torques, and the page says so. (Where the reading names a row, the player says what it is for.)
+    // (The question as it stands now, as the card draws it again after every answer: its answer adds the torque after the one that was typed.)
+    const keepNow = asked().find((question) => question.about === keep.about);
+    const kept = keepNow?.answers[0]?.action;
+    if (!keepNow || kept?.type !== 'torque' || !kept.value) throw new Error('the first answer does not keep the reading');
+    expect(kept.index).toBe(1);
+    const on = kept.value.row === null ? '' : (writer.draft.peek()?.rows.find((row) => row.key === kept.value?.row)?.name ?? '');
+    const second = writer.act(kept, { question: keepNow, answer: 'keep' });
+    expect(second).toBe(`Step 1 now has 2 torques: 0.5 N·m (4.4 lbf·in) max and 0.8 N·m (7.1 lbf·in)${on === '' ? '' : ` for the ${on}`}.`);
+    expect(writer.draft.peek()?.steps[0]?.torque.map((torque) => [torque.value, torque.unit, torque.note ?? null])).toEqual([[0.5, 'Nm', 'max'], [0.8, 'Nm', null]]);
+    // One line for each answer, in the order they were given.
+    expect(writer.settled.peek().filter((each) => each.said !== undefined).map((each) => each.said)).toEqual([typed, second]);
+    // "Remove the torque": the step holds none, and that is what is said (not only "Noted.").
+    const removed = other.answers[2]?.action;
+    if (!removed) throw new Error('no "Remove the torque"');
+    expect(writer.act(removed, { question: other, answer: 'remove' })).toBe('Step 2 now has no torque.');
+    expect(writer.draft.peek()?.steps[1]?.torque).toEqual([]);
+    expect(asked()).toEqual([]);
+    expect(writer.settled.peek().filter((each) => each.said !== undefined).length).toBe(3);
+  });
+});

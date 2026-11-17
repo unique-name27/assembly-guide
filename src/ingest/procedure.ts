@@ -20,10 +20,9 @@ import {
   ADVERBS, CABLE_WORDS, CHECK_WORDS, DETERMINERS, FASTENER_WORDS, FITTING_VERBS, MEASURE_UNITS, NON_PART_NOUNS, NUMBER_WORDS, ORDER_WORDS, PHRASE_ENDS, PLACE_WORDS, PRONOUNS, TOOL_NOUNS,
   TOOLS_HEADINGS, VERB_PARTICLES,
 } from './lexicon';
-import { NOTE_WORDS, qtyRefused, torqueRefused } from './noteWords';
+import { NOTE_WORDS, qtyRefused, torqueCheck, torqueRefused, torqueUnitOf } from './noteWords';
 import { readStepSheet } from './stepSheet';
-import { holdAgainst, howRead, writtenOf, type Held } from './torque';
-import { calloutAt, parseTorqueSentence, sentences } from './values';
+import { calloutAt, goesOnFromAbove, judgeStep, namesTorqueUnit, parseTorqueSentence, readPiece, sentences, shownOf, TORQUE_CHECK, type PieceKind, type StepPiece } from './values';
 
 /** Part numbers the reader may meet: the model's, and those of the document's own parts table. Keys only (letters and digits, upper case). */
 export interface Vocabulary {
@@ -137,12 +136,12 @@ export function findCheck(text: string): { text: string; at: number; label: bool
 }
 
 /**
- * Every torque of a sentence: a number and a unit (rule torque.value-unit), or the reason one was refused. A bare number is never a torque here.
- * `before` and `after` are what stands in front of the sentence and behind it in its paragraph: a sentence that starts with a value straight after
- * a number is half of something, and so is a value that ends its line when the next line goes on with "max" or "+ 90°".
+ * Every torque of a sentence, read by itself: a number and a unit (rule torque.value-unit), or the reason one was refused. A bare number is never a
+ * torque here. `before` is what stands in front of the sentence in its step: a sentence that starts with a value straight after a number is half of
+ * something. (What the other sentences of a step do to its torques is judged for the whole step: see readProcedure.)
  */
-export function findTorques(text: string, before = '', after = ''): ReturnType<typeof parseTorqueSentence> {
-  return parseTorqueSentence(text, before, false, after).filter((read) => read.ok || read.code !== 'TORQUE_NO_UNIT');
+export function findTorques(text: string, before = ''): ReturnType<typeof parseTorqueSentence> {
+  return parseTorqueSentence(text, before).filter((read) => read.ok || read.code !== 'TORQUE_NO_UNIT');
 }
 
 const TOOL_NOUN = `(?:${TOOL_NOUNS.join('|')})s?`;
@@ -252,8 +251,9 @@ export function findCable(text: string): CableFound | null {
     const more = `(?:[\\p{L}\\p{N}-]+\\s+){0,4}${CABLE_WORD}s?\\b`;
     const second =
       /(?<!\b(?:away|apart|far|free|clear|back))\sfrom\s/i.test(` ${ends} `) ||
-      new RegExp(`(?:\\b(?:and|then|plus|also|followed\\s+by|as\\s+well\\s+as|together\\s+with|along\\s+with)|[&/])\\s*(?:(?:the|a|an|its|your|both|two)\\s+)?${more}`, 'iu').test(ends) ||
-      new RegExp(`[,;]\\s*(?:the|a|an|its|your|both|two)\\s+${more}`, 'iu').test(ends) ||
+      new RegExp(`(?:\\b(?:and|then|next|plus|also|while|with|followed\\s+by|as\\s+well\\s+as|together\\s+with|along\\s+with)|[&/])\\s*(?:(?:the|a|an|its|your|both|two)\\s+)?${more}`, 'iu').test(ends) ||
+      // ", data cable to DATA 1", "; next the data cable to DATA 1": a second cable after a comma or a semicolon, whatever leads to it.
+      new RegExp(`[,;]\\s*(?:(?:and|then|next|also)\\s+)?(?:(?:the|a|an|its|your|both|two)\\s+)?${more}`, 'iu').test(ends) ||
       // ", then the ribbon to LCD": a second thing that is led somewhere, whatever it is called.
       /[,;]\s*(?:and\s+)?then\s+(?:the|a|an|its|your)\s+(?:[\p{L}\p{N}-]+\s+){1,4}?(?:to|into|from)\s+\S/iu.test(ends);
     const two = second || new RegExp(`${CABLE_WORD}s\\s*$`, 'i').test(rawName) || new RegExp(`${CABLE_WORD}s?\\s+and\\s+`, 'i').test(rawName) || /^(?:both|two)\b/i.test(rawName);
@@ -261,9 +261,16 @@ export function findCable(text: string): CableFound | null {
     const out: CableFound = { name: x, from: whole[0], to: whole[1], two: false };
     const hasParts = match.groups?.p !== undefined || match.groups?.q !== undefined;
     const side = (group: string, labelKey: 'fromLabel' | 'toLabel', partKey: 'fromPart' | 'toPart') => {
-      const at = spans[group];
-      const raw = match.groups?.[group];
-      if (!at || raw === undefined) return;
+      const span = spans[group];
+      const whole = match.groups?.[group];
+      if (!span || whole === undefined) return;
+      // An end stops where the sentence goes on with something else: at a semicolon, and at a comma that leads on to another thing
+      // to do ("... to FAN IN on the fan wall, then close the lid"). A comma inside what is printed on the socket stays
+      // ("DATA 1, front edge, right-hand end").
+      const stop = /\s*(?:;|,\s*(?:and\s+)?(?:then|next|finally|afterwards|after|before|while|until|so|making|ensuring|taking|keeping|close|fit|tighten|secure|route|push|press|check|make|ensure|tidy|clip|tie)(?![\p{L}\p{N}-]))/iu.exec(whole);
+      const raw = stop ? whole.slice(0, stop.index) : whole;
+      const at: [number, number] = [span[0], span[0] + raw.length];
+      if (raw.trim() === '') return;
       // "A on P" inside one side (the "between" form, and "from ... to" with one part given).
       const inner = hasParts ? null : /^(.*)\s+on\s+([^,.;()]+)$/i.exec(raw);
       if (inner) {
@@ -273,14 +280,17 @@ export function findCable(text: string): CableFound | null {
         if (where !== '') out[partKey] = { value: where, from: at[1] - (inner[2] ?? '').length, to: at[1], rule };
         return;
       }
-      const label = found(group, tidyLabel);
+      const tidied = tidyLabel(raw);
+      const inside = raw.indexOf(tidied);
+      const label: Found<string> | undefined = tidied === '' ? undefined : inside >= 0 ? { value: tidied, from: at[0] + inside, to: at[0] + inside + tidied.length, rule } : { value: tidied, from: at[0], to: at[1], rule };
       if (!label) return;
       // With no "on", a side that reads like a marking is the label; anything else is the part.
       const marking = /^["“'‘]/.test(raw.trim()) || /\d/.test(label.value) || /^[A-Z][A-Z0-9 ]+\b/.test(label.value) || /\b(?:marked|labelled|labeled)\b/i.test(raw);
       if (marking || hasParts) out[labelKey] = label;
       else {
-        const where = found(group, tidyPart);
-        if (where) out[partKey] = where;
+        const part = tidyPart(raw);
+        const partAt = raw.indexOf(part);
+        if (part !== '') out[partKey] = partAt >= 0 ? { value: part, from: at[0] + partAt, to: at[0] + partAt + part.length, rule } : { value: part, from: at[0], to: at[1], rule };
       }
     };
     side('a', 'fromLabel', 'fromPart');
@@ -433,13 +443,17 @@ function readCount(toks: readonly Token[], i: number): { n: number | null; refus
     to = (toks[next + 2] ?? token).to;
     next += 3;
   }
-  if (toks[next]?.low === 'x' || toks[next]?.t === '×') {
-    // "2 x 4 screws": a count times a count is two of something or eight of it. ("2 x 120 mm fans" and "4 x M3 screws" are a count and a size.)
+  if (/^(?:x|×|\*|by|times)$/.test(toks[next]?.low ?? '')) {
+    // "2 x 4 screws", "2 X 4", "2 × 4", "2 * 4", "2 by 4", "2 times 4": a count times a count is two of something or eight of it. A
+    // number in words on either side is the same doubt ("two x 4 screws", "2 x four screws").
+    // ("2 x 120 mm fans" and "4 x M3 screws" are a count and a size.)
     const times = toks[next + 1];
-    if (!refused && /^\d/.test(token.t) && times && /^\d{1,4}$/.test(times.t) && !MEASURES.has(toks[next + 2]?.low ?? '')) {
+    const isCount = times !== undefined && (/^\d{1,4}$/.test(times.t) || (times.low !== 'both' && NUMBER_WORDS[times.low] !== undefined));
+    if (!refused && isCount && times && !MEASURES.has(toks[next + 2]?.low ?? '')) {
       return { n: null, refused: 'QTY_UNCLEAR', from: token.from, to: times.to, next: next + 2 };
     }
-    next += 1;
+    // ("4 x M3 screws": the "x" belongs to the count. "3 times" and "2 by hand" are words of the sentence.)
+    if (toks[next]?.low === 'x' || toks[next]?.t === '×') next += 1;
   }
   return { n: refused ? null : n, ...(refused ? { refused } : {}), from: token.from, to, next };
 }
@@ -660,10 +674,12 @@ interface RowBuild {
 interface StepBuild {
   step: IntakeStep;
   rows: RowBuild[];
-  /** Torques waiting for their row: the row of the same sentence, when there was one. */
-  torques: (Held & { said: IntakeStep['torque'][number]; row: RowBuild | null })[];
-  /** The words of the step so far, line by line: what stands before a sentence, also in the paragraphs before its own. */
-  words: string;
+  /**
+   * The sentences and lines of the step in order, each as the torque reader read it: the sentences of its words, and the lines
+   * taken as a warning, a note or a check. The torques of the step are judged from all of them together, when the step is closed.
+   * `at` gives the place of some characters of the piece, and `row` is the fastener its own sentence names.
+   */
+  pieces: { read: StepPiece; at: (from?: number, to?: number) => Where; row: RowBuild | null }[];
   orderSentence: Said<string> | null;
   firstBlock: number;
 }
@@ -745,11 +761,13 @@ export function readProcedure(blocks: readonly Block[], file: Intake['file'], op
   let current: StepBuild | null = null;
   let pendingSection: Said<string> | null = null;
   let pendingCallouts: IntakeStep['callouts'] = [];
+  /** The places of the warnings between two steps that were judged as lines of the step above them. */
+  const judgedAbove = new Set<Where>();
   const unused: number[] = [];
   let sawHeading = false;
 
   /** Everything a sentence says, into the step. `text` is the block's text; the sentence is text[from..to]. */
-  const readSentence = (build: StepBuild, block: Block & { text: string }, from: number, to: number, before: string, after: string): void => {
+  const readSentence = (build: StepBuild, block: Block & { text: string }, from: number, to: number): void => {
     const sentence = block.text.slice(from, to);
     const at = (a: number, b: number) => whereOf(block, from + a, from + b);
     const claimed: [number, number][] = [];
@@ -775,30 +793,16 @@ export function readProcedure(blocks: readonly Block[], file: Intake['file'], op
       return null;
     };
 
-    // Torque.
-    const torquesHere: StepBuild['torques'] = [];
-    for (const read of findTorques(sentence, before, after)) {
-      if (!read.ok) {
-        notes.push({ code: read.code, level: 'check', message: torqueRefused(read.code, read.seen), at: at(0, sentence.length), step: build.step.key });
-        const seenAt = sentence.indexOf(read.seen);
-        if (seenAt >= 0) claim(seenAt, seenAt + read.seen.length);
-        continue;
-      }
-      claim(read.from, read.to);
-      // The torques of a step are held against each other across its sentences and lines, as they are inside one sentence: the least
-      // and the most are a range, and a value that starts its sentence with no "to" of its own is the torque before it said again, or a question.
-      const written = writtenOf(sentence, read);
-      const verdict = holdAgainst(build.torques, read, written);
-      if (verdict.is === 'clash') {
-        notes.push({ code: verdict.code, level: 'check', message: torqueRefused(verdict.code, verdict.seen), at: at(0, sentence.length), step: build.step.key });
-        build.torques.splice(build.torques.indexOf(verdict.with), 1);
-        continue;
-      }
-      if (verdict.is === 'again') continue;
-      const entry: StepBuild['torques'][number] = { said: { value: { value: read.value.value, unit: read.value.unit, ...(read.value.note ? { note: read.value.note } : {}), line: null }, at: at(read.from, read.to), rule: read.rule }, row: null, value: read.value, note: read.value.note, written, limit: howRead(read).limit };
-      build.torques.push(entry);
-      torquesHere.push(entry);
-      if (read.notes?.includes('DECIMAL_COMMA')) notes.push({ code: 'DECIMAL_COMMA', level: 'info', message: NOTE_WORDS.decimalComma(sentence.slice(read.from, read.to).replace(/\s*[^\d.,\s].*$/, ''), read.value.value), at: at(read.from, read.to), step: build.step.key });
+    // Torque. Each sentence is read by itself here (and a stop inside it ends a sentence for this reader also before a small letter);
+    // what its step makes of the torques is judged when the step is closed, from all its sentences and lines together.
+    const piecesHere: StepBuild['pieces'] = [];
+    for (const sub of sentences(sentence, true)) {
+      const read = readPiece(sub.text, 'sentence', build.pieces[build.pieces.length - 1]?.read ?? null);
+      const entry: StepBuild['pieces'][number] = { read, at: (x, y) => (x === undefined || y === undefined ? at(sub.from, sub.to) : at(sub.from + x, sub.from + y)), row: null };
+      build.pieces.push(entry);
+      piecesHere.push(entry);
+      // (Where a value or a torque unit stands, read or not, no other finder takes a count or a name.)
+      for (const [x, y] of read.spans) claim(sub.from + x, sub.from + y);
     }
 
     // Tools.
@@ -926,7 +930,7 @@ export function readProcedure(blocks: readonly Block[], file: Intake['file'], op
 
     // Torques of this sentence belong to its fastener, when it names one.
     const fastenerHere = rowsHere.find((row) => isFastenerName(row.name?.value));
-    for (const torque of torquesHere) if (fastenerHere) torque.row = fastenerHere;
+    for (const piece of piecesHere) if (fastenerHere) piece.row = fastenerHere;
 
     if (findOrderWords(sentence) && !build.orderSentence && !/^\s*(?:use|using)\b/i.test(sentence)) build.orderSentence = { value: sentence.trim(), at: at(0, sentence.length), rule: 'order.word' };
     const refers = findRefers(sentence);
@@ -936,11 +940,12 @@ export function readProcedure(blocks: readonly Block[], file: Intake['file'], op
   };
 
   /** A stretch of a step: one block (or what is left of it after the step number). */
-  const readStretch = (build: StepBuild, block: Block & { text: string; bold?: [number, number][] }, skip: number, isFirst: boolean, following = ''): void => {
-    // What stands before a sentence and behind it reaches over the paragraphs of the step: a line may break inside a torque.
-    const earlier = build.words === '' ? '' : `${build.words}\n`;
-    const later = following === '' ? '' : `\n${following}`;
-    build.words = `${earlier}${block.text.slice(skip)}`;
+  /** A line of a step that is not read for torques: a warning, a caution, a note or a check. It is one of the pieces the torques of the step are judged from. */
+  const addLine = (build: StepBuild, kind: PieceKind, text: string, where: Where): void => {
+    if (english) build.pieces.push({ read: readPiece(text, kind), at: () => where, row: null });
+  };
+
+  const readStretch = (build: StepBuild, block: Block & { text: string; bold?: [number, number][] }, skip: number, isFirst: boolean): void => {
     const bold = block.bold ?? [];
     let offset = skip;
     for (const lineText of block.text.slice(skip).split('\n')) {
@@ -961,6 +966,7 @@ export function readProcedure(blocks: readonly Block[], file: Intake['file'], op
         const level: Callout['level'] = wholeCallout ? wholeCallout.level : (styled ?? 'note');
         const text = wholeCallout ? wholeCallout.text : body.trim();
         build.step.callouts.push({ value: { level, text }, at: whereOf(block, bodyFrom, lineFrom + lineText.length), rule: wholeCallout ? wholeCallout.rule : 'callout.style' });
+        addLine(build, 'note', text, whereOf(block, bodyFrom, lineFrom + lineText.length));
         continue;
       }
       const parts = sentences(body);
@@ -975,15 +981,18 @@ export function readProcedure(blocks: readonly Block[], file: Intake['file'], op
         const callout = isTitleSentence ? null : calloutAt(part.text, shifted.map(([a, b]): [number, number] => [a - part.from, b - part.from]));
         if (callout) {
           build.step.callouts.push({ value: { level: callout.level, text: block.text.slice(absFrom + callout.at, lineEnd).trim() }, at: whereOf(block, absFrom, lineEnd), rule: callout.rule });
+          addLine(build, 'note', block.text.slice(absFrom + callout.at, lineEnd).trim(), whereOf(block, absFrom, lineEnd));
           break;
         }
         const check = isTitleSentence ? null : findCheck(part.text);
         if (check) {
           if (check.label) {
             build.step.checks.push({ value: block.text.slice(absFrom + check.at, lineEnd).trim(), at: whereOf(block, absFrom, lineEnd), rule: 'check.word' });
+            addLine(build, 'check', block.text.slice(absFrom + check.at, lineEnd).trim(), whereOf(block, absFrom, lineEnd));
             break;
           }
           build.step.checks.push({ value: check.text, at: whereOf(block, absFrom, absTo), rule: 'check.word' });
+          addLine(build, 'check', check.text, whereOf(block, absFrom, absTo));
           continue;
         }
         if (isTitleSentence) {
@@ -996,7 +1005,7 @@ export function readProcedure(blocks: readonly Block[], file: Intake['file'], op
         } else {
           build.step.details.push({ value: part.text, at: whereOf(block, absFrom, absTo), rule: sub ? 'step.sub' : 'step.details' });
         }
-        if (english) readSentence(build, block, absFrom, absTo, `${earlier}${block.text.slice(skip, absFrom)}`, `${block.text.slice(absTo)}${later}`);
+        if (english) readSentence(build, block, absFrom, absTo);
       }
     }
   };
@@ -1017,7 +1026,7 @@ export function readProcedure(blocks: readonly Block[], file: Intake['file'], op
       const total = later.reduce((sum, other) => sum + (other.qty?.value ?? 1), 0);
       const isSummary = row.qty === undefined || row.qty.value === total;
       if (isSummary) {
-        for (const torque of build.torques) if (torque.row === row) torque.row = later.length === 1 ? (later[0] ?? null) : null;
+        for (const piece of build.pieces) if (piece.row === row) piece.row = later.length === 1 ? (later[0] ?? null) : null;
         if (row.from && later.length === 1 && later[0] && !later[0].from) later[0].from = row.from;
       }
       return !isSummary;
@@ -1047,9 +1056,31 @@ export function readProcedure(blocks: readonly Block[], file: Intake['file'], op
     }
     const fasteners = rows.filter((row) => isFastenerName(row.name?.value ?? row.line?.name?.value));
     const onlyFastener = fasteners.length === 1 ? (fasteners[0] ?? null) : null;
-    for (const torque of build.torques) {
-      const row = torque.row && rows.includes(torque.row) ? torque.row : onlyFastener;
-      build.step.torque.push({ ...torque.said, value: { ...torque.said.value, line: row ? (keyOf.get(row) ?? null) : null } });
+    // The torques of the step, from all its sentences and lines together (rules R4 and R5: see judgeStep). A torque is written, or it
+    // is asked about: "could not be read" (kind A: the author types it), or "check this torque" (kind B: the reading is kept in the note,
+    // and nothing is written until the author answers).
+    const verdict = judgeStep(build.pieces.map((piece) => piece.read));
+    const lineFor = (piece: StepBuild['pieces'][number] | undefined): string | null => {
+      const row = piece?.row && rows.includes(piece.row) ? piece.row : onlyFastener;
+      return row ? (keyOf.get(row) ?? null) : null;
+    };
+    for (const torque of verdict.torques) {
+      const piece = build.pieces[torque.piece];
+      if (!piece) continue;
+      build.step.torque.push({ value: { ...torque.value, line: lineFor(piece) }, at: piece.at(torque.read.from, torque.read.to), rule: torque.read.rule });
+      if (torque.read.notes?.includes('DECIMAL_COMMA')) {
+        notes.push({ code: 'DECIMAL_COMMA', level: 'info', message: NOTE_WORDS.decimalComma(piece.read.text.slice(torque.read.from, torque.read.to).replace(/\s*[^\d.,\s].*$/, ''), torque.read.value.value), at: piece.at(torque.read.from, torque.read.to), step: build.step.key });
+      }
+    }
+    for (const ask of verdict.asks) {
+      const piece = build.pieces[ask.piece];
+      if (!piece) continue;
+      if (ask.kind === 'A') notes.push({ code: ask.code, level: 'check', message: torqueRefused(ask.code, ask.seen, ask.part), ...torqueUnitOf(ask.seen), at: piece.at(), step: build.step.key });
+      else {
+        const check = { reading: ask.reading, sentence: ask.sentence, other: ask.other };
+        const line = lineFor(piece);
+        notes.push({ code: TORQUE_CHECK, level: 'check', message: torqueCheck(check), unit: ask.reading.unit, check: { ...check, rule: ask.read.rule }, at: piece.at(ask.read.from, ask.read.to), step: build.step.key, ...(line !== null ? { line } : {}) });
+      }
     }
     for (const note of notes) if (note.step === build.step.key && note.code.startsWith('TORQUE_') && !note.line && onlyFastener) note.line = keyOf.get(onlyFastener) ?? note.line;
     if (build.orderSentence && onlyFastener) {
@@ -1067,7 +1098,9 @@ export function readProcedure(blocks: readonly Block[], file: Intake['file'], op
     const placed: 'first' | 'between' = builds.length === 0 ? 'first' : 'between';
     for (const callout of pendingCallouts) step.callouts.push({ ...callout, value: { ...callout.value, placed } });
     pendingCallouts = [];
-    const build: StepBuild = { step, rows: [], torques: [], words: '', orderSentence: null, firstBlock: block.n };
+    const build: StepBuild = { step, rows: [], pieces: [], orderSentence: null, firstBlock: block.n };
+    // (A warning that stands before the step is one of its lines, unless it stood straight under the step before: then it was a line of that one.)
+    for (const callout of step.callouts) if (!judgedAbove.has(callout.at)) addLine(build, 'note', callout.value.text, callout.at);
     builds.push(build);
     intake.steps.push(step);
     return build;
@@ -1091,10 +1124,14 @@ export function readProcedure(blocks: readonly Block[], file: Intake['file'], op
     return false;
   };
 
-  /** The words of the paragraph after block `index`, when it goes on with the same step. */
-  const nextWords = (index: number): string => {
-    const next = blocks[index + 1];
-    return !next || next.kind === 'table' || starts.has(index + 1) || toolsList.has(index + 1) ? '' : next.text;
+  /**
+   * R6. Text that is no part of any step and names a torque: a check-level note that quotes it. Nothing is read from it.
+   * `texts` are its sentences, or the rows of a table.
+   */
+  const outsideSteps = (texts: readonly string[], at: Where): void => {
+    if (!english) return;
+    const naming = texts.map((each) => shownOf(each)).filter((each) => namesTorqueUnit(each));
+    if (naming.length > 0) notes.push({ code: 'TEXT_NAMES_TORQUE', level: 'check', message: NOTE_WORDS.textNamesTorque(naming.join(' ')), at });
   };
 
   blocks.forEach((block, index) => {
@@ -1112,7 +1149,7 @@ export function readProcedure(blocks: readonly Block[], file: Intake['file'], op
           if (pendingSection && !step.section) step.section = pendingSection;
           pendingSection = null;
           intake.steps.push(step);
-          builds.push({ step, rows: [], torques: [], words: '', orderSentence: null, firstBlock: block.n });
+          builds.push({ step, rows: [], pieces: [], orderSentence: null, firstBlock: block.n });
         }
         intake.lines.push(...sub.lines);
         notes.push(...sub.notes.filter((note) => note.code !== 'COLUMN_UNUSED'));
@@ -1139,12 +1176,10 @@ export function readProcedure(blocks: readonly Block[], file: Intake['file'], op
         return;
       }
       notes.push({ code: 'TABLE_AS_TEXT', level: 'info', message: NOTE_WORDS.tableAsText(block.n), at: { place: `paragraph ${block.n}`, para: block.n, text: '' } });
+      const rowTexts = grid.cells.map((row) => row.map((cell) => cell.text).filter((cellText) => cellText !== '').join(' ')).filter((rowText) => rowText !== '');
       if (current) {
-        for (const row of grid.cells) {
-          const text = row.map((cell) => cell.text).filter((cellText) => cellText !== '').join(' ');
-          if (text !== '') readStretch(current, { kind: 'para', text, bold: [], style: null, n: block.n }, 0, false);
-        }
-      }
+        for (const text of rowTexts) readStretch(current, { kind: 'para', text, bold: [], style: null, n: block.n }, 0, false);
+      } else outsideSteps(rowTexts, { place: `paragraph ${block.n}`, para: block.n, text: '' });
       return;
     }
 
@@ -1170,11 +1205,19 @@ export function readProcedure(blocks: readonly Block[], file: Intake['file'], op
       }
       sawHeading = true;
       if (TOOLS_HEADINGS.includes(block.text.toLowerCase().replace(/[:\s]+$/, ''))) return;
-      // A heading is not read for facts. One that holds a torque or a torque unit, under a step, is asked about with that step:
-      // it may be the end of a line that broke inside a torque ("Tighten to 0.6", then "Nm").
-      if (current && english && findTorques(block.text, current.words).length > 0) {
-        notes.push({ code: 'TORQUE_UNREADABLE', level: 'check', message: torqueRefused('TORQUE_UNREADABLE', block.text.trim()), at: whereOf(block), step: current.step.key });
-      }
+      // A heading is not read for facts. One that holds a torque or a torque unit, under a step, is read as one more sentence of
+      // that step, by the same rules: it may be the end of a line that broke inside a torque ("Tighten to 0.6", then "Nm"), or a
+      // short line that says the torque ("Max 0.8 Nm"). With no step above it, it is text outside the steps that names a torque.
+      if (current && english) {
+        const step: StepBuild = current;
+        const where = whereOf(block);
+        const before = step.pieces[step.pieces.length - 1]?.read ?? null;
+        // (It is one of the sentences of the step: its torque is held against the others, and what it leaves open is asked about.)
+        const read = readPiece(block.text, 'sentence', before);
+        // (So is a short line that is no heading of its own: one that says only a doubt or a limit, "TBC", "Max", or that does not
+        // begin with a capital letter, "(max)", "and a further 90°". It goes on from the line above it.)
+        if (namesTorqueUnit(block.text) || read.refused.length > 0 || goesOnFromAbove(block.text)) step.pieces.push({ read, at: (x, y) => (x === undefined || y === undefined ? where : whereOf(block, x, y)), row: null });
+      } else if (!current) outsideSteps([block.text], whereOf(block));
       if (current) closeStep(current);
       current = null;
       pendingSection = { value: block.text, at: whereOf(block), rule: 'step.section' };
@@ -1189,7 +1232,7 @@ export function readProcedure(blocks: readonly Block[], file: Intake['file'], op
     const start = starts.get(index);
     if (start) {
       current = open(block, start.label);
-      readStretch(current, block, start.skip, true, nextWords(index));
+      readStretch(current, block, start.skip, true);
       if (everyParagraph && current.step.title) current.step.title.rule = 'step.every-paragraph';
       return;
     }
@@ -1200,10 +1243,16 @@ export function readProcedure(blocks: readonly Block[], file: Intake['file'], op
       const callout = calloutAt(block.text, block.bold);
       const level: Callout['level'] = callout ? callout.level : (block.style ?? 'note');
       pendingCallouts.push({ value: { level, text: callout ? callout.text : block.text }, at: whereOf(block), rule: callout ? callout.rule : 'callout.style' });
+      // (It stands straight under the step before it: for the torques of that step it is one of its lines, whichever step it is shown at.)
+      const pended = pendingCallouts[pendingCallouts.length - 1];
+      if (current && pended) {
+        addLine(current, 'note', pended.value.text, pended.at);
+        judgedAbove.add(pended.at);
+      }
       return;
     }
     if (current) {
-      readStretch(current, block, 0, false, nextWords(index));
+      readStretch(current, block, 0, false);
       return;
     }
     if (builds.length === 0 && block.kind === 'para') {
@@ -1220,12 +1269,23 @@ export function readProcedure(blocks: readonly Block[], file: Intake['file'], op
     }
     if (block.kind === 'item') pendingSection = null;
     unused.push(block.n);
+    outsideSteps(
+      sentences(block.text, true).map((part) => part.text),
+      whereOf(block),
+    );
   });
-  if (current) closeStep(current);
 
-  // Warnings after the last step, with no step to follow, belong to the last step.
+  // Warnings after the last step, with no step to follow, belong to the last step. While that step is still open they are lines of
+  // it, and its torques are judged with them; behind a heading that closed it, one that names a torque is said as text outside the steps.
   const lastBuild = builds[builds.length - 1];
-  if (pendingCallouts.length > 0 && lastBuild) lastBuild.step.callouts.push(...pendingCallouts);
+  if (pendingCallouts.length > 0 && lastBuild) {
+    lastBuild.step.callouts.push(...pendingCallouts);
+    for (const callout of pendingCallouts) {
+      if (current === lastBuild) addLine(lastBuild, 'note', callout.value.text, callout.at);
+      else outsideSteps([callout.value.text], callout.at);
+    }
+  }
+  if (current) closeStep(current);
 
   if (intake.steps.length === 0) notes.unshift({ code: 'NO_STEPS_FOUND', level: 'stop', message: NOTE_WORDS.noStepsFound() });
   else {

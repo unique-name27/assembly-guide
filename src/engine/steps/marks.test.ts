@@ -270,8 +270,8 @@ describe('numbers that are closer together than their own width', () => {
   });
 
   describe('in a strip of picture (under 240 px tall, a small phone)', () => {
-    /** The widest a small number is drawn, in any of its three states, with its ring (see steps.css): a plate 24 px wide and a ring of 1 px. */
-    const SMALL_WIDEST_PX = 26;
+    /** The widest a small number is drawn, in any of its three states, with its ring (see steps.css): the one going in, 22 px and a ring of 1 px; a plate with its tick is as wide. */
+    const SMALL_WIDEST_PX = 24;
     const squeezed: Project = (point) => ({ x: 60 + point[0] / 20, y: 40 + point[1] / 20, visible: true });
     const strip = { left: 0, top: 0, right: 320, bottom: 136 };
     const tall = { left: 0, top: 0, right: 320, bottom: MARK_SMALL_UNDER_PX };
@@ -296,7 +296,7 @@ describe('numbers that are closer together than their own width', () => {
       const numbers = marksAt(markSpots(plan, step, parts), { current: 1, done: 0 }, squeezed, undefined, phone).filter((mark) => mark.kind === 'number');
       expect(numbers.length).toBe(3);
       expect(numbers.every((mark) => mark.small === true)).toBe(true);
-      // The small ones are 24 px (going in) and 22 px across with their rings: room to spare at 31 px, and in every state (26 px at most).
+      // The small ones are 24 px (going in) and 22 px across with their rings: room to spare at 31 px, and in every state (24 px at most).
       expect(APART_PX - (24 + 22) / 2).toBeGreaterThanOrEqual(8);
       expect(APART_PX).toBeGreaterThan(SMALL_WIDEST_PX);
       // Every picture too short for two usual numbers 31 px apart is a strip; the first that is not is 240 px tall.
@@ -316,6 +316,25 @@ describe('numbers that are closer together than their own width', () => {
         const numbers = marksAt(markSpots(plan, step, parts), pose, squeezed, undefined, strip).filter((mark) => mark.kind === 'number');
         for (let a = 0; a < numbers.length; a++) for (let b = a + 1; b < numbers.length; b++) expect(apart(numbers[a], numbers[b])).toBeGreaterThanOrEqual(NUMBER_SMALL_APART_PX - 0.5);
       }
+    });
+
+    it('two holes a little nearer than that (27.2 px, numbers 1 and 5 of the board at 320 x 568) do not both stay put: ticked, their rings would be 1.2 px apart', () => {
+      // As seen at 320 x 568 once step 1 had played: each would move less than a pixel, so both stayed on their holes.
+      const pair = [number('1', 160, 100), number('5', 160 + 27.2, 100), number('9', 60, 40)].map((mark) => ({ ...mark, small: true, state: 'done' as const }));
+      const out = spreadNumbers(pair, strip, NUMBER_SMALL_APART_PX);
+      expect(apart(out[0], out[1])).toBeGreaterThanOrEqual(NUMBER_SMALL_APART_PX - 0.05);
+      // With their rings as drawn (24 px across each), 4 px are left between them.
+      expect(apart(out[0], out[1]) - SMALL_WIDEST_PX).toBeGreaterThanOrEqual(4);
+      // They say where their holes are (the page draws no leader for a move this small), and the one with room round it stays.
+      expect([out[0]?.spotX, out[1]?.spotX]).toEqual([160, 187.2]);
+      expect(out[2]).toEqual(pair[2]);
+      // One of a pair may still stay on its hole when the other moved far enough from it: three in a row, the middle one squeezed.
+      const row = [number('1', 100, 100), number('2', 120, 100), number('3', 147.5, 100)];
+      const spread = spreadNumbers(row, undefined, NUMBER_SMALL_APART_PX);
+      for (let a = 0; a < spread.length; a++) for (let b = a + 1; b < spread.length; b++) expect(apart(spread[a], spread[b])).toBeGreaterThanOrEqual(NUMBER_SMALL_APART_PX - 0.05);
+      // The usual size keeps the same promise: no two nearer than their width.
+      const usual = spreadNumbers([number('1', 100, 100), number('2', 100 + NUMBER_WIDTH_PX - 1.5, 100)]);
+      expect(apart(usual[0], usual[1])).toBeGreaterThanOrEqual(NUMBER_WIDTH_PX - 0.05);
     });
 
     it('do not move when a screw goes in: where a number stands does not depend on its state', () => {

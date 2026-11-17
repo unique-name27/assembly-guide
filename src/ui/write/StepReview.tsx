@@ -12,7 +12,7 @@ import type { View } from '../../author/view';
 import { words } from '../../author/words';
 import type { Where } from '../../ingest/intake';
 import { Ask } from './Ask';
-import { Btn, Choice, Field, focusOn, keepInView, PickList, setFallback, Tag } from './bits';
+import { alsoShow, Btn, Choice, Field, focusOn, keepInView, PickList, setFallback, Tag } from './bits';
 import { RowBlock } from './RowBlock';
 
 const many = (n: number, one: string, several: string): string => `${n} ${n === 1 ? one : several}`;
@@ -151,7 +151,8 @@ function WhatItSays({ writer, draft, step, view }: { writer: Writer; draft: Draf
       <div>
         <dt>Tighten to</dt>
         <dd>
-          {list(step.torque.map((torque) => `${torque.value} ${torque.unit}, ${name(torque.row)}${torque.note ? ` (${torque.note})` : ''}`))}
+          {/* Each torque as the guide's own player will print it (the value, its unit, the same torque in the second unit, its note), then what it tightens. */}
+          {list(step.torque.map((torque) => `${words.torqueShown(torque.value, torque.unit, torque.note)}, ${name(torque.row)}`))}
           {changed('torque')}
         </dd>
       </div>
@@ -187,8 +188,25 @@ function WhatItSays({ writer, draft, step, view }: { writer: Writer; draft: Draf
 
 function OwnQuestions({ writer, own }: { writer: Writer; own: readonly Question[] }) {
   const settled = writer.settled.value;
+  // A question of the card itself leaves the card once it is answered. What a typed torque came to is then shown where the
+  // question stood, with its value and its unit, until the card is left (the live region says the same sentence).
+  const said = settled.filter((each) => each.said !== undefined && each.question.row === undefined && !own.includes(each.question));
+  // The newest of these lines is seen together with whatever gets the keyboard after the answer (the heading of the card's next
+  // question stands right under it): the author reads what was written without scrolling back for it.
+  const newest = said.length === 0 ? null : said.length === 1 ? 'step-said' : `step-said-${said.length}`;
+  const newestSaid = said[said.length - 1]?.said ?? '';
+  useLayoutEffect(() => {
+    alsoShow(newest);
+    if (newest !== null) keepInView();
+  }, [newest, newestSaid]);
   return (
     <>
+      {/* One line for each question that was answered, in the order they were answered: the last is the newest, and is kept in view (see alsoShow in bits.tsx). */}
+      {said.map((each, index) => (
+        <p class="w-said" id={index === 0 ? 'step-said' : `step-said-${index + 1}`} data-newest={index === said.length - 1 ? 'true' : undefined} key={`said-${each.question.code}-${each.question.about ?? index}`}>
+          <Tag kind="Done" text="Done" /> {each.said} Use Undo to change it.
+        </p>
+      ))}
       {own.map((question, index) => (
         <section class="w-own" key={`${question.code}|${question.about ?? ''}`} aria-labelledby={`ask-${index + 1}-title`}>
           <h3 id={`ask-${index + 1}-title`} tabIndex={-1}>
@@ -359,7 +377,7 @@ export function StepReview({ writer }: { writer: Writer }) {
             <Tag kind="Suggested" text={tags.origin === 'suggested' ? words.card.suggested : words.card.read} />{' '}
           </>
         )}
-        {open > 0 ? <Tag kind="Needs you" text={words.card.needs(open)} /> : tags.origin === null ? <Tag kind="Done" text={words.card.done} /> : null}
+        {open > 0 ? <Tag kind="Needs you" text={words.card.needsHere(open)} /> : tags.origin === null ? <Tag kind="Done" text={words.card.done} /> : null}
       </h2>
       {step && (step.origin === 'suggested' || step.origin === 'read') && (
         <Btn

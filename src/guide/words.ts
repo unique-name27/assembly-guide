@@ -25,6 +25,9 @@ const UNITS: Record<Torque['unit'], UnitWords> = {
   'ft-lb': { shown: 'lbf·ft', one: 'foot-pound', many: 'foot-pounds', newtonMetres: 1.3558179, metric: false },
 };
 
+/** How the player prints a unit: "lbf·in" for in-lb. (The writing mode says this word beside the one an author types.) */
+export const unitShown = (unit: Torque['unit']): string => UNITS[unit].shown;
+
 /** A number as it is printed: no trailing zeros, no long tail of digits. */
 function plain(value: number): string {
   return String(Number(value.toPrecision(6)));

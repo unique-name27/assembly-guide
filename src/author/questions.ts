@@ -13,6 +13,7 @@ import { nameWords } from '../ingest/names';
 import { qtyRefused } from '../ingest/noteWords';
 import { lookAlikeAt, pnKey, pnRevision, sameSpelling } from '../ingest/partNumber';
 import { ownOf } from '../ingest/table';
+import type { Torque } from '../schema/guide';
 import type { PartsFile } from '../schema/parts';
 import { partWhere } from '../ui/labels';
 import { buildGuide } from './build';
@@ -43,8 +44,27 @@ export interface Question {
   row?: string;
   /** What an `answer` action names: the note, flag or callout the question is about. */
   about?: string;
+  /**
+   * On a torque question (STEP_TORQUE): the one torque unit this tool knows that the text the question quotes names, when it
+   * names exactly one and no other ("5-7 in-lb" is in-lb); null otherwise, and for a draft made before the readers said it.
+   * The answer may start on this unit. With null the author must choose the unit: the tool has no ground to choose one.
+   */
+  unit?: Torque['unit'] | null;
+  /**
+   * On a torque question of kind B (STEP_TORQUE_CHECK, "check this torque"): what was read, the whole sentence or cell it was read
+   * from, and the sentence, line or cell that raised the question. The torque is not in the step until the author answers: the
+   * first answer ("keep") writes exactly this reading.
+   */
+  check?: { reading: { value: number; unit: Torque['unit']; note?: string }; sentence: string; other: string };
   answers: Answer[];
 }
+
+/** The code of a torque question of kind A ("could not be read": the author types the value). */
+export const STEP_TORQUE = 'STEP_TORQUE';
+/** The code of a torque question of kind B ("check this torque": one press keeps the reading). */
+export const STEP_TORQUE_CHECK = 'STEP_TORQUE_CHECK';
+/** The code under which a torque note is answered: by its kind. */
+export const torqueCodeOf = (note: IntakeNote): string => (note.code === 'TORQUE_CHECK' ? STEP_TORQUE_CHECK : STEP_TORQUE);
 
 const A = words.answer;
 const cadOf = (kind: Kind | undefined): string => kind?.cad ?? 'a part with no name in the CAD file';
@@ -318,7 +338,7 @@ function canLookAt(view: View, rowKey: string, stepIndex: number): boolean {
 export function stepQuestions(step: DraftStep, index: number, view: View): Question[] {
   const { draft } = view;
   const out: Question[] = [];
-  const ask = (code: string, message: string, answers: Answer[], about?: string) => out.push({ code, message, step: step.id, ...(about !== undefined ? { about } : {}), answers });
+  const ask = (code: string, message: string, answers: Answer[], about?: string, more: Partial<Question> = {}) => out.push({ code, message, step: step.id, ...(about !== undefined ? { about } : {}), ...more, answers });
   const live = step.rows.map((key) => view.rows.get(key)).filter((row): row is DraftRow => row !== undefined && row.use?.as !== 'out');
 
   if (step.title.trim() === '') {
@@ -356,8 +376,21 @@ export function stepQuestions(step: DraftStep, index: number, view: View): Quest
     const mine = note.step !== undefined ? note.step === step.from : note.line !== undefined && step.rows.includes(note.line) && isTorqueNote(note);
     if (!mine || step.from === null) continue;
     if (isTorqueNote(note)) {
-      if (draft.answered[`STEP_TORQUE|${id}`] !== undefined) continue;
-      ask('STEP_TORQUE', note.message, [{ id: 'value', label: A.useThis, opens: 'field' }, { id: 'remove', label: A.removeTorque, action: { type: 'answer', code: 'STEP_TORQUE', about: id } }], id);
+      const code = torqueCodeOf(note);
+      if (draft.answered[`${code}|${id}`] !== undefined) continue;
+      const typed: Answer = { id: 'value', label: A.useThis, opens: 'field' };
+      const removed: Answer = { id: 'remove', label: A.removeTorque, action: { type: 'answer', code, about: id } };
+      if (note.check) {
+        // Kind B, "check this torque": the first answer keeps the reading, exactly as it was read; then: type another, or remove it.
+        const { reading, sentence, other } = note.check;
+        const row = note.line !== undefined && step.rows.includes(note.line) ? note.line : null;
+        // The button names the value and the unit it keeps, as the guide's own player will print them; so does the question, which is
+        // worded here (not by the reader's note) so that the torque reads the same in every line of the card.
+        const shown = words.torqueShown(reading.value, reading.unit, reading.note);
+        const kept: Answer = { id: 'keep', label: A.keepTorque(shown), tells: words.tells.torqueWill(shown), action: { type: 'torque', step: step.id, index: step.torque.length, value: { ...reading, row }, about: id } };
+        const another: Answer = { ...typed, label: A.useOtherTorque };
+        ask(STEP_TORQUE_CHECK, words.torqueCheck(note.check, draft.intake?.input === 'procedure' ? 'text' : 'file'), [kept, another, removed], id, { unit: reading.unit, check: { reading, sentence, other } });
+      } else ask(STEP_TORQUE, note.message, [typed, removed], id, { unit: note.unit ?? null });
     } else if (note.line === undefined || !view.rows.has(note.line)) {
       if (draft.answered[`NOTE_CHECK|${id}`] !== undefined) continue;
       ask('NOTE_CHECK', note.message, [{ id: 'seen', label: A.seen, action: { type: 'answer', code: 'NOTE_CHECK', about: id } }], id);

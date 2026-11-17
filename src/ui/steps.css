@@ -1644,8 +1644,9 @@ html[data-steps='stacked'] .step-nav-row {
  * In a strip of picture (under 240 px tall: the picture above the card on a small phone; see
  * MARK_SMALL_UNDER_PX in engine/steps/marks.ts) the numbers are smaller: nine of the usual size
  * cover most of a board that is 140 px wide there, and lie over one another. Still to do 20 px
- * across, going in 22 with the heavier ring, in a plate 24 wide; with its ring none is wider than
- * 26 px, and the viewer keeps them 28 px apart, middle to middle. The digits stay 11.5 px tall.
+ * across, going in 22 with the heavier ring, in a plate 22 wide with the tick inside it; with its
+ * ring none is wider than 24 px, and the viewer keeps them 28 px apart, middle to middle, so two
+ * that are both in still have 4 px between their rings. The digits stay 11.5 px tall.
  */
 .pm[data-kind='number'][data-small='1'] {
   min-width: 20px;
@@ -1668,8 +1669,10 @@ html[data-steps='stacked'] .step-nav-row {
 }
 
 .pm[data-kind='number'][data-small='1'][data-state='done'] {
-  min-width: 24px;
-  margin-left: -12px;
+  min-width: 22px;
+  margin-left: -11px;
+  /* The digit and the tick keep the room they had in a plate 24 px wide (17 px): the plate gives up its own air, not theirs. */
+  padding: 0 1px;
   border-radius: 5px;
 }
 
@@ -1783,6 +1786,68 @@ html[data-steps='stacked'] .step-nav-row {
   stroke-width: 2.6px;
   stroke-linecap: round;
   stroke-linejoin: round;
+}
+
+/*
+ * The note about numbers behind a part (see PictureMarks.tsx): copies of their marks, drawn as the
+ * marks are on the picture (a plate at reduced strength with a dashed edge), then the words. On
+ * one line; on two (the copies above the words) where one line finds no room at an edge. In a
+ * narrow picture with no room for either, the words are the one word "behind" (data-short): the
+ * same box, the same letters, only shorter.
+ */
+.behind-note {
+  position: fixed;
+  left: 0;
+  top: 0;
+  display: flex;
+  align-items: center;
+  gap: 1px 5px;
+  box-sizing: border-box;
+  width: max-content;
+  padding: 2px 7px;
+  border: 2px solid var(--label-edge);
+  border-radius: var(--label-radius);
+  background: var(--label-bg);
+  color: var(--label-ink);
+  font-family: var(--label-font);
+  /* 12 px where the page's letters are 15 px (a phone), a little more elsewhere. */
+  font-size: 0.8rem;
+  font-weight: 700;
+  line-height: 1.1;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.behind-note[hidden] {
+  display: none;
+}
+
+.behind-note[data-narrow='1'] {
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.behind-note-marks {
+  display: flex;
+  flex: none;
+  gap: 2px;
+}
+
+.behind-note-mark {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 1px;
+  border: 1.5px dashed var(--label-bg);
+  border-radius: 8px;
+  background: var(--label-ink);
+  color: var(--label-bg);
+  font-size: 0.72rem;
+  font-weight: 800;
+  line-height: 1;
+  opacity: 0.6;
 }
 
 /* ================================================================================================

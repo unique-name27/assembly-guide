@@ -192,9 +192,11 @@ const walkUi = async () => {
     t.need(JSON.stringify(told) === JSON.stringify(blocked), label + ': a fitted part stands in front of the hole of number(s) ' + (blocked.join(', ') || 'none') + ' from here; the viewer says ' + (told.join(', ') || 'none') + ' stay behind a part');
     const line = document.getElementById('step-behind');
     const described = (document.getElementById('stage').getAttribute('aria-describedby') || '').split(/\s+/);
+    // The same in sight on the picture itself, whatever the card shows of its line: a short note beside a copy of the mark (see t.behindNote).
+    const note = t.behindNote(label, blocked);
     if (blocked.length === 0) {
       t.need(!line && !described.includes('step-behind'), label + ': every number is in plain sight or behind the piece in hand only, and the card has a line about numbers behind a part' + (line ? ': "' + line.textContent.trim() + '"' : ' named in the description of the 3D view'));
-      return 'no line';
+      return 'no line; ' + note;
     }
     const last = blocked[blocked.length - 1];
     const wanted = blocked.length === 1 ? 'Number ' + last + ' is behind another part. Its mark is fainter, with a dashed edge.' : 'Numbers ' + blocked.slice(0, -1).join(', ') + ' and ' + last + ' are behind other parts. Their marks are fainter, with a dashed edge.';
@@ -227,7 +229,40 @@ const walkUi = async () => {
     const c = u.card().getBoundingClientRect();
     const r = fact ? fact.getBoundingClientRect() : null;
     const inView = !!r && r.top >= c.top - 0.5 && r.bottom <= c.bottom + 0.5 && u.unseen(line) === null;
-    return said + (inView ? ' [whole in view on arrival]' : ' [not whole in view on arrival: ' + (r ? 'its fact runs from ' + Math.round(r.top) + ' to ' + Math.round(r.bottom) + ' px, the card from ' + Math.round(c.top) + ' to ' + Math.round(c.bottom) + (u.unseen(line) ? ', ' + u.unseen(line) : '') : 'no fact') + ']');
+    return said + (inView ? ' [whole in view on arrival]' : ' [not whole in view on arrival: ' + (r ? 'its fact runs from ' + Math.round(r.top) + ' to ' + Math.round(r.bottom) + ' px, the card from ' + Math.round(c.top) + ' to ' + Math.round(c.bottom) + (u.unseen(line) ? ', ' + u.unseen(line) : '') : 'no fact') + ']') + '; on the picture: ' + note;
+  };
+  // The same after arrival: while the step plays, paused part-way, and in place. The camera stands where the step put
+  // it, so the same numbers stay behind a fitted part; each of them is still drawn fainter with a dashed edge, and the
+  // note on the picture still says why (t.behindNote: on show, naming exactly those numbers, clear of every mark and of
+  // the tag). The card's line may be scrolled out of view by then; the note is what is in sight. Returns what it found.
+  u.behindStill = (label) => {
+    const g = window.__guide;
+    const told = g.walk.behind();
+    const blocked = g.walk.markBlockers().filter((mark) => mark.kind === 'number' && mark.behind.length > 0).map((mark) => Number(mark.label)).sort((a, b) => a - b);
+    t.need(JSON.stringify(told) === JSON.stringify(blocked), label + ': a fitted part stands in front of the hole of number(s) ' + (blocked.join(', ') || 'none') + ' from here; the viewer says ' + (told.join(', ') || 'none') + ' stay behind a part');
+    const dashed = [...document.querySelectorAll('.picture-marks .pm[data-kind="number"]')].filter((element) => !element.hidden && getComputedStyle(element).borderTopStyle === 'dashed').map((element) => Number(element.querySelector('.pm-text').textContent.trim())).sort((a, b) => a - b);
+    t.need(told.every((number) => dashed.includes(number)), label + ': number(s) ' + told.join(', ') + ' stay behind a fitted part; drawn with a dashed edge are ' + (dashed.join(', ') || 'none'));
+    const line = document.getElementById('step-behind');
+    const c = u.card().getBoundingClientRect();
+    const r = line ? line.getBoundingClientRect() : null;
+    const lineInView = !!r && r.top >= c.top - 0.5 && r.bottom <= c.bottom + 0.5;
+    const state = g.walk.player();
+    return { t: +state.t.toFixed(2), playing: state.playing, behind: told.join(' '), dashed: dashed.join(' '), note: t.behindNote(label, told), cardLine: line ? (lineInView ? 'in view' : 'out of view (' + Math.round(r.top) + ' to ' + Math.round(r.bottom) + ' px, the card ends at ' + Math.round(c.bottom) + ')') : 'no line' };
+  };
+  // How much room is left between the rings of the two numbers that are closest together on the picture, as they are drawn now.
+  u.ringsLeastApart = () => {
+    const badges = [...document.querySelectorAll('.picture-marks .pm[data-kind="number"]')].filter((element) => !element.hidden).map((element) => {
+      const r = element.getBoundingClientRect();
+      return { label: element.querySelector('.pm-text').textContent.trim(), state: element.dataset.state, x: r.left + r.width / 2, y: r.top + r.height / 2, width: r.width, drawn: u.drawnWidth(element), inside: element.scrollWidth <= element.clientWidth + 0.5 };
+    });
+    let closest = null;
+    for (let a = 0; a < badges.length; a++) {
+      for (let b = a + 1; b < badges.length; b++) {
+        const gap = Math.hypot(badges[a].x - badges[b].x, badges[a].y - badges[b].y) - (badges[a].drawn + badges[b].drawn) / 2;
+        if (!closest || gap < closest.gap) closest = { gap, pair: badges[a].label + ' and ' + badges[b].label, widths: +badges[a].drawn.toFixed(1) + ' and ' + +badges[b].drawn.toFixed(1), apart: Math.hypot(badges[a].x - badges[b].x, badges[a].y - badges[b].y) };
+      }
+    }
+    return { badges, closest };
   };
   // How wide a number is drawn with its ring: its box and the ring round it (the spread of its box shadow), both sides.
   u.drawnWidth = (element) => {
@@ -2537,10 +2572,44 @@ export function walkPlayerRuns({ js, verdict, walkKit, guide, parts, faulty }) {
         const button = u.card().querySelector('.callout[data-level="warning"] button');
         t.need(!!button && u.unseen(button) === null && /You have read this/.test(button.textContent), label + ': the button of the warning is ' + (button ? (u.unseen(button) || 'in view') + ' and says "' + button.textContent.trim() + '"' : 'not there'));
         u.faults(label);
-        return { view: Math.round(view.turnDeg) + '/' + Math.round(view.tiltDeg) + ' at ' + Math.round(view.distance) + ' mm (on arrival ' + Math.round(before.view.turnDeg) + '/' + Math.round(before.view.tiltDeg) + ' at ' + Math.round(before.view.distance) + ' mm)', picture: picture.height + ' px (on arrival ' + before.picture + ')', behind: says, facts, playing: state.playing, t: +state.t.toFixed(2) };
+        // The dashed numbers still have their words on the picture, while the step plays or once it has played.
+        const onPicture = u.behindStill(label + (state.playing ? ', playing' : ', played'));
+        return { view: Math.round(view.turnDeg) + '/' + Math.round(view.tiltDeg) + ' at ' + Math.round(view.distance) + ' mm (on arrival ' + Math.round(before.view.turnDeg) + '/' + Math.round(before.view.tiltDeg) + ' at ' + Math.round(before.view.distance) + ' mm)', picture: picture.height + ' px (on arrival ' + before.picture + ')', behind: says, facts, playing: state.playing, t: +state.t.toFixed(2), onPicture };
       }),
       wait: 200,
       ...(shot ? { shot: shot + '-warning-read' } : {}),
+    },
+    // The step played to its end by the page's own play button (the warning is read), then paused part-way at several
+    // moments: at each, the numbers behind a fitted part are still dashed and the note on the picture still says why.
+    // (At 320 x 568 the note was gone as soon as the board had come down: the tag had moved to where the note stood,
+    // the full words found no room, and three dashed numbers stood there with the card's line out of view.)
+    {
+      name: `a small phone, ${size[0]} x ${size[1]}: step 1 played to its end, and then paused part-way at five moments: the dashed numbers keep their note on the picture each time`,
+      eval: ju(async () => {
+        const g = window.__guide;
+        const t = await window.__setup();
+        const u = await window.__walkUi();
+        const at = 'a small phone (' + innerWidth + ' x ' + innerHeight + '), step 1';
+        // Played: whatever is still playing runs out; a step that had stopped is played once more by the play button.
+        if (!g.walk.player().playing && g.walk.player().t < 0.999) g.walk.toggle();
+        for (let i = 0; i < 80 && g.walk.player().playing; i++) await t.sleep(250);
+        await g.walk.settled();
+        await t.settle(8000, 400);
+        const end = g.walk.player();
+        t.need(!end.playing && end.t > 0.999, at + ': the step has not played to its end (t ' + end.t.toFixed(2) + ', playing ' + end.playing + ')');
+        const played = u.behindStill(at + ' played to its end');
+        // Paused part-way: five moments of the slider, the last one the still.
+        const paused = [];
+        for (const moment of [0.15, 0.35, 0.65, 0.85, 0.5]) {
+          g.walk.show(1, moment);
+          await g.walk.settled();
+          await t.settle(8000, 300);
+          paused.push(u.behindStill(at + ' paused at ' + moment));
+        }
+        return { played, paused };
+      }),
+      wait: 200,
+      ...(shot ? { shot: shot + '-paused-part-way' } : {}),
     },
     // For the still only: the card scrolled by hand to the line "In the picture", which stands directly under "You need".
     {
@@ -2559,10 +2628,42 @@ export function walkPlayerRuns({ js, verdict, walkKit, guide, parts, faulty }) {
         await t.sleep(200);
         const c = u.card().getBoundingClientRect();
         const r = fact.getBoundingClientRect();
-        return { scrolled: Math.round(u.card().scrollTop), line: line.textContent.trim(), runs: Math.round(r.top) + ' to ' + Math.round(r.bottom) + ' px; the card ' + Math.round(c.top) + ' to ' + Math.round(c.bottom) + ' px', under: need.nextElementSibling === fact ? '"You need"' : 'something else' };
+        return { scrolled: Math.round(u.card().scrollTop), line: line.textContent.trim(), runs: Math.round(r.top) + ' to ' + Math.round(r.bottom) + ' px; the card ' + Math.round(c.top) + ' to ' + Math.round(c.bottom) + ' px', under: need.nextElementSibling === fact ? '"You need"' : 'something else', onPicture: u.behindStill('a small phone (' + innerWidth + ' x ' + innerHeight + '), step 1 paused, the card scrolled to its line') };
       }),
       wait: 200,
       ...(shot ? { shot: shot + '-line-in-the-picture' } : {}),
+    },
+    // Once the step has played every number is a plate with its number and a tick. A plate is no wider than the number
+    // going in was (the tick stands inside it), and the numbers stand where they stood: so two that are both in still
+    // have room between their rings. (At 320 x 568 the numbers 1 and 5 had 1.2 px there: their holes are 27.2 px apart,
+    // each would have moved less than a pixel to make it 28, so both stayed put, and a ticked plate was 26 px wide.)
+    {
+      name: `a small phone, ${size[0]} x ${size[1]}: step 1 played to its end: every number has its tick, the tick is inside its plate, and no two plates all but touch (their rings are about 4 px apart)`,
+      eval: ju(async () => {
+        const g = window.__guide;
+        const t = await window.__setup();
+        const u = await window.__walkUi();
+        const label = 'a small phone (' + innerWidth + ' x ' + innerHeight + '), step 1 in place';
+        const before = u.ringsLeastApart().badges.map((badge) => [badge.label, Math.round(badge.x), Math.round(badge.y)]);
+        g.walk.show(1, 1);
+        await g.walk.settled();
+        await t.settle(8000, 400);
+        const { badges, closest } = u.ringsLeastApart();
+        t.need(badges.length >= 2 && badges.every((badge) => badge.state === 'done'), label + ': the numbers are ' + badges.map((badge) => badge.label + ' ' + badge.state).join(', ') + ', not all in');
+        const wide = badges.filter((badge) => badge.drawn > 24.5 || !badge.inside);
+        t.need(wide.length === 0, label + ': the ticked numbers ' + wide.map((badge) => badge.label + ' (' + badge.drawn.toFixed(1) + ' px with its ring' + (badge.inside ? '' : ', its tick runs out of the plate') + ')').join(', ') + ' are wider than the number going in was (24 px with its ring)');
+        t.need(!!closest && closest.gap >= 3.5, label + ': the ticked numbers ' + (closest ? closest.pair + ' (' + closest.widths + ' px across with their rings, middles ' + closest.apart.toFixed(1) + ' px apart) have ' + closest.gap.toFixed(1) : '') + ' px between their rings: they read as touching');
+        // Where each number stood before the step was put in place: within a pixel of where it stands now.
+        const moved = badges.filter((badge) => {
+          const was = before.find((each) => each[0] === badge.label);
+          return !was || Math.hypot(was[1] - badge.x, was[2] - badge.y) > 1.5;
+        });
+        t.need(moved.length === 0, label + ': the numbers ' + moved.map((badge) => badge.label).join(', ') + ' moved when the step was put in place');
+        const letters = Math.min(...[...document.querySelectorAll('.picture-marks .pm[data-kind="number"] .pm-tick')].map((tick) => parseFloat(getComputedStyle(tick).fontSize)));
+        return { numbers: badges.map((badge) => badge.label + ' ' + badge.drawn.toFixed(0) + ' px').join(', '), closest: closest ? closest.pair + ': ' + closest.gap.toFixed(1) + ' px between rings, middles ' + closest.apart.toFixed(1) + ' px apart' : null, tickLetters: letters, onPicture: u.behindStill(label) };
+      }),
+      wait: 200,
+      ...(shot ? { shot: shot + '-all-in' } : {}),
     },
   ];
   // A window too short for a card under a picture: the page is one scrolling column under a strip of
@@ -2713,8 +2814,11 @@ export function walkPlayerRuns({ js, verdict, walkKit, guide, parts, faulty }) {
         u.keep('phonePicture', u.picture().share);
         // On arrival the keyboard is on the step: its title when that can be seen, else the card.
         u.onStep('phone, after "Start at step 1"');
+        // The numbers the picture cannot show in plain sight: named in the card's line, and in a note on the picture itself (see u.behindLine).
+        await t.settle(8000, 400);
+        const behind = u.behindLine('phone, after "Start at step 1"');
         window.__clickAt = t.centre(document.getElementById('step-next'));
-        return { player: now, panel: t.rect(u.panel()), picture: u.picture(), nav };
+        return { player: now, panel: t.rect(u.panel()), picture: u.picture(), nav, behind };
       }),
       click: 'window.__clickAt',
       wait: 400,

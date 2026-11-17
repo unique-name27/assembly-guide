@@ -16,7 +16,7 @@ import { ownOf } from '../ingest/table';
 import type { Callout, Piece, Torque } from '../schema/guide';
 import type { PartsFile } from '../schema/parts';
 import { calloutKeyFor, rowFromLine, sameWords, toolKeyFor, type DraftFile, type DraftRow, type DraftStep, type DraftTorque, type RowUse } from './draft';
-import { countOf } from './questions';
+import { countOf, torqueCodeOf } from './questions';
 import { matchRow, modelSpelling, settleAll, useFor } from './settle';
 import { bindingKeyFor, stepIdFor } from './slug';
 import { freePieces, makeView, piecesParts, type View } from './view';
@@ -56,7 +56,8 @@ export type DraftAction =
   | { type: 'title-from-part'; step: string }
   | { type: 'step-list'; step: string; list: 'tools' | 'checks' | 'before'; values: string[] }
   | { type: 'step-at'; step: string; rows: string[] }
-  | { type: 'torque'; step: string; index: number; value: { value: number; unit: Torque['unit']; row: string | null; note?: string } | null }
+  /** `about`: the torque question this answers (the id of its note), when the page knows it. A reading that is kept keeps its place in the file and its rule. */
+  | { type: 'torque'; step: string; index: number; value: { value: number; unit: Torque['unit']; row: string | null; note?: string } | null; about?: string }
   | { type: 'callout'; key: string; level: Callout['level']; text: string }
   | { type: 'callout-place'; key: string; step: string }
   | { type: 'tool-note'; key: string; note: string }
@@ -593,14 +594,25 @@ export function reduceDraft(draft: DraftFile, action: DraftAction, context: { pa
       const { value, unit, row, note } = action.value;
       if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0 || !UNITS.includes(unit) || (row !== null && !rowAt(row))) return nothing;
       const old = step.torque[action.index];
-      const entry: DraftTorque = { value, unit, row, ...(note !== undefined && note.trim() !== '' ? { note: note.trim() } : {}), at: old?.at ?? null, ...(old?.rule ? { rule: old.rule } : {}), ...(old?.carry ? { carry: old.carry } : {}) };
+      // The torque questions of this step that are still open. A torque that is added answers the one the action names, or the first of them.
+      const notes = (draft.intake?.notes ?? []).map((each, n) => ({ id: `n:${n}`, note: each }));
+      const openNotes = notes.filter(({ id, note: each }) => each.level === 'check' && each.code.startsWith('TORQUE_') && (each.step === step.from || (each.line !== undefined && step.rows.includes(each.line))) && draft.answered[`${torqueCodeOf(each)}|${id}`] === undefined);
+      const open = action.index >= step.torque.length ? (action.about !== undefined ? openNotes.find(({ id }) => id === action.about) : openNotes[0]) : undefined;
+      // A reading that the author keeps as it was read ("check this torque") keeps where it stood in the file and the rule that read it.
+      // (It is the author's, like a torque that was typed: when the file is read again it is carried over, with the answer.)
+      const kept = open?.note.check;
+      const asRead = kept !== undefined && kept.reading.value === value && kept.reading.unit === unit && (kept.reading.note ?? '') === (note ?? '').trim();
+      const entry: DraftTorque = {
+        value,
+        unit,
+        row,
+        ...(note !== undefined && note.trim() !== '' ? { note: note.trim() } : {}),
+        at: old?.at ?? (asRead ? (open?.note.at ?? null) : null),
+        ...(old?.rule ? { rule: old.rule } : asRead && kept ? { rule: kept.rule } : {}),
+        ...(old?.carry ? { carry: old.carry } : {}),
+      };
       let next = setStep(action.step, (each) => ({ ...each, torque: action.index < each.torque.length ? each.torque.map((torque, n) => (n === action.index ? entry : torque)) : [...each.torque, entry], edited: plus(each.edited, 'torque') }));
-      if (action.index >= step.torque.length) {
-        // A torque typed in answers the first torque of this step that could not be read.
-        const notes = (draft.intake?.notes ?? []).map((each, n) => ({ id: `n:${n}`, note: each }));
-        const open = notes.find(({ id, note: each }) => each.level === 'check' && each.code.startsWith('TORQUE_') && (each.step === step.from || (each.line !== undefined && step.rows.includes(each.line))) && draft.answered[`STEP_TORQUE|${id}`] === undefined);
-        if (open) next = { ...next, answered: { ...next.answered, [`STEP_TORQUE|${open.id}`]: 'typed' } };
-      }
+      if (open) next = { ...next, answered: { ...next.answered, [`${torqueCodeOf(open.note)}|${open.id}`]: asRead ? 'kept' : 'typed' } };
       return finish(next, words.say.torque(at + 1, false));
     }
     case 'callout': {

@@ -10,7 +10,8 @@ import { COLUMNS, NOT_USED, NOT_USED_BOM, type Role } from './columns';
 import { cellAt, colLetter, fillMerges, rowNumber, widthOf, type Grid } from './grid';
 import type { IntakeNote } from './intake';
 import { SKIP_ROW_WORDS } from './lexicon';
-import { foldTorqueUnit, parseQty, unitsNamed } from './values';
+import { NOTE_WORDS } from './noteWords';
+import { foldTorqueUnit, parseQty, parseTorqueCell, unitsNamed, withoutUnits } from './values';
 
 export type { Role } from './columns';
 
@@ -25,6 +26,13 @@ export interface MappedColumn {
   unsure: boolean;
   /** The unit a heading carries: "Torque (Nm)". */
   unitHint?: Torque['unit'];
+  /** A limit word in a torque heading: "Torque max", "Max torque (Nm)", "Torque (min)". It goes into the note of every torque of the column. */
+  torqueNote?: string;
+  /**
+   * A torque heading that says something more that this tool does not understand: "Torque (old)", "Torque (do not use)",
+   * "Torque min/max", "Torque ±10%". Nothing is read from the column in silence: every filled cell is asked about.
+   */
+  torqueAsk?: boolean;
   /** Set on a second column of a role that takes one column: the role it would have had. Its own role is null. */
   was?: Role | null;
 }
@@ -104,11 +112,39 @@ function notUsed(words: string, input: 'steps' | 'bom'): boolean {
 function roleOfWords(words: string, input: 'steps' | 'bom'): { role: Role | null; unsure: boolean } {
   const exact = TABLES[input].get(words);
   if (exact) return { role: exact, unsure: false };
+  // A heading of a step sheet that holds the word "torque" is never "not used", whatever else it says ("Torque rev A"): what its
+  // other words say is looked at by torqueHeading, and when they are not understood every filled cell of the column is asked about.
+  if (input === 'steps' && hasWords(words, 'torque')) return { role: 'torque', unsure: true };
   if (words === '' || notUsed(words, input)) return { role: null, unsure: false };
   for (const [prefix, role] of PREFIXES) {
     if (words.startsWith(`${prefix} `) && (input === 'steps' || role !== 'torque')) return { role, unsure: true };
   }
   return { role: null, unsure: false };
+}
+
+/** Words of a torque heading that say nothing about the value. */
+const TORQUE_PLAIN = new Set(['torque', 'value', 'values', 'spec', 'specification', 'setting', 'tightening', 'final', 'required', 'target', 'screw', 'bolt', 'nut', 'fastener']);
+/** And small words that say nothing either, once no limit word was found with them ("Tighten to", "Torque of the screw"). */
+const TORQUE_SMALL = new Set(['tighten', 'to', 'the', 'of', 'in', 'for']);
+/** A limit word a torque heading may carry, whole. */
+const TORQUE_LIMIT = /^(?:max|maximum|min|minimum|at most|at least|up to|not to exceed|do not exceed|no more than|not more than|no less than|not less than|upper limit|lower limit|nominal|nom|typ|typical|approx|approximately)$/;
+
+/**
+ * What a torque heading says beside "torque" and its unit. Nothing ("Torque (Nm)", "Tightening torque", "Torque value"); a limit
+ * word the tool knows (`note`: "Torque max", "Max torque (Nm)", "Torque (min)", "Torque not to exceed"), which goes into the note
+ * of every torque of the column; or something else (`ask`: "Torque (old)", "Torque (do not use)", "Torque min/max (Nm)",
+ * "Torque ±10%", "Torque limit"), and then nothing of the column is read in silence.
+ */
+export function torqueHeading(heading: string): { note?: string; ask: boolean } {
+  const rest = withoutUnits(heading.normalize('NFKC'))
+    .toLowerCase()
+    .replace(/[()[\]{}:;,./|&–—-]+/g, ' ')
+    .split(/\s+/)
+    .filter((word) => word !== '' && !TORQUE_PLAIN.has(word));
+  if (rest.length === 0) return { ask: false };
+  const said = rest.join(' ');
+  if (TORQUE_LIMIT.test(said)) return { note: said, ask: false };
+  return { ask: rest.some((word) => !TORQUE_SMALL.has(word)) };
 }
 
 /** The headings of a candidate heading row: one text per column (two rows joined). */
@@ -207,9 +243,30 @@ export function mapColumns(grid: Grid, header: { row: number; rows: 1 | 2 }, inp
       column.role = 'torque';
       column.unitHint = bare;
     }
+    // A heading this tool has no role for that names one torque unit is a torque column all the same ("Drehmoment (Nm)", "Moment [in-lb]").
+    // Its other words are not understood, so every cell of it is asked about (see torqueHeading).
+    if (!column.role && input === 'steps' && !grid.hiddenCols.includes(c) && unitsNamed(heading).length === 1 && unitsNamed(heading)[0] !== null && !notUsed(words, input)) {
+      column.role = 'torque';
+      column.unsure = true;
+    }
     if (column.role === 'torque' && unit) {
       const hint = foldTorqueUnit(unit);
       if (hint) column.unitHint = hint;
+    }
+    if (column.role === 'torque' && !bare) {
+      // The unit may stand in the heading with no brackets: "Max torque Nm".
+      const named = unitsNamed(heading);
+      if (!column.unitHint && named.length === 1 && named[0]) column.unitHint = named[0];
+      const said = torqueHeading(heading);
+      if (said.note) {
+        column.torqueNote = said.note;
+        column.unsure = true;
+      }
+      if (said.ask) {
+        column.torqueAsk = true;
+        column.unsure = true;
+        delete column.unitHint;
+      }
     }
     // A heading that names two different torque units ("Torque Nm (in-lb)", "Torque N·m [lbf·in]") does not say which of them
     // a bare number is in: the column gets no unit, so that every bare number in it is asked about, and it is marked "Please check".
@@ -238,9 +295,29 @@ export function mapColumns(grid: Grid, header: { row: number; rows: 1 | 2 }, inp
       const before = columns.find((other) => other.c === column.c - 1);
       if (before?.role === 'torque') column.role = 'torqueUnit';
     }
+    if (column.role === 'torqueWith') column.unsure = true;
     if (input === 'bom' && column.role === 'line' && wholeNumberShare(grid, r + header.rows, column.c) < 0.6) {
       column.role = has('name') ? null : 'name';
       column.unsure = true;
+    }
+  }
+
+  // A column headed Angle, Turn, Then, Tolerance, Limit or Min/Max goes with the torque only where it stands beside the torque's
+  // columns (the Torque column, its unit, its note, or another such column that does). Anywhere else the heading says something else.
+  const family = new Set<Role>(['torque', 'torqueUnit', 'torqueNote']);
+  const beside = new Set<number>(columns.filter((column) => column.role !== null && family.has(column.role)).map((column) => column.c));
+  for (let grew = true; grew; ) {
+    grew = false;
+    for (const column of columns) {
+      if (column.role !== 'torqueWith' || beside.has(column.c) || !(beside.has(column.c - 1) || beside.has(column.c + 1))) continue;
+      beside.add(column.c);
+      grew = true;
+    }
+  }
+  for (const column of columns) {
+    if (column.role === 'torqueWith' && !beside.has(column.c)) {
+      column.role = null;
+      column.unsure = false;
     }
   }
 
@@ -249,7 +326,8 @@ export function mapColumns(grid: Grid, header: { row: number; rows: 1 | 2 }, inp
   const many = new Set<Role>(COLUMNS.filter((def) => def.per === 'step-many').map((def) => def.role));
   const byRole = new Map<Role, MappedColumn[]>();
   for (const column of columns) {
-    if (!column.role || many.has(column.role)) continue;
+    // (Two torque columns are both read, and held against each other row by row: the least and the most, or the same torque in two units.)
+    if (!column.role || many.has(column.role) || column.role === 'torque' || column.role === 'torqueWith') continue;
     byRole.set(column.role, [...(byRole.get(column.role) ?? []), column]);
   }
   const twins = new Set<MappedColumn>();
@@ -277,6 +355,33 @@ export function looksLike(map: ColumnMap): 'steps' | 'bom' | 'neither' {
 }
 
 const quoted = (text: string) => `"${text}"`;
+
+/**
+ * The columns of a step sheet that are not used and whose filled cells all read as torques by the cell grammar ("Tq", "Spec",
+ * "Driver setting" over "0.6 Nm" and "5.3 in-lb"): each with one of its cells. Nothing is read from such a column; the author is told.
+ */
+export function torqueLikeColumns(grid: Grid, map: ColumnMap): { c: number; heading: string; example: string }[] {
+  if (map.input !== 'steps') return [];
+  const first = map.headerRow - grid.firstRow + map.rows;
+  const out: { c: number; heading: string; example: string }[] = [];
+  for (const column of map.columns) {
+    if (column.role || column.was || grid.hiddenCols.includes(column.c)) continue;
+    let example: string | null = null;
+    let all = true;
+    for (let r = first; r < grid.cells.length && all; r += 1) {
+      const text = cellAt(grid, r, column.c).text.trim();
+      if (text === '' || NO_TORQUE_CELL.test(text) || grid.hiddenRows.includes(rowNumber(grid, r))) continue;
+      const reads = parseTorqueCell(text);
+      if (reads.length === 0 || !reads.every((read) => read.ok)) all = false;
+      else example ??= text;
+    }
+    if (all && example !== null) out.push({ c: column.c, heading: column.heading, example });
+  }
+  return out;
+}
+
+/** A Torque cell that says the step has no torque: a dash, "n/a", "na", "none", "no". */
+export const NO_TORQUE_CELL = /^(?:[-–—]|n\/a|na|none|no)$/i;
 
 function listed(items: readonly string[]): string {
   if (items.length <= 1) return items.join('');
@@ -328,6 +433,11 @@ export function verifyColumns(grid: Grid, map: ColumnMap): IntakeNote[] {
   }
 
   const unused = map.columns.filter((column) => !column.role && !column.was && !grid.hiddenCols.includes(column.c));
+  // A column of a step sheet that is not used, and every filled cell of it reads as a torque ("Tq", "Spec", "Driver setting" over
+  // "0.6 Nm"): nothing is read from it, and the author is told. This note is for the screen only: it quotes the heading and one cell.
+  // (The sheet reader puts a note into the Intake that names the column by its letter and no more: nothing of a column that is
+  // not used is kept.)
+  for (const column of torqueLikeColumns(grid, map)) notes.push({ code: 'COLUMN_LIKE_TORQUE_SHOWN', level: 'check', message: NOTE_WORDS.columnLikeTorqueShown(colLetter(column.c), column.heading, column.example) });
   if (unused.length > 0) {
     notes.push({
       code: 'COLUMN_UNUSED',

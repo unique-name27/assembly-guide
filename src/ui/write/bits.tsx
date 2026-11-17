@@ -63,10 +63,12 @@ const endItem = (): void => {
   item = null;
 };
 /**
- * Counts the answers of the item the keyboard was brought to, and how many of them are cut by the
- * foot of the card or lie below it. Said only when some are (a small phone, a phone on its side);
- * once said for an item, the line stays while the keyboard moves on inside the item and follows
- * the card as it is scrolled, so that nothing jumps under the keyboard.
+ * Counts the answers of the item the keyboard was brought to, and how many of them are further
+ * down than the card shows: an answer of which no control (its button, its field, its list) is in
+ * view. An answer whose first control shows is not "further down", although its last line may be
+ * cut by the foot of the card. Said only when some are further down (a small phone, a phone on its
+ * side); once said for an item, the line stays while the keyboard moves on inside the item and
+ * follows the card as it is scrolled, so that nothing jumps under the keyboard.
  */
 function countAnswers(fresh = false): void {
   const block = item;
@@ -80,7 +82,17 @@ function countAnswers(fresh = false): void {
   }
   const foot = area.getBoundingClientRect().top + area.clientHeight;
   const each = [...answers.children].filter((child) => child.getClientRects().length > 0);
-  const below = each.filter((child) => child.getBoundingClientRect().bottom > foot + 1).length;
+  const top = area.getBoundingClientRect().top;
+  /** A control counts as in view when a strip of it that a person can make out shows inside the card. */
+  const inView = (control: Element): boolean => {
+    const box = control.getBoundingClientRect();
+    return box.height > 0 && Math.min(box.bottom, foot) - Math.max(box.top, top) >= Math.min(box.height, SEEN_PX);
+  };
+  const below = each.filter((child) => {
+    const controls = child.matches('button, input, select, textarea') ? [child] : [...child.querySelectorAll('button, input, select, textarea')];
+    // (Further down, not further up: an answer the card has been scrolled past is not counted.)
+    return controls.length > 0 && !controls.some(inView) && controls.every((control) => control.getBoundingClientRect().top >= top);
+  }).length;
   // (`fresh`: the item has just been brought into view. The line is then there only if an answer is cut now; afterwards it stays while the keyboard is in the item.)
   const say = each.length > 0 && (below > 0 || (!fresh && was?.heading === heading));
   if (!say) {
@@ -99,11 +111,12 @@ function nameOf(element: HTMLElement): string {
  * arrows, Page Down) or by the wheel can take the thing that has the keyboard out of view: a line
  * outside the scrolling card then says what the keyboard is on and where that is, for as long as
  * it is out of view. (The heading itself is not held at the top of the card for that: it would lie
- * over the row's own controls.)
+ * over the row's own controls.) The line is a status line: it is said as well as shown. Gives true
+ * while the thing that has the keyboard is out of this card's view.
  */
-function noteKeyboard(area: HTMLElement): void {
+function noteKeyboard(area: HTMLElement): boolean {
   const line = document.getElementById('write-keyon');
-  if (!line) return;
+  if (!line) return false;
   const active = document.activeElement;
   let text = '';
   if (active instanceof HTMLElement && active !== area && area.contains(active)) {
@@ -118,6 +131,7 @@ function noteKeyboard(area: HTMLElement): void {
   }
   if (line.textContent !== text) line.textContent = text;
   if (line.hidden !== (text === '')) line.hidden = text === '';
+  return text !== '';
 }
 const onCardScroll = (event: Event): void => {
   const area = event.currentTarget;
@@ -129,7 +143,12 @@ const onCardScroll = (event: Event): void => {
     shownWhole = null;
     byHand = true;
   }
-  noteKeyboard(area);
+  // A scroll that takes the thing with the keyboard out of view was made by hand (the page's own scrolling brings it INTO view):
+  // the card stays where the author put it, and the line says where the keyboard is. It is not brought back under their hand.
+  if (noteKeyboard(area)) {
+    shownWhole = null;
+    byHand = true;
+  }
   if (answersNote.peek() !== null) countAnswers();
 };
 /** The keyboard moved: an item it has left gives its extra height back, and a card scrolled by hand may be scrolled for the keyboard again. */
@@ -139,6 +158,10 @@ const onFocusMoved = (event: FocusEvent): void => {
   // (On the three buttons at the foot the item keeps its height: "Next thing that needs you" pressed there goes on to the next item, and the panel must not shrink and grow between the two.)
   if (item && !(target instanceof Element && (item.contains(target) || target.closest('.w-nav') !== null))) endItem();
   if (rest && target !== shownWhole) letGo();
+  // The browser brings a control that gets the keyboard into view by itself, and stops there: the line under a button
+  // (what will be written, or why it has nothing to do) may be left below the foot of a short card. Both are shown together.
+  // (Not for the heading of an item the keyboard was brought to: its whole item is shown, by showWhole.)
+  if (target instanceof HTMLElement && target !== shownWhole && !(wanted !== null && wanted.whole && wanted.id === target.id)) showWithLine(target);
   for (const area of document.querySelectorAll<HTMLElement>('.write-panel .step-card')) noteKeyboard(area);
 };
 
@@ -153,6 +176,12 @@ export function watchCard(area: HTMLElement): void {
     area.addEventListener('scroll', onCardScroll, { passive: true });
   }
 }
+
+/** This much of a control must show inside the card for it to count as in view (CSS pixels; a line of words is taller). */
+const SEEN_PX = 14;
+
+/** A question starts this far under the heading that rests over its item (CSS pixels). */
+const REST_GAP = 4;
 
 /**
  * Brings an item into view with its heading: the heading, the question and every answer, moving
@@ -191,28 +220,45 @@ function showWhole(heading: HTMLElement): void {
     by = end - askTop <= frame.top + room - under ? end - (frame.top + room) : askTop - under;
   }
   if (Math.abs(by) >= 1) area.scrollTop += by;
+  const resting = (): boolean => heading.getBoundingClientRect().top - block.getBoundingClientRect().top > 1;
+  // The question never starts under the resting heading. Where the heading rests is asked of the page itself, now that
+  // the card has moved (it rests a little below the card's edge, and a long title is two lines): while the question's
+  // first line lies under the heading's lower edge, the card goes back by what is covered.
+  if (ask) {
+    for (let pass = 0; pass < 3 && resting(); pass++) {
+      const under = heading.getBoundingClientRect().bottom + REST_GAP - ask.getBoundingClientRect().top;
+      if (under < 0.5) break;
+      const before = area.scrollTop;
+      area.scrollTop = before - under;
+      if (Math.abs(area.scrollTop - before) < 0.5) break;
+    }
+  }
   // A line of the row that has gone half under the resting heading would show under it as cut
   // letters. The card goes on by what is left of that line, so that the heading ends where a
-  // whole line starts; where the card cannot go on that far (it is at its end), the heading's
-  // own foot covers what is left, which is then a few pixels and not an empty band.
+  // whole line starts; where the card cannot go on that far (it is at its end, or the question
+  // would go under the heading), the heading's own foot covers what is left, which is then a few
+  // pixels and not an empty band. Only the lines BETWEEN the heading and the question can be cut
+  // so: the question and what follows it are never under the heading, and never under its foot.
   const cutUnder = (): number => {
     const edge = heading.getBoundingClientRect().bottom;
     let left = 0;
     for (const child of block.children) {
       if (child === heading) continue;
+      if (child === ask) break;
       const box = child.getBoundingClientRect();
       if (box.top < edge - 0.5 && box.bottom > edge + 0.5) left = Math.max(left, box.bottom - edge);
     }
     return left;
   };
-  const resting = (): boolean => heading.getBoundingClientRect().top - block.getBoundingClientRect().top > 1;
+  /** The foot may reach as far as the question's top edge, and no further. */
+  const footRoom = (): number => (ask ? Math.max(0, ask.getBoundingClientRect().top - heading.getBoundingClientRect().bottom) : Infinity);
   const cut = resting() ? cutUnder() : 0;
   if (cut > 0) {
     // (Only while the question stays under the heading: the item is not pushed out at its top for it.)
     const askTop = (ask ?? block).getBoundingClientRect().top;
     if (ask && askTop - cut >= heading.getBoundingClientRect().bottom - 0.5) area.scrollTop += cut;
   }
-  heading.style.setProperty('--rest-foot', `${Math.ceil(resting() ? cutUnder() : 0)}px`);
+  heading.style.setProperty('--rest-foot', `${Math.floor(resting() ? Math.min(Math.ceil(cutUnder()), footRoom()) : 0)}px`);
   rest = { area, top: area.scrollTop };
   countAnswers(true);
 }
@@ -228,7 +274,74 @@ function rests(element: HTMLElement): boolean {
   return !!foot && getComputedStyle(foot.closest<HTMLElement>('.w-foot-area') ?? foot).position === 'sticky';
 }
 
-/** What has the keyboard stays in view: the whole item when it came by "Next thing that needs you", else the control itself. */
+/**
+ * What is seen together with a control that has the keyboard: a button with the line under it
+ * (what will be written, or why it has nothing to do), a field or a list with its label and the
+ * line under it. The wrapper that holds them, or the control itself when it stands alone.
+ */
+function withItsLine(control: HTMLElement): HTMLElement {
+  if (control instanceof HTMLButtonElement) {
+    const wrap = control.parentElement;
+    return wrap?.classList.contains('w-btn') && wrap.querySelector(':scope > .w-tells, :scope > .w-why') ? wrap : control;
+  }
+  if (control instanceof HTMLInputElement || control instanceof HTMLSelectElement || control instanceof HTMLTextAreaElement) {
+    const wrap = control.closest<HTMLElement>('.w-field');
+    return wrap?.querySelector(':scope > .w-hint') ? wrap : control;
+  }
+  return control;
+}
+
+/** The line that was just written into the card and is to be seen with whatever has the keyboard (see alsoShow). */
+let also: string | null = null;
+
+/**
+ * Brings the control that has the keyboard into the card's view together with what belongs to it:
+ * the line under it (withItsLine), and a line the page has just written about the last answer
+ * (alsoShow) when the two fit the card together. The control itself always wins: where not all of
+ * it fits, the card shows the control. The card moves as little as that needs.
+ */
+function showWithLine(active: HTMLElement): void {
+  const area = active.closest<HTMLElement>('.write-panel .step-card');
+  if (!area || area === active || rests(active)) return;
+  active.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  const frame = area.getBoundingClientRect();
+  const style = getComputedStyle(area);
+  // (The card keeps room at its foot for buttons that rest there; see ReviewPanel.)
+  const viewTop = frame.top + (parseFloat(style.scrollPaddingTop) || 0);
+  const viewBottom = frame.top + area.clientHeight - (parseFloat(style.scrollPaddingBottom) || 0);
+  const room = viewBottom - viewTop;
+  const own = active.getBoundingClientRect();
+  let top = own.top;
+  let bottom = own.bottom;
+  const take = (other: HTMLElement | null): void => {
+    if (!other || other === active || !area.contains(other) || other.getClientRects().length === 0) return;
+    const box = other.getBoundingClientRect();
+    const nextTop = Math.min(top, box.top);
+    const nextBottom = Math.max(bottom, box.bottom);
+    // Only what fits the card together with the control: the control is never pushed out for it.
+    if (nextBottom - nextTop <= room) {
+      top = nextTop;
+      bottom = nextBottom;
+    }
+  };
+  take(withItsLine(active));
+  take(also === null ? null : document.getElementById(also));
+  let by = 0;
+  if (bottom > viewBottom + 0.5) by = bottom - viewBottom;
+  if (top - by < viewTop - 0.5) by = top - viewTop;
+  if (Math.abs(by) >= 1) area.scrollTop += by;
+}
+
+/**
+ * A line the page has just written into the card about the last answer (what a step now holds,
+ * after a torque was typed or kept) is seen together with whatever gets the keyboard next, until
+ * the author moves the keyboard by a key.
+ */
+export function alsoShow(id: string | null): void {
+  also = id;
+}
+
+/** What has the keyboard stays in view: the whole item when it came by "Next thing that needs you", else the control itself, with the line that belongs to it. */
 export function keepInView(): void {
   const active = document.activeElement;
   if (!(active instanceof HTMLElement)) return;
@@ -239,7 +352,7 @@ export function keepInView(): void {
   else {
     shownWhole = null;
     letGo();
-    if (active.closest('.write-panel .step-card') && !rests(active)) active.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    showWithLine(active);
     if (answersNote.peek() !== null) countAnswers();
   }
 }
@@ -312,6 +425,8 @@ export function focusOn(id: string, orElse: string | null = null, whole = false)
 /** A key went down: a keyboard that is still owed a place gets it before the key is acted on. */
 export function handOver(): void {
   giveWanted(false);
+  // (The author goes on: the line about the last answer is no longer brought into view with the keyboard.)
+  also = null;
 }
 
 /** Where the keyboard goes when the control that had it leaves the page. */
@@ -613,17 +728,22 @@ export function Field({ id, label, value, onInput, hint, type = 'text', wide, ro
 }
 
 /** A labelled list to choose one of. Nothing happens when the choice changes: a button beside it acts. */
-export function Choice({ id, label, value, options, onChange }: { id: string; label: string; value: string; options: readonly { value: string; label: string }[]; onChange(value: string): void }) {
+export function Choice({ id, label, value, options, onChange, hint }: { id: string; label: string; value: string; options: readonly { value: string; label: string }[]; onChange(value: string): void; hint?: string | null }) {
   return (
     <div class="w-field">
       <label for={id}>{label}</label>
-      <select id={id} value={value} onChange={(event) => onChange(event.currentTarget.value)}>
+      <select id={id} value={value} aria-describedby={hint ? `${id}-hint` : undefined} onChange={(event) => onChange(event.currentTarget.value)}>
         {options.map((option) => (
           <option key={option.value} value={option.value}>
             {option.label}
           </option>
         ))}
       </select>
+      {hint && (
+        <span class="w-hint" id={`${id}-hint`}>
+          {hint}
+        </span>
+      )}
     </div>
   );
 }

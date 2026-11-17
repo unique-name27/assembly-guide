@@ -116,7 +116,7 @@ describe('a row is counted, stepped through and ringed by its pieces', () => {
     expect(writer.showRow(gpu.key, 0)).toMatch(said(1));
     expect(writer.picture.shown.peek()).toEqual({ id: rings()[0]?.[0], number: 1 });
     // (The line under the card says which part is on show, and where it is: not where the first is.)
-    expect(writer.picture.words.peek()).toMatch(/^8 parts marked: GPU module\. On show: part 1, first from the left, /);
+    expect(writer.picture.words.peek()).toBe('8 parts marked: GPU module. On show: part 1, first from the left.');
     expect(marked().length).toBe(inModel);
     expect(rings().length).toBe(8);
     expect(sorted(rings().flat())).toEqual(sorted(marked()));
@@ -131,21 +131,26 @@ describe('a row is counted, stepped through and ringed by its pieces', () => {
     expect(framedFocus.at(-1)).toBe(1);
     expect(writer.picture.shown.peek()).toEqual({ id: rings()[1]?.[0], number: 2 });
     // The line under the card follows the piece on show: which it is, and where (counted along the row, the eight stand side by side).
-    expect(writer.picture.words.peek()).toMatch(/^8 parts marked: GPU module\. On show: part 2, second from the left, [a-z][^.]+\.$/);
+    expect(writer.picture.words.peek()).toBe('8 parts marked: GPU module. On show: part 2, second from the left.');
     // (What is said aloud says the same place.)
-    expect(writer.hook.said().at(-1)).toMatch(/Where it is: second from the left, /);
+    expect(writer.hook.said().at(-1)).toMatch(/Where it is: second from the left\. /);
     // "Previous part" from the second puts the first on show.
     expect(writer.showRow(gpu.key, 0, true)).toMatch(said(1));
     expect(framedFocus.at(-1)).toBe(0);
-    expect(writer.picture.words.peek()).toMatch(/^8 parts marked: GPU module\. On show: part 1, first from the left, /);
+    expect(writer.picture.words.peek()).toBe('8 parts marked: GPU module. On show: part 1, first from the left.');
     expect(writer.shown.peek()).toEqual({ row: gpu.key, at: 0 });
     expect(writer.showRow(gpu.key, 8, true)).toMatch(said(1));
     expect(writer.showRow(gpu.key, -1, true)).toMatch(said(8));
     expect(framedFocus.at(-1)).toBe(7);
-    expect(writer.picture.words.peek()).toMatch(/On show: part 8, eighth from the left, /);
+    expect(writer.picture.words.peek()).toMatch(/On show: part 8, eighth from the left\.$/);
     // Pieces that are behind other parts are counted in the same line, and it says when the parts in front of them are drawn faint.
     tellBehind([rings()[2]?.[0] ?? '', rings()[3]?.[0] ?? '']);
-    expect(writer.picture.words.peek()).toMatch(/On show: part 8, eighth from the left, [^.]+\. 2 are behind other parts \(dashed marks\)\.$/);
+    expect(writer.picture.words.peek()).toMatch(/On show: part 8, eighth from the left\. 2 are behind other parts \(dashed marks\)\.$/);
+    // Where the page draws those two as ONE mark with their count, the line says so; and again as two when it draws two.
+    writer.picture.drawn(1);
+    expect(writer.picture.words.peek()).toMatch(/On show: part 8, eighth from the left\. 2 are behind other parts \(one dashed mark, with ×2 beside it\)\.$/);
+    writer.picture.drawn(2);
+    expect(writer.picture.words.peek()).toMatch(/2 are behind other parts \(dashed marks\)\.$/);
     expect(writer.picture.faint()).toBe(false);
     tellFaint([rings()[2]?.[0] ?? '', rings()[3]?.[0] ?? '']);
     expect(writer.picture.words.peek()).toMatch(/2 are behind other parts \(dashed marks\)\. The parts in front of them are drawn faint\.$/);
@@ -333,5 +338,46 @@ describe('the camera on arriving', () => {
     expect(marked()).toEqual([]);
     expect(writer.picture.words.peek()).toBe('');
     expect(since().filter((call) => call.startsWith('frame'))).toEqual(['frame all']);
+  });
+
+  // (Fifth round.) A card none of whose rows has a part yet: the keyboard lands on a row that is asked about a part, and the
+  // camera goes to that part; then the keyboard goes on to the card itself (its title, or a question of its own, such as a
+  // torque that needs a look), and nothing is marked. The camera used to stay on the close-up of a part nobody is asked about.
+  it('nothing is marked any more while the camera still stands at parts that were: it goes back to the whole model, once', async () => {
+    const { writer, since, marked } = await opened('procedure-clean.docx');
+    const draft = writer.draft.peek();
+    const view = writer.view();
+    if (!draft || !view) throw new Error('no draft');
+    const frames = (): string[] => since().filter((call) => call.startsWith('frame'));
+    const asked = (key: string): boolean => writer.marksOf(key).asked && writer.marksOf(key).ids.length > 0;
+    const step = draft.steps.find((each) => each.rows.length > 0 && each.rows.every((key) => view.partsOf(view.rows.get(key) ?? draft.rows[0]!).length === 0) && each.rows.some(asked));
+    const row = step?.rows.find(asked);
+    if (!step || row === undefined) throw new Error('no step whose rows have no part yet and one of which is asked about a part');
+    since();
+    // The keyboard is brought to the row: the camera goes to the part the row is asked about.
+    writer.goToRow(row);
+    keyboardOn(writer, row);
+    expect(frames()).toEqual([`frame ${writer.marksOf(row).ids.length}`]);
+    expect(marked().length).toBeGreaterThan(0);
+    expect(writer.picture.holding()).toBe(true);
+    // The keyboard goes on to the card itself: nothing is marked, and the picture shows the whole model again.
+    keyboardOn(writer, null);
+    expect(marked()).toEqual([]);
+    expect(writer.picture.words.peek()).toBe('');
+    expect(frames()).toEqual(['frame all']);
+    expect(writer.picture.holding()).toBe(false);
+    // Once: the camera is not sent again while it has not been sent to parts since.
+    keyboardOn(writer, null);
+    expect(frames()).toEqual([]);
+    // Back on the row: marks only, as ever; and from there to the card again the camera stays where it is.
+    keyboardOn(writer, row);
+    expect(marked().length).toBeGreaterThan(0);
+    keyboardOn(writer, null);
+    expect(frames()).toEqual([]);
+    // "Show in the picture" sends the camera to the part again; with nothing marked afterwards it goes back once more.
+    writer.showRow(row, 0);
+    expect(frames().length).toBe(1);
+    keyboardOn(writer, null);
+    expect(frames()).toEqual(['frame all']);
   });
 });

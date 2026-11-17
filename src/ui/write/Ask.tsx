@@ -8,15 +8,19 @@ import { useLayoutEffect, useState } from 'preact/hooks';
 import type { Settled, Writer } from '../../author/controller';
 import { cableEndChoices, lookAtChoices, type Answer, type Question } from '../../author/questions';
 import type { DraftAction } from '../../author/reduce';
-import type { Torque } from '../../schema/guide';
+import { words } from '../../author/words';
 import { answersNote, Btn, Choice, Field, focusOn, keepInView, setFallback } from './bits';
+import { questionUnit, startUnit, torqueAnswer, UNIT_CHOICES } from './torqueAnswer';
 
-const UNITS: Torque['unit'][] = ['Nm', 'cNm', 'in-lb', 'ft-lb', 'kgf-cm'];
 const wholeNumber = (text: string): number | null => (/^\d{1,6}$/.test(text.trim()) && Number(text) >= 1 ? Number(text) : null);
 
 export function Ask({ writer, question: open, prefix, headingId, settled }: { writer: Writer; question: Question | null; prefix: string; headingId: string; settled?: Settled | undefined }) {
   const [text, setText] = useState('');
-  const [unit, setUnit] = useState<string>('Nm');
+  // The unit of a torque answer: the one unit the quoted text names, when it names exactly one; else none, and the author chooses (see torqueAnswer.ts).
+  // (Both kinds of torque question: "could not be read", and "check this torque" when the author types another value.)
+  const [unit, setUnit] = useState<string>(() => startUnit(questionUnit(open ?? settled?.question ?? null)));
+  // A note that goes with a typed torque ("max"). It starts empty every time: the tool never fills it in.
+  const [withNote, setWithNote] = useState('');
   const [pick, setPick] = useState('');
   const [ends, setEnds] = useState<{ fromOn: string; fromLabel: string; toOn: string; toLabel: string } | null>(null);
   // The card is too short to show every answer of this item: the question says how many there are (see countAnswers in bits.tsx).
@@ -42,9 +46,15 @@ export function Ask({ writer, question: open, prefix, headingId, settled }: { wr
     writer.act(action, { question, answer: answer.id });
   };
 
+  /**
+   * A torque that an answer adds goes after the torques the step holds when the button is pressed, never in the place of one:
+   * the place is counted from the draft as it is at the press, not as it was when the card was last drawn.
+   */
+  const added = (action: DraftAction): DraftAction => (action.type === 'torque' && action.value !== null ? { ...action, index: writer.draft.peek()?.steps.find((each) => each.id === action.step)?.torque.length ?? action.index } : action);
+
   /** What pressing an answer does when it needs nothing more. */
   const direct = (answer: Answer, index: number) => {
-    if (answer.action) return () => press(answer, answer.action as DraftAction);
+    if (answer.action) return () => press(answer, added(answer.action as DraftAction));
     if (answer.opens === 'chooser' && question.row !== undefined) return () => writer.openSub({ kind: 'choose', row: question.row ?? '', back: id(index) });
     if (answer.opens === 'which' && question.row !== undefined) return () => writer.openSub({ kind: 'which', row: question.row ?? '', ordered: answer.id === 'in-order', back: id(index) });
     if (answer.opens === 'words' && question.step !== undefined) return () => writer.openSub({ kind: 'words', step: question.step ?? '', back: id(index) });
@@ -113,14 +123,28 @@ export function Ask({ writer, question: open, prefix, headingId, settled }: { wr
           </>
         );
       }
-      case 'STEP_TORQUE:value': {
-        const value = Number(text.replace(',', '.'));
-        const good = text.trim() !== '' && Number.isFinite(value) && value > 0;
+      case 'STEP_TORQUE:value':
+      case 'STEP_TORQUE_CHECK:value': {
+        // Nothing is written until the value is a plain number AND a unit is chosen; under the button the page says what the guide will
+        // print, in the guide's own words and with the same torque in the second unit. The same form answers a torque that could not be
+        // read and, for a torque that was read and needs a look, "another value".
+        const typed = torqueAnswer(text, unit, withNote);
+        const from = startUnit(questionUnit(question));
+        // (A reading that is kept says which row it tightens; another value typed in its place is for the same row.)
+        const kept = question.answers.find((each) => each.id === 'keep')?.action;
+        const on = kept?.type === 'torque' && kept.value ? kept.value.row : null;
+        const said = withNote.trim();
         return (
           <>
-            <Field id={`${prefix}-torque`} label="Torque to show" value={text} onInput={setText} type="number" />
-            <Choice id={`${prefix}-torque-unit`} label="Unit" value={unit} options={UNITS.map((each) => ({ value: each, label: each }))} onChange={setUnit} />
-            <Btn id={id(index)} why={good ? null : 'Type the value first.'} onPress={() => step && press(answer, { type: 'torque', step: step.id, index: step.torque.length, value: { value, unit: unit as Torque['unit'], row: null } })}>
+            <Field id={`${prefix}-torque`} label={question.check ? words.torqueOtherLabel : words.torqueValueLabel} value={text} onInput={setText} type="number" />
+            <Choice id={`${prefix}-torque-unit`} label="Unit" value={unit} options={UNIT_CHOICES} onChange={setUnit} hint={from !== '' && unit === from ? words.unitFromText : null} />
+            <Field id={`${prefix}-torque-note`} label={words.torqueNoteLabel} value={withNote} onInput={setWithNote} />
+            <Btn
+              id={id(index)}
+              why={typed.why}
+              tells={typed.will}
+              onPress={() => step && typed.torque && press(answer, added({ type: 'torque', step: step.id, index: step.torque.length, value: { ...typed.torque, row: on, ...(said !== '' ? { note: said } : {}) }, ...(question.about !== undefined ? { about: question.about } : {}) }))}
+            >
               {answer.label}
             </Btn>
           </>

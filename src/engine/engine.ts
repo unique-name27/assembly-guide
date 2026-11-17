@@ -30,7 +30,7 @@ import { createSeatMarks, type SeatMarks } from './steps/seatMarks';
 import { createStepStage, type StepStage, type StepState } from './steps/stepStage';
 import { createPartStyler, type PartStyler } from './steps/styler';
 import { carriesSeat, chooseForHoles, directionAt, endOf, holeStands, machineFrame, standOf, stepView, type StepView } from './steps/view';
-import { chooseMarkSide, chooseStand, frontFills, sideIsFine, type SideSeen, type StandSeen } from './markSide';
+import { chooseMarkSide, chooseStand, FRONT_BETTER, FRONT_MUCH, frontFills, MARKS_APART, sideIsFine, type SideSeen, type StandSeen } from './markSide';
 import { createTrails, type LineArea, type Trails } from './trails';
 
 /** Where a part is on the canvas, in CSS pixels. */
@@ -112,7 +112,7 @@ export interface EngineEvents {
    * and the parts in front of it are drawn faint. `pin`: the middle of the piece is not on the
    * piece (a cable, a bracket); a pin for it stands here, on a spot of it that is in sight.
    */
-  markSpots: { id: string; spot: ScreenSpot; behind: boolean; onSpot: boolean; faint: boolean; pin?: { x: number; y: number } }[];
+  markSpots: { id: string; spot: ScreenSpot; behind: boolean; onSpot: boolean; faint: boolean; pin?: { x: number; y: number }; thin?: boolean }[];
   /** The blow-up amount changed, or it started or stopped moving by itself. */
   explode: ExplodeState;
   /** The browser took the 3D context away (lost: true) or gave it back (lost: false). */
@@ -303,6 +303,17 @@ export interface Engine {
    * those parts are drawn faint while these pieces are the marked ones. Counted once, here; never
    * per frame. Parts of `ids` that no piece names are brought into view too, and are not counted.
    *
+   * The author's own side is where the camera is GOING: while the blow-up still plays and the
+   * whole model is held in the angled view, it is the side that view will have when the blow-up
+   * has ended. Of two pieces, a side from which both of their own middles are in sight (and their
+   * marks stand apart) is taken before one from which they stand one behind the other. The camera
+   * does not stand back to a place from which the marks of pieces that are all in plain sight
+   * would cross, and never from a cable. Where much of the picture stays filled by what stands in
+   * front, another side that shows as many pieces and is clearly less filled is taken. When the
+   * camera already stands where all this puts it, it stays, and one frame is drawn for the marks.
+   * When the model is blown apart or put together afterwards while the camera still holds these
+   * parts, it goes to them once more, by the same rule, as soon as the model has stopped moving.
+   *
    * `focus`: the piece on show ("Previous part", "Next part"), by its place in `pieces`. While the
    * camera still holds these pieces and that one is in plain sight in the free area, it does not
    * move at all; else a side that shows that piece comes first.
@@ -326,12 +337,22 @@ export interface Engine {
    */
   markStand(): { front: number; stoodBack: number; frontThen: number; plainThen: number; away: number };
   /**
+   * For checks: the share of the free area in which, as the camera stands now, the first thing seen is a part that stands in front of all the marked
+   * pieces and is drawn solid (a part drawn faint for them does not count); and how many pieces carry a mark. Measured when asked, never per frame.
+   */
+  markFrontNow(): { front: number; pieces: number };
+  /**
    * Hands every click on a part to `taker` first (null puts things back). When it answers true the
    * click is used up: nothing is selected and the camera stays. For "Pick it in the picture" in
    * "Write the steps"; a click on empty floor still clears the selection as usual.
    */
   takeClicks(taker: ((id: string) => boolean) | null): void;
-  frameAll(): void;
+  /**
+   * Brings the whole model into view (while building: the step). `keepView` true: when the whole model is already held in
+   * a named view, it stays in that view (the angled view goes on swinging round as the model is blown apart) instead of
+   * being framed from wherever the camera is at this moment.
+   */
+  frameAll(keepView?: boolean): void;
   setView(name: ViewName): void;
   /** Shows the whole model from any angle: degrees round from straight in front (towards the viewer's right) and degrees above the floor. */
   lookFrom(turnDeg: number, tiltDeg: number): void;
@@ -624,6 +645,17 @@ const MARK_CLOSEST = 0.25;
 const MARK_FRONT_GRID = { across: 6, down: 4 };
 /** When what stands in front of the framed parts fills the picture, frameParts() tries standing this many times further back, nearest first. */
 const MARK_BACK_TRIES = [1.5, 2.2, 3.2];
+/** The marks as the page draws them, for asking whether they would cross from a place (CSS pixels; see src/ui/write/rings.ts): the room a ring keeps round its piece, its least and greatest radius, and a pin. */
+const MARK_RING_GAP_PX = 6;
+const MARK_RING_LEAST_PX = 14;
+const MARK_RING_MOST_PX = 48;
+const MARK_PIN_PX = 9;
+/** When the model has stood still for this long after it was blown apart or put together while the camera holds marked parts, the camera goes to them once more (see markPoseRest). */
+const MARK_POSE_REST_MS = 280;
+/** The camera stands where frameParts() would send it when it is within this of that place (model units): it then stays, and one frame is drawn for the marks. */
+const MARK_THERE = 0.5;
+/** When the side taken shows the pieces with more than this share of the picture filled by what stands in front, at most this many more sides are counted in full to find one that is not filled. */
+const MARK_MORE_SIDES = 6;
 /** Of the sides frameParts() looks at quickly (one line of sight to the middle of each piece), this many of the best are counted in full, as the marks are. */
 const MARK_SIDES_WHOLE = 4;
 /** Which marked pieces are behind other parts is looked at again once the picture has been at rest for this long. */
@@ -905,6 +937,11 @@ export function createEngine(canvas: HTMLCanvasElement, options: EngineOptions =
   let run: { from: number; to: number; startMs: number; ms: number; show: boolean } | null = null;
   /** Sends the camera to the marked parts again as it was last asked to, once the blow-up that is playing has ended; null when it was asked while nothing moved. */
   let markAgain: (() => void) | null = null;
+  /** Frames the marked parts once more, as frameParts() was last asked to; null while nothing is marked. */
+  let markRedo: (() => void) | null = null;
+  /** How far apart the model stood when frameParts() last chose its place (NaN: it was still moving by itself). */
+  let markRedoAmount = Number.NaN;
+  let markPoseTimer = 0;
   let autoplay: AutoplayState = 'none';
   let autoplayTimer = 0;
   let autoplayReadyAt: number | null = null;
@@ -952,7 +989,28 @@ export function createEngine(canvas: HTMLCanvasElement, options: EngineOptions =
     refreshBounds();
     rig.setApart(openness());
     followPose();
+    // While the camera holds marked parts ("Write the steps"), they are framed again once the model has stopped moving.
+    if (markRedo !== null && !markPoseTimer) markPoseTimer = window.setTimeout(markPoseRest, MARK_POSE_REST_MS);
     stage.invalidate();
+  };
+
+  /**
+   * The model was blown apart or put together (the slider, the two buttons) while the camera holds
+   * marked parts: the place it took was chosen for where the parts stood then. Once the model has
+   * stopped moving, the camera goes to the marked parts once more, by the same rule (frameParts).
+   * One timer, started when the pose changes; nothing runs at rest.
+   */
+  const markPoseRest = () => {
+    markPoseTimer = 0;
+    if (!guide || building || markRedo === null || markedParts.length === 0 || rig.framedSubject() !== MARKED_SUBJECT) return;
+    const wait = MARK_POSE_REST_MS - (performance.now() - poseChangedAt);
+    if (run || wait > 0) {
+      markPoseTimer = window.setTimeout(markPoseRest, Math.max(wait, 50));
+      return;
+    }
+    // (Chosen for the model as it stands now: nothing to do.)
+    if (amount === markRedoAmount) return;
+    markRedo();
   };
 
   const startRun = (to: number, ms: number, show: boolean) => {
@@ -1176,6 +1234,8 @@ export function createEngine(canvas: HTMLCanvasElement, options: EngineOptions =
    * ready-built piece). Only the first MARK_SPOTS pieces are kept: no more rings are drawn.
    */
   let markedRings: number[][] = [];
+  /** For each of those pieces: true when it is thin (every part of it is a cable). Worked out when the marks change. */
+  let markedThin: boolean[] = [];
   /** The box round each piece of several parts, in the model's own frame (six numbers each), as the parts stood at `ringBoxesAt`. */
   const ringBoxes = new Float64Array(MARK_SPOTS * 6);
   let ringBoxesAt = -1;
@@ -1521,7 +1581,7 @@ export function createEngine(canvas: HTMLCanvasElement, options: EngineOptions =
     const camera = stage.camera;
     camera.updateMatrixWorld();
     camera.getWorldDirection(ringForward);
-    const rings: { id: string; spot: ScreenSpot; behind: boolean; onSpot: boolean; faint: boolean; pin?: { x: number; y: number } }[] = [];
+    const rings: { id: string; spot: ScreenSpot; behind: boolean; onSpot: boolean; faint: boolean; pin?: { x: number; y: number }; thin?: boolean }[] = [];
     let key = '';
     const many = Math.min(markedRings.length, MARK_SPOTS);
     for (let i = 0; i < many; i++) {
@@ -1559,7 +1619,7 @@ export function createEngine(canvas: HTMLCanvasElement, options: EngineOptions =
       const radius = visible ? (spanAtDistance(across, depth, camera.fov, height) / 2) * MARK_BOX_SHARE : 0;
       const behind = visible && markState[i] === BEHIND;
       const faint = behind && markFaint;
-      rings.push({ id, spot: { x, y, radius, visible }, behind, onSpot: visible && onSpot, faint, ...(pin && visible ? { pin } : {}) });
+      rings.push({ id, spot: { x, y, radius, visible }, behind, onSpot: visible && onSpot, faint, ...(pin && visible ? { pin } : {}), ...(markedThin[i] ? { thin: true } : {}) });
       key += `${index}:${x.toFixed(1)},${y.toFixed(1)},${radius.toFixed(1)},${visible},${behind},${onSpot},${faint},${pin ? `${pin.x.toFixed(1)},${pin.y.toFixed(1)}` : ''};`;
     }
     if (key === lastRings) return;
@@ -1575,6 +1635,8 @@ export function createEngine(canvas: HTMLCanvasElement, options: EngineOptions =
     if (!sameRings) {
       // (The same parts with other rings: only where the rings go changes, on the next frame.)
       markedRings = rings;
+      const parts = guide.parts.parts;
+      markedThin = rings.map((group) => group.length > 0 && group.every((index) => parts[index]?.class === 'cable'));
       refreshRingBoxes();
       // Which of them are behind another part is looked at now, once, from where the camera is: the
       // rings then come on with the right edge. (Should the camera go to them, it is looked at again
@@ -1604,6 +1666,7 @@ export function createEngine(canvas: HTMLCanvasElement, options: EngineOptions =
     stage.invalidate();
     if (indices.length === 0) {
       // Nothing is marked: what was drawn faint for the marked pieces is solid again, and the rings go at once, not a frame later.
+      markRedo = null;
       markFadeKey = '';
       markFaint = false;
       setMarkGhosts(new Set());
@@ -3220,6 +3283,9 @@ export function createEngine(canvas: HTMLCanvasElement, options: EngineOptions =
     markedParts = [];
     markedRings = [];
     markRest = null;
+    markRedo = null;
+    window.clearTimeout(markPoseTimer);
+    markPoseTimer = 0;
     window.clearTimeout(markBehindTimer);
     markBehindTimer = 0;
     markBehindView = '';
@@ -3702,11 +3768,13 @@ export function createEngine(canvas: HTMLCanvasElement, options: EngineOptions =
       if (!guide || building) return;
       // The blow-up is still playing by itself (the mode has just opened): the parts are on their way, and what is
       // counted now is counted for places they are leaving. The camera goes to them now, and once more when they have arrived.
-      if (run !== null) {
-        const sameIds = [...ids];
-        const samePieces = pieces?.map((piece) => [...piece]);
-        markAgain = () => frameMarked(sameIds, samePieces, focus, faint);
-      } else markAgain = null;
+      // The call is remembered either way: when the model is blown apart or put together afterwards (the slider, the two
+      // buttons) while the camera still holds these parts, it goes to them once more when the model has stopped (markPoseRest).
+      const sameIds = [...ids];
+      const samePieces = pieces?.map((piece) => [...piece]);
+      markRedo = () => frameMarked(sameIds, samePieces, focus, faint);
+      markRedoAmount = run !== null ? Number.NaN : amount;
+      markAgain = run !== null ? markRedo : null;
       const model = guide;
       const box = new Box3();
       const one = new Box3();
@@ -3800,15 +3868,54 @@ export function createEngine(canvas: HTMLCanvasElement, options: EngineOptions =
         return frontShare(rig.lensAt(place.framing), nearest);
       };
       const showsIt = (place: Place, quick = false): boolean => !onShow || pieceSight(onShow, place.framing.position, pieceFlags, null, null, quick) !== BEHIND;
+      // Where the mark of each counted piece would stand on the picture from a place, and how big the page would draw it
+      // (CSS pixels: a ring round a small piece, a pin on a big one; see src/ui/write/rings.ts).
+      const marksFrom = (place: Place): { x: number; y: number; r: number }[] => {
+        const lens = rig.lensAt(place.framing);
+        if (!lens) return [];
+        const { width, height } = stage.size();
+        return sample.map((group, at) => {
+          const round = new Box3();
+          for (const index of group) round.union(partBounds(index, one));
+          const middle = middles[at] ?? round.getCenter(new Vector3());
+          const depth = Math.max(middle.distanceTo(lens.position), 1e-6);
+          const boxRadius = (spanAtDistance(round.getSize(new Vector3()).length(), depth, lens.fov, height) / 2) * MARK_BOX_SHARE;
+          const spot = middle.clone().project(lens);
+          return { x: ((spot.x + 1) / 2) * width, y: ((1 - spot.y) / 2) * height, r: boxRadius + MARK_RING_GAP_PX > MARK_RING_MOST_PX ? MARK_PIN_PX : Math.max(boxRadius + MARK_RING_GAP_PX, MARK_RING_LEAST_PX) };
+        });
+      };
+      /** True when no two of those marks would cross (their middles are further apart than their two radii). */
+      const marksClear = (place: Place): boolean => {
+        const marks = marksFrom(place);
+        for (let a = 0; a < marks.length; a++) {
+          for (let b = a + 1; b < marks.length; b++) {
+            const one = marks[a];
+            const other = marks[b];
+            if (one && other && Math.hypot(one.x - other.x, one.y - other.y) < one.r + other.r) return false;
+          }
+        }
+        return true;
+      };
+      // One piece that is a cable: it is thin, and from further back nothing of it is left on the picture.
+      const cable = single && (groups[0] ?? found).every((index) => model.parts.parts[index]?.class === 'cable');
       // What is seen from a place, in full. For one piece alone also the share of it that is in sight (over its
       // first, middle and last part when it has more than three): whether it counts as in sight says too little
       // about one big piece. (How much stands in front is then measured for the side that is taken only.)
+      // For two pieces also how many of them have their own middle in sight (a marked neighbour in front of it
+      // counts here: two parts seen one behind the other read as one), and how far apart their marks stand.
       const seenFrom = (place: Place): SideSeen => {
         const side: SideSeen = { plain: plainFrom(place), front: single ? 0 : frontFrom(place) };
         if (single) {
           const piece = groups[0] ?? found;
           const parts = piece.length <= MARK_SIGHT_PARTS ? piece : [piece[0] ?? -1, piece[Math.floor(piece.length / 2)] ?? -1, piece[piece.length - 1] ?? -1];
           side.seen = parts.reduce((sum, index) => sum + sightOf(index, place.framing.position).seen, 0) / parts.length;
+        }
+        if (total === 2) {
+          side.middles = sample.reduce((sum, group) => sum + (pieceSight(group, place.framing.position, null, null, null, true) !== BEHIND ? 1 : 0), 0);
+          const marks = marksFrom(place);
+          const first = marks[0];
+          const second = marks[1];
+          if (first && second) side.apart = Math.hypot(first.x - second.x, first.y - second.y);
         }
         if (onShow) side.focus = showsIt(place);
         return side;
@@ -3830,7 +3937,11 @@ export function createEngine(canvas: HTMLCanvasElement, options: EngineOptions =
       // The side to look from is the author's own, as it was when the camera first went to marked
       // parts (or, for a piece on show that is hidden from where the row is held, the side the row is held from)...
       const held = rig.framedSubject() === MARKED_SUBJECT && markRest !== null;
-      const own = placeFor(holding ? holding.direction : held && markRest ? markRest : null);
+      // (The author's own side is where the camera is GOING. While the blow-up still plays, the angled view of the
+      // whole model swings round with it: the side is then the one that view will have once the blow-up has ended,
+      // not where the camera happens to be on its way there. The same row is then met from the same side every time.)
+      const going = !holding && !held && run !== null && rig.framedSubject() === 'model' && rig.framedView() === 'three-quarter' ? rig.directionWhen('three-quarter', run.to >= 1 ? 1 : run.to <= 0 ? 0 : openness()) : null;
+      const own = placeFor(holding ? holding.direction : held && markRest ? markRest : going);
       if (!own) return;
       if (!held) markRest = sideOf(own);
       // ...unless another side shows more of the pieces. Judged from a fixed set of sides, once, here; never per frame.
@@ -3851,7 +3962,7 @@ export function createEngine(canvas: HTMLCanvasElement, options: EngineOptions =
             places.push(place);
             tried.push(side);
             whole.push(true);
-            if (side.plain >= total && (side.seen ?? 0) >= 0.97) break;
+            if (side.plain >= total && (side.seen ?? 0) >= 0.97 && sideIsFine(side, total)) break;
           }
         } else {
           // Several: a quick look from every side (one line of sight to the middle of each piece), then the best
@@ -3867,42 +3978,109 @@ export function createEngine(canvas: HTMLCanvasElement, options: EngineOptions =
           });
         }
       }
+      // Two pieces: when no side counted so far shows both with their own middles in sight and their marks apart (seen one
+      // behind the other they read as one part), a few more of the sides that show both at a quick look are counted in full.
+      if (total === 2 && !tried.some((side, at) => whole[at] && side.plain >= 2 && side.middles === 2 && (side.apart ?? 0) >= MARKS_APART)) {
+        let more = 0;
+        for (let at = 0; at < tried.length && more < MARK_MORE_SIDES; at++) {
+          const side = tried[at];
+          const place = places[at];
+          if (whole[at] || !side || !place || side.plain < 2 || (onShow && side.focus !== true)) continue;
+          const full = seenFrom(place);
+          tried[at] = full;
+          whole[at] = true;
+          more += 1;
+          if (full.plain >= 2 && full.middles === 2 && (full.apart ?? 0) >= MARKS_APART) break;
+        }
+      }
       // Only a side that was counted in full can be taken: the count it is chosen by is the count the marks are drawn by.
-      const counted = tried.map((_, at) => at).filter((at) => whole[at]);
-      const chosen = counted[chooseMarkSide(counted.map((at) => tried[at] ?? { plain: 0, front: 0 }), total)] ?? 0;
-      let place = places[chosen] ?? own;
-      const taken = tried[chosen] ?? { plain: 0, front: 0 };
+      const countedNow = (): number[] => tried.map((_, at) => at).filter((at) => whole[at]);
+      let counted = countedNow();
+      let chosen = counted[chooseMarkSide(counted.map((at) => tried[at] ?? { plain: 0, front: 0 }), total)] ?? 0;
       // ...and not so close that what stands in front of the parts fills the picture. A blown-apart
       // machine has parts all round the ones that are looked for, and from close by one of them can
       // take half the picture. From further back along the same line it takes less of it: the camera
       // stands back by the first of MARK_BACK_TRIES from which it no longer fills the picture (see
-      // chooseStand), but never to a place from which fewer of the pieces are in plain sight. Asked once, here.
-      const here = single ? frontFrom(place) : taken.front;
-      let back = 1;
-      let frontThen = here;
-      let plainThen = taken.plain;
-      if (frontFills(here)) {
-        const side = sideOf(place);
-        const further: StandSeen[] = [];
-        const furtherPlaces: Place[] = [];
-        for (const times of MARK_BACK_TRIES) {
-          const far = placeFor(side, times);
-          if (!far) continue;
-          // (A place from which the piece on show is no longer in sight is no place to stand.)
-          const seen: StandSeen = { back: times, plain: taken.focus === true && !showsIt(far) ? -1 : plainFrom(far), front: frontFrom(far) };
-          further.push(seen);
-          furtherPlaces.push(far);
-          if (!frontFills(seen.front) && seen.plain >= taken.plain) break;
+      // chooseStand), but never to a place from which fewer of the pieces are in plain sight. Asked once per side that is taken.
+      //
+      // Where every piece of several is in plain sight from the closer place, no two of their marks cross there and not
+      // much of the picture is filled (FRONT_MUCH), it does not stand back to a place from which the marks would cross:
+      // that picture is a good one, and from further back the marks would crowd and cover what they mark.
+      type Stand = { place: Place; here: number; back: number; frontThen: number; plainThen: number };
+      const standAt = (at: number): Stand => {
+        let place = places[at] ?? own;
+        const taken = tried[at] ?? { plain: 0, front: 0 };
+        const here = single || taken.front < 0 ? frontFrom(place) : taken.front;
+        let back = 1;
+        let frontThen = here;
+        let plainThen = taken.plain;
+        // (Never for a cable: see above.)
+        if (frontFills(here) && !cable) {
+          const side = sideOf(place);
+          const further: StandSeen[] = [];
+          const furtherPlaces: Place[] = [];
+          const keepClear = !single && taken.plain >= total && here <= FRONT_MUCH && marksClear(place);
+          for (const times of MARK_BACK_TRIES) {
+            const far = placeFor(side, times);
+            if (!far) continue;
+            if (keepClear && !marksClear(far)) continue;
+            // (A place from which the piece on show is no longer in sight is no place to stand.)
+            const seen: StandSeen = { back: times, plain: taken.focus === true && !showsIt(far) ? -1 : plainFrom(far), front: frontFrom(far) };
+            further.push(seen);
+            furtherPlaces.push(far);
+            if (!frontFills(seen.front) && seen.plain >= taken.plain) break;
+          }
+          back = chooseStand({ plain: taken.plain, front: here }, further);
+          const stood = further.findIndex((each) => each.back === back);
+          if (back !== 1 && stood >= 0) {
+            place = furtherPlaces[stood] ?? place;
+            frontThen = further[stood]?.front ?? here;
+            plainThen = further[stood]?.plain ?? taken.plain;
+          } else back = 1;
         }
-        back = chooseStand({ plain: taken.plain, front: here }, further);
-        const at = further.findIndex((each) => each.back === back);
-        if (back !== 1 && at >= 0) {
-          place = furtherPlaces[at] ?? place;
-          frontThen = further[at]?.front ?? here;
-          plainThen = further[at]?.plain ?? taken.plain;
-        } else back = 1;
+        return { place, here, back, frontThen, plainThen };
+      };
+      let stand = standAt(chosen);
+      // Much of the picture is still taken by what stands in front (standing back was no help, or would hide a piece or
+      // crowd the marks): another side that shows as many of the pieces, and is clearly less filled, is taken instead.
+      // For several pieces a few more of the sides that were only looked at quickly are counted in full for it (those
+      // whose quick look already shows as many: the full count is never lower).
+      if (stand.frontThen > FRONT_MUCH) {
+        const base = tried[chosen] ?? { plain: 0, front: 0 };
+        const asGood = (side: SideSeen): boolean => side.plain >= base.plain && (base.focus !== true || side.focus === true) && (base.seen === undefined || (side.seen ?? 0) >= base.seen - SEEN_SAME);
+        if (!single) {
+          let more = 0;
+          for (let at = 0; at < tried.length && more < MARK_MORE_SIDES; at++) {
+            const side = tried[at];
+            const place = places[at];
+            if (whole[at] || !side || !place || side.plain < base.plain || (base.focus === true && side.focus !== true)) continue;
+            tried[at] = seenFrom(place);
+            whole[at] = true;
+            more += 1;
+          }
+          counted = countedNow();
+        }
+        let best = stand;
+        let bestAt = chosen;
+        for (const at of counted) {
+          const side = tried[at];
+          if (at === chosen || !side || !asGood(side)) continue;
+          const other = standAt(at);
+          if (other.plainThen >= stand.plainThen && other.frontThen < best.frontThen - 1e-9) {
+            best = other;
+            bestAt = at;
+          }
+          if (!frontFills(best.frontThen)) break;
+        }
+        // (Only for a side that is clearly less filled.)
+        if (bestAt !== chosen && best.frontThen <= stand.frontThen - FRONT_BETTER) {
+          chosen = bestAt;
+          stand = best;
+        }
       }
-      lastStand = { front: here, stoodBack: back, frontThen, plainThen, away: place.framing.position.distanceTo(place.framing.target) };
+      const place = stand.place;
+      const back = stand.back;
+      lastStand = { front: stand.here, stoodBack: back, frontThen: stand.frontThen, plainThen: stand.plainThen, away: place.framing.position.distanceTo(place.framing.target) };
       lastSides = tried.map((each, at) => ({ ...each, chosen: at === chosen, whole: whole[at] ?? false }));
       framedFlags.fill(0);
       pieceFlags.fill(0);
@@ -3911,12 +4089,41 @@ export function createEngine(canvas: HTMLCanvasElement, options: EngineOptions =
       // drawn faint for as long as these pieces are the marked ones and the camera holds this place
       // (see lookBehindMarks). Not when the caller asked for none of that (`faint`).
       markFadeKey = faint ? key : '';
-      const landed = rig.frameBox(box, place.options);
+      // The camera already stands where the rule puts it (and is not on its way anywhere): it stays there. One frame is
+      // drawn for the marks, and nothing after it.
+      const there = !rig.flying() && stage.camera.position.distanceTo(place.framing.position) < MARK_THERE && rig.controls.target.distanceTo(place.framing.target) < MARK_THERE;
+      const landed = rig.frameBox(box, there ? { ...place.options, ms: 0 } : place.options);
       // How the marked pieces are seen is looked at for the place the camera is going to, now.
       markFlyTo = landed ? landed.position.clone() : null;
       lastMark = landed ? { key, direction: landed.position.clone().sub(landed.target).normalize(), back, position: landed.position.clone() } : null;
       markBehindView = '';
       lookBehindMarks(true);
+    },
+
+    markFrontNow() {
+      if (!guide || markedRings.length === 0) return { front: 0, pieces: 0 };
+      stage.modelRoot.updateMatrixWorld(true);
+      const lens = stage.camera;
+      lens.updateMatrixWorld();
+      const count = partBoxes.length / 6;
+      if (framedFlags.length !== count) framedFlags = new Uint8Array(count);
+      framedFlags.fill(0);
+      for (const index of markedParts) framedFlags[index] = 1;
+      // (A part that is drawn faint for the marked pieces does not fill the picture: what is behind it shows through.)
+      for (const index of markGhosts) framedFlags[index] = 1;
+      const one = new Box3();
+      const round = new Box3();
+      const middle = new Vector3();
+      let nearest = Infinity;
+      for (const group of markedRings) {
+        round.makeEmpty();
+        for (const index of group) if (guide.store.isVisible(index)) round.union(partBounds(index, one));
+        if (round.isEmpty()) continue;
+        nearest = Math.min(nearest, round.getCenter(middle).distanceTo(lens.position));
+      }
+      const front = Number.isFinite(nearest) ? frontShare(lens, nearest) : 0;
+      framedFlags.fill(0);
+      return { front, pieces: markedRings.length };
     },
 
     seenAt(x, y) {
@@ -3935,11 +4142,19 @@ export function createEngine(canvas: HTMLCanvasElement, options: EngineOptions =
     markStand: () => ({ ...lastStand }),
 
     // While building, "the whole picture" is the step: what is built so far and the piece in hand.
-    frameAll() {
+    frameAll(keepView = false) {
       stage.wake();
       if (!guide) return;
       if (building) frameStep();
       else {
+        // (`keepView`, for "Write the steps".) The whole model is already held in a named view: it stays that view. (The angled view swings round while the
+        // model is blown apart; framed from "where the camera is now" it would stop part of the way, and the author's
+        // own side, which frameParts takes from it, would be wherever the camera happened to be.)
+        const named = keepView && rig.framedSubject() === 'model' ? rig.framedView() : null;
+        if (named !== null) {
+          rig.setView(named);
+          return;
+        }
         // After the camera went to marked parts it may be looking from another side (see frameParts):
         // the whole model is then shown from the side the person was on before it did.
         const back = rig.framedSubject() === MARKED_SUBJECT && markRest ? { direction: markRest.clone() } : {};
@@ -4242,6 +4457,7 @@ export function createEngine(canvas: HTMLCanvasElement, options: EngineOptions =
       removeRingListener();
       removeBehindListener();
       window.clearTimeout(markBehindTimer);
+      window.clearTimeout(markPoseTimer);
       removeMarksListener();
       removeSightListener();
       removeBearingListener();

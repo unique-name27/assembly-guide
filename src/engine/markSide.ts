@@ -20,10 +20,28 @@ export interface SideSeen {
   seen?: number;
   /** Whether the piece on show (Previous part, Next part) is in plain sight; left out when no piece is on show. */
   focus?: boolean;
+  /**
+   * For two pieces: how many of them have their own middle in sight, a marked neighbour in front
+   * of it counting as in front (0 to 2). Two parts seen one behind the other are both "in plain
+   * sight", and read as one part with two marks.
+   */
+  middles?: number;
+  /** For two pieces: how far apart their two marks stand on the picture (CSS pixels). */
+  apart?: number;
 }
 
 /** From this share on, what stands in front fills the picture and the camera stands further back: 7 of the 24 spots that are asked. */
 export const FRONT_FILLED = 7 / 24;
+/**
+ * With more than this share still filled by what stands in front (9 of the 24 spots), after standing back or where
+ * standing back is refused, another side that shows as many of the pieces and is clearly less filled is taken.
+ */
+export const FRONT_MUCH = 9 / 24;
+/** Two marks nearer to each other than this (CSS pixels) read as two marks on one part. */
+export const MARKS_APART = 40;
+/** Of two sides that show both of two pieces, the one whose marks stand this many times further apart is clearly better. */
+export const APART_BETTER = 1.5;
+
 /** Of two other sides that show as many pieces, the later one is only taken for this much less in front. */
 export const FRONT_BETTER = 0.1;
 /** One piece seen along at least this share of the lines of sight to it is in plain view. */
@@ -38,9 +56,14 @@ export function frontFills(front: number): boolean {
   return front >= FRONT_FILLED - 1e-9;
 }
 
-/** True when the first side (the author's own) needs no second look: every piece is in plain sight, the piece on show among them, and one piece alone is seen nearly whole. */
+/**
+ * True when the first side (the author's own) needs no second look: every piece is in plain sight, the piece on show among
+ * them, and one piece alone is seen nearly whole. Of two pieces both middles are in sight and their marks stand apart.
+ */
 export function sideIsFine(own: SideSeen, total: number): boolean {
-  return own.plain >= total && own.focus !== false && (own.seen === undefined || own.seen >= SEEN_PLAINLY);
+  if (!(own.plain >= total && own.focus !== false && (own.seen === undefined || own.seen >= SEEN_PLAINLY))) return false;
+  if (own.middles !== undefined && own.middles < Math.min(total, 2)) return false;
+  return own.apart === undefined || own.apart >= MARKS_APART;
 }
 
 /**
@@ -53,6 +76,9 @@ export function sideIsFine(own: SideSeen, total: number): boolean {
  *   is seen: another side is taken when it shows clearly more of it.
  * - Of two other sides that tie, the one that shows more of one piece, then the one with clearly
  *   less standing in front; of equals, the one that comes first in the list.
+ * - Two pieces: of sides that show both, the one from which more of their own middles are in
+ *   sight; then, when their marks stand close together from the side held, one from which they
+ *   stand clearly further apart. (Two parts seen one behind the other read as one.)
  */
 export function chooseMarkSide(tried: readonly SideSeen[], total: number): number {
   void total;
@@ -68,6 +94,20 @@ export function chooseMarkSide(tried: readonly SideSeen[], total: number): numbe
     if (each.plain !== now.plain) {
       if (each.plain > now.plain) best = at;
       continue;
+    }
+    // Two pieces: more of their own middles in sight; then marks that stand clearly further apart.
+    if (each.middles !== undefined && now.middles !== undefined && each.middles !== now.middles) {
+      if (each.middles > now.middles) best = at;
+      continue;
+    }
+    if (each.apart !== undefined && now.apart !== undefined) {
+      const crowded = now.apart < MARKS_APART;
+      if (crowded && each.apart >= now.apart * APART_BETTER) {
+        best = at;
+        continue;
+      }
+      // (A side from which the marks stand closer together than from the one held is never taken for another reason.)
+      if (each.apart < MARKS_APART && each.apart < now.apart) continue;
     }
     const more = (each.seen ?? 0) - (now.seen ?? 0);
     if (best === 0) {

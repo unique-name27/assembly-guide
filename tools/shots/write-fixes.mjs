@@ -370,7 +370,7 @@ export function fixRuns({ js, jw: jwBase, verdict, fresh, ready, file, fixtures,
           const step = draft.steps[card - 1];
           const open = f.openOnStep(step, answers);
           const title = f.clean(document.getElementById('card-title').innerText);
-          const want = 'Step ' + card + ' of ' + draft.steps.length + ': ' + (step.title.trim() === '' ? 'no instruction yet' : step.title) + ' ◆ Suggested by the tool, not confirmed' + (open > 0 ? ' ? Needs you: ' + open : '');
+          const want = 'Step ' + card + ' of ' + draft.steps.length + ': ' + (step.title.trim() === '' ? 'no instruction yet' : step.title) + ' ◆ Suggested by the tool, not confirmed' + (open > 0 ? ' ? Needs you on this card: ' + open : '');
           t.need(open > 0, 'step ' + card + ' of the parts list has nothing open');
           t.need(title === want, 'the title of card ' + card + ' reads "' + title + '", not "' + want + '"');
           const tags = [...document.querySelectorAll('#card-title .w-tag')].map((tag) => tag.dataset.kind);

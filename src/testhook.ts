@@ -35,6 +35,8 @@ export interface GuideHook {
   markSides(): { plain: number; front: number; chosen: boolean; whole: boolean; seen?: number; focus?: boolean }[];
   /** The share of the free area that parts standing in front of the framed ones filled from the closest place the camera may take, how many times further back it stood because of that (1: not at all), and the share from there. */
   markStand(): { front: number; stoodBack: number; frontThen: number; plainThen: number; away: number };
+  /** The share of the free area filled, as the camera stands now, by solid parts that stand in front of all the marked pieces; and how many pieces carry a mark. */
+  markFront(): { front: number; pieces: number };
   setView(name: ViewName): void;
   /** Shows the whole model from any angle: degrees round from straight in front (towards the viewer's right) and degrees above the floor. */
   lookFrom(turnDeg: number, tiltDeg: number): void;
@@ -112,8 +114,12 @@ export interface WriteHook {
   screen(): 'off' | 'start' | 'found' | 'review' | 'preview';
   state(): { card: number; cards: number; rows: number; open: number; ready: boolean; kept: 'browser' | 'memory'; rev: number };
   questions(): { code: string; message: string; step?: string; row?: string }[];
-  /** The same list with each item's answers: what each button says and what pressing it does. For a run that has to find the right button. */
-  answers(): { code: string; message: string; step?: string; row?: string; about?: string; answers: { id: string; label: string; action?: DraftAction; opens?: string }[] }[];
+  /**
+   * The same list with each item's answers: what each button says and what pressing it does. For a run that has to find the right button.
+   * A torque question also carries `unit` (the one unit its quoted text names, or null), and one that was read and needs a look
+   * carries `check`: what was read, the whole sentence it was read from, and the other sentence that raised the question.
+   */
+  answers(): { code: string; message: string; step?: string; row?: string; about?: string; unit?: string | null; check?: { reading: { value: number; unit: string; note?: string }; sentence: string; other: string }; answers: { id: string; label: string; action?: DraftAction; opens?: string }[] }[];
   worth(): { code: string; message: string }[];
   /** `parts`: the parts of the model the row holds; `pieces`: how many the row counts (a ready-built piece is one). */
   rows(): { key: string; step: string | 'fitted' | null; text: string; band: string; how: string | null; score: number | null; parts: number; pieces: number; numbered: boolean; done: boolean }[];
@@ -462,6 +468,7 @@ export function installTestHook(engine: Engine | null, startError: unknown, guid
     seenAt: (x, y) => engine?.seenAt(x, y) ?? null,
     markSides: () => engine?.markSides() ?? [],
     markStand: () => engine?.markStand() ?? { front: 0, stoodBack: 1, frontThen: 0, plainThen: 0, away: 0 },
+    markFront: () => engine?.markFrontNow() ?? { front: 0, pieces: 0 },
     setView: (name) => engine?.setView(name),
     lookFrom: (turnDeg, tiltDeg) => engine?.lookFrom(turnDeg, tiltDeg),
     nudge: (move) => engine?.nudgeView(move),

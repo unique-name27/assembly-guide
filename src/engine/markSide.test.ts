@@ -1,6 +1,30 @@
 // Which side the camera takes for marked pieces, and how far back it stands: the side with the most pieces in plain sight, the author's own winning ties.
 import { describe, expect, it } from 'vitest';
-import { chooseMarkSide, chooseStand, FRONT_FILLED, frontFills, sideIsFine } from './markSide';
+import { chooseMarkSide, chooseStand, FRONT_FILLED, frontFills, MARKS_APART, sideIsFine } from './markSide';
+
+describe('two pieces that read as one (fourth round)', () => {
+  it('the side held is not fine when one of two pieces has its middle behind the other, or their marks stand close together', () => {
+    expect(sideIsFine({ plain: 2, front: 0, middles: 2, apart: 120 }, 2)).toBe(true);
+    expect(sideIsFine({ plain: 2, front: 0, middles: 1, apart: 120 }, 2)).toBe(false);
+    expect(sideIsFine({ plain: 2, front: 0, middles: 2, apart: MARKS_APART - 1 }, 2)).toBe(false);
+  });
+
+  it('of sides that show both pieces, the one with more of their own middles in sight is taken, also against the side held', () => {
+    expect(chooseMarkSide([{ plain: 2, front: 0, middles: 1, apart: 30 }, { plain: 2, front: 0, middles: 2, apart: 100 }], 2)).toBe(1);
+    expect(chooseMarkSide([{ plain: 2, front: 0, middles: 2, apart: 100 }, { plain: 2, front: 0, middles: 1, apart: 300 }], 2)).toBe(0);
+    // More pieces in plain sight still comes first.
+    expect(chooseMarkSide([{ plain: 2, front: 0, middles: 1, apart: 30 }, { plain: 1, front: 0, middles: 1, apart: 200 }], 2)).toBe(0);
+  });
+
+  it('with the same middles in sight: marks that stand close together give way to a side from which they stand clearly further apart', () => {
+    expect(chooseMarkSide([{ plain: 2, front: 0, middles: 2, apart: 30 }, { plain: 2, front: 0, middles: 2, apart: 44 }, { plain: 2, front: 0, middles: 2, apart: 90 }], 2)).toBe(2);
+    // Marks that stand apart already: the side held stays, however far apart they stand from another.
+    expect(chooseMarkSide([{ plain: 2, front: 0, middles: 2, apart: 60 }, { plain: 2, front: 0, middles: 2, apart: 400 }], 2)).toBe(0);
+    // A little further apart is no reason to turn the picture.
+    expect(chooseMarkSide([{ plain: 2, front: 0, middles: 2, apart: 30 }, { plain: 2, front: 0, middles: 2, apart: 36 }], 2)).toBe(0);
+  });
+
+});
 
 describe('the side the camera takes for marked pieces', () => {
   it('the own side is fine when every piece is in sight, the piece on show among them, and one piece alone is seen nearly whole', () => {

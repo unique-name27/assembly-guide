@@ -64,7 +64,11 @@ function isFileLine(value: unknown): boolean {
 }
 
 function isFileNote(value: unknown): boolean {
-  return isObj(value) && isText(value.code) && oneOf('stop', 'check', 'info')(value.level) && isText(value.message) && maybe(value.at, isWhere) && maybe(value.step, isText) && maybe(value.line, isText);
+  // (A torque that is asked about before it is written: its reading must be a whole torque, since the author may keep it with one press.)
+  const check = (each: unknown): boolean => isObj(each) && isObj(each.reading) && isNumber(each.reading.value) && each.reading.value > 0 && UNIT(each.reading.unit) && maybe(each.reading.note, isText) && isText(each.sentence) && isText(each.other) && isText(each.rule);
+  return (
+    isObj(value) && isText(value.code) && oneOf('stop', 'check', 'info')(value.level) && isText(value.message) && maybe(value.at, isWhere) && maybe(value.step, isText) && maybe(value.line, isText) && maybe(value.unit, (unit) => unit === null || UNIT(unit)) && maybe(value.check, check)
+  );
 }
 
 /** What was read from the author's file, as the readers make it. */

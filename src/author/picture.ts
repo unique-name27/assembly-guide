@@ -39,7 +39,8 @@ export interface PictureEngine {
   frameParts?(ids: readonly string[], pieces?: readonly (readonly string[])[], focus?: number, faint?: boolean): void;
   /** Tells where the marked pieces are on the picture, which of them are behind another part, and for which of those the parts in front are drawn faint; only `markSpots` is listened to. */
   on?(type: 'markSpots', listener: (spots: readonly { id: string; behind: boolean; faint?: boolean }[]) => void): () => void;
-  frameAll?(): void;
+  /** `keepView`: a named view the whole model is already held in stays that view (see the engine). */
+  frameAll?(keepView?: boolean): void;
   takeClicks?(taker: ((id: string) => boolean) | null): void;
 }
 
@@ -66,6 +67,8 @@ export interface MarkFacts {
   asked: boolean;
   /** How many of the pieces that carry a mark are behind another part, as the camera sees them now. */
   behind: number;
+  /** How many dashed marks the page draws for those (pieces that stand close together share one mark, with their count); null when the page has not said. */
+  behindMarks: number | null;
   /** The piece on show carries a mark although it is not among the first RINGS_MOST. */
   shownBeyond: boolean;
   /** The parts in front of the pieces that are behind are drawn faint. */
@@ -88,6 +91,8 @@ export interface Picture {
   one(id: string): void;
   /** Back to the whole model, as it stands now. */
   wide(): void;
+  /** True from when the camera was last sent to parts (show, frame, one) until it is sent back to the whole model (wide). */
+  holding(): boolean;
   clear(): void;
   /** The part ids marked now. */
   marked(): string[];
@@ -110,6 +115,12 @@ export interface Picture {
   behind(): number;
   /** True while the parts in front of the marked pieces that are behind are drawn faint. */
   faint(): boolean;
+  /**
+   * The page says how many dashed marks it has drawn for the pieces that are behind other parts
+   * (it draws pieces that stand closer together than a mark is wide as one mark with their count).
+   * The sentence then counts the marks as they are drawn.
+   */
+  drawn(behindMarks: number): void;
 }
 
 /** `describe` makes the sentence for what is marked. */
@@ -126,11 +137,15 @@ export function createPicture(engine: PictureEngine, describe: (facts: MarkFacts
   /** The parts in front of those are drawn faint. */
   let faintNow = false;
   /** What is marked now: the pieces that carry a mark (by the id of their first part), and the rest of what the sentence is made from. */
-  let now: { ringed: string[]; facts: Omit<MarkFacts, 'behind' | 'faint'> } | null = null;
+  let now: { ringed: string[]; facts: Omit<MarkFacts, 'behind' | 'faint' | 'behindMarks'> } | null = null;
+  /** The camera was last sent to parts, and has not been sent back to the whole model since. */
+  let onParts = false;
+  /** How many dashed marks the page last drew (see drawn); null until it says. */
+  let dashedMarks: number | null = null;
   const behindNow = (): number => (now ? now.ringed.reduce((sum, id) => sum + (behindIds.has(id) ? 1 : 0), 0) : 0);
   const say = () => {
     const held = now;
-    words.value = held ? describe({ ...held.facts, behind: behindNow(), faint: faintNow && behindNow() > 0 }) : '';
+    words.value = held ? describe({ ...held.facts, behind: behindNow(), behindMarks: dashedMarks, faint: faintNow && behindNow() > 0 }) : '';
   };
   /** The pieces handed to the engine: the first RINGS_MOST get a mark, so a piece on show that comes later takes the last of those places. */
   const ringedPieces = (pieces: readonly (readonly string[])[], at: number | undefined): readonly (readonly string[])[] => {
@@ -184,12 +199,19 @@ export function createPicture(engine: PictureEngine, describe: (facts: MarkFacts
     shown,
     behind: behindNow,
     faint: () => faintNow && behindNow() > 0,
+    drawn(behindMarks) {
+      const next = Number.isFinite(behindMarks) && behindMarks >= 0 ? Math.round(behindMarks) : null;
+      if (next === dashedMarks) return;
+      dashedMarks = next;
+      say();
+    },
     mark(ids, options) {
       note(ids, options);
       if (whole) markAll(ids, options);
     },
     show(ids, options) {
       note(ids, options);
+      if (ids.length > 0) onParts = true;
       if (whole) {
         markAll(ids, options);
         if (ids.length > 0) engine.frameParts?.(ids, options?.pieces);
@@ -199,12 +221,14 @@ export function createPicture(engine: PictureEngine, describe: (facts: MarkFacts
     },
     frame(ids, pieces, focus, faint) {
       if (ids.length === 0) return;
+      onParts = true;
       if (!whole) selectFirst(ids);
       else if (faint === false) engine.frameParts?.(ids, pieces, focus, false);
       else if (focus === undefined) engine.frameParts?.(ids, pieces);
       else engine.frameParts?.(ids, pieces, focus);
     },
     one(id) {
+      onParts = true;
       if (whole) {
         engine.frameParts?.([id]);
         return;
@@ -212,8 +236,11 @@ export function createPicture(engine: PictureEngine, describe: (facts: MarkFacts
       if (engine.selected() !== id) engine.selectPart(id);
     },
     wide() {
-      engine.frameAll?.();
+      // (The view the whole model is held in is kept: the author's own side is taken from it when the camera next goes to marked parts.)
+      onParts = false;
+      engine.frameAll?.(true);
     },
+    holding: () => onParts,
     clear() {
       note([], undefined);
       if (whole) engine.markParts?.(null);

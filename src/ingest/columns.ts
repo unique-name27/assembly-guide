@@ -36,6 +36,7 @@ export type Role =
   | 'from'
   | 'torqueUnit'
   | 'torqueNote'
+  | 'torqueWith'
   | 'cadName'
   // the parts list only
   | 'line'
@@ -119,6 +120,9 @@ export const COLUMNS: readonly ColumnDef[] = [
     'The unit of the Torque column, when that column holds numbers only.'),
   more('torqueNote', 'Torque note', 'row', ['torque remark', 'torque sequence'],
     'A short remark shown beside the torque.'),
+  // (Read only beside the Torque column: see mapColumns. Its headings are never written with the word "torque": such a heading is a torque column that is asked about.)
+  more('torqueWith', 'Goes with the torque', 'row', ['angle', 'turn', 'turns', 'rotation', 'then', 'tolerance', 'tol', 'limit', 'limits', 'min max', 'max min'],
+    'Something that changes the torque of its row: an angle to turn further, a tolerance, a limit. The tool asks about the torque of every row that has one.'),
   more('cadName', 'Name in the CAD file', 'row', ['cad name', 'model name', 'also called'],
     'For people who know the CAD file: the exact name of the part or sub-assembly in it.', true),
 

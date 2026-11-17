@@ -57,6 +57,14 @@
 //                                                   steps" still found, promise by promise (tools/shots/write-second.mjs says which)
 //   node tools/shots/run.mjs write-third <outDir>   960 x 540 (some steps at 320 x 568, 812 x 375 and 375 x 812): what the third check of
 //                                                   "Write the steps" still found (tools/shots/write-third.mjs says which)
+//   node tools/shots/run.mjs write-fourth <outDir>  960 x 540 (some steps at 320 x 568): what the fourth check of "Write the steps" still
+//                                                   found (tools/shots/write-fourth.mjs says which); and its second half, the picture:
+//   node tools/shots/run.mjs write-fourth-picture <outDir>
+//   node tools/shots/run.mjs write-fifth <outDir>   960 x 540: what the fifth check of "Write the steps" still found (tools/shots/write-fifth.mjs
+//                                                   says which): the two sorts of torque question, by real keys to a saved guide; and
+//   node tools/shots/run.mjs write-fifth-small <outDir>   its second half: short cards (812 x 375, 320 x 568), a card with nothing to mark, a step spreadsheet
+//   node tools/shots/run.mjs write-stills-torque <outDir>  the stills of the torque questions the design is judged by, of the fourth and the fifth
+//                                                   round (a run beside write-stills, which with them took more time than one run may)
 //   node tools/shots/run.mjs write-inputs | write-picture | write-phone | write-big | write-private | write-faults |
 //                            write-stills | write-marks <outDir>
 //                                                   the other runs of "Write the steps": every input file, the picture beside the
@@ -128,6 +136,13 @@ export const RUNS = {
   'write-second': { size: '960x540', file: 'steps-write-second.json' },
   // (tools/shots/write-third.mjs)
   'write-third': { size: '960x540', file: 'steps-write-third.json' },
+  // (tools/shots/write-fourth.mjs)
+  'write-fourth': { size: '960x540', file: 'steps-write-fourth.json' },
+  'write-fourth-picture': { size: '960x540', file: 'steps-write-fourth-picture.json' },
+  // (tools/shots/write-fifth.mjs)
+  'write-fifth': { size: '960x540', file: 'steps-write-fifth.json' },
+  'write-fifth-small': { size: '960x540', file: 'steps-write-fifth-small.json' },
+  'write-stills-torque': { size: '960x540', file: 'steps-write-stills-torque.json' },
   // (tools/shots/write-more.mjs)
   'write-inputs': { size: '960x540', file: 'steps-write-inputs.json' },
   'write-picture': { size: '960x540', file: 'steps-write-picture.json' },
@@ -254,6 +269,76 @@ const setup = async () => {
   t.inFree = (p) => {
     const f = t.free();
     return p.x >= f.left && p.x <= f.right && p.y >= f.top && p.y <= f.bottom;
+  };
+  // "Build it step by step": while a number of the step stays behind a part that is already fitted (its mark is the
+  // fainter one with a dashed edge), a short note on the picture itself says so beside a copy of that mark. The card's
+  // line "In the picture" is often below what the card shows when the step comes on screen, and a dashed number with
+  // no words about it in sight is a riddle. `blocked`: the numbers that have a fitted part in front of their hole, as
+  // the viewer was asked (not as the page says). The note names exactly those; it is a page element in the window,
+  // in the part of it no panel covers and with nothing of the page over it; it lies over no mark (a number with its
+  // ring, a cable end) and not over the tag that says which way the front is; its copies of the marks are drawn as
+  // the marks are (a dashed edge, fainter). With no such number there is no note. Returns what the note says and where.
+  // In a narrow picture (the part of the window no panel covers is under 340 px wide: a small phone) the note may take
+  // its short form where the full words find no room: the same copies of the marks and the one word "behind". Nowhere else.
+  t.behindNote = (label, blocked) => {
+    const note = document.querySelector('.behind-note');
+    const shown = !!note && !note.hidden && note.getClientRects().length > 0;
+    if (blocked.length === 0) {
+      t.need(!shown, label + ': no number stays behind a fitted part, and the picture has a note about one: "' + (note ? note.innerText.replace(/\s+/g, ' ').trim() : '') + '"');
+      return 'no note';
+    }
+    if (!t.need(shown, label + ' (' + innerWidth + ' x ' + innerHeight + '): number(s) ' + blocked.join(', ') + ' are drawn fainter with a dashed edge, and no note on the picture says why (the card\'s line may be out of view)')) return 'missing';
+    const r = note.getBoundingClientRect();
+    const at = label + ' (' + innerWidth + ' x ' + innerHeight + '): the note at ' + [r.left, r.top, r.right, r.bottom].map(Math.round).join(', ');
+    const copies = [...note.querySelectorAll('.behind-note-mark')];
+    const words = (note.querySelector('.behind-note-words') || { textContent: '' }).textContent.trim();
+    t.need(JSON.stringify(copies.map((copy) => Number(copy.textContent.trim()))) === JSON.stringify(blocked), at + ' shows the number(s) ' + copies.map((copy) => copy.textContent.trim()).join(', ') + '; behind a fitted part are ' + blocked.join(', '));
+    const short = note.dataset.short === '1';
+    const room = t.free();
+    if (short) t.need(room.right - room.left < 340, at + ' is the short form ("' + words + '") in a picture ' + Math.round(room.right - room.left) + ' px wide: the short form is for a narrow picture only');
+    t.need(words === (short ? 'behind' : blocked.length === 1 ? 'is behind another part' : 'are behind other parts'), at + ' says "' + words + '"' + (short ? ' in its short form' : ''));
+    for (const copy of copies) {
+      const style = getComputedStyle(copy);
+      t.need(style.borderTopStyle === 'dashed' && parseFloat(style.opacity) < 0.99, at + ': its copy of the mark of number ' + copy.textContent.trim() + ' is drawn ' + style.borderTopStyle + ' at strength ' + style.opacity + ', not as the mark on the picture is');
+    }
+    t.need(parseFloat(getComputedStyle(note).fontSize) >= 12, at + ' has letters ' + getComputedStyle(note).fontSize + ' tall');
+    // In the window, in the part of it no panel covers, and nothing of the page lies over it (the 3D view is what is under it).
+    const f = t.free();
+    t.need(r.left >= f.left - 0.5 && r.top >= f.top - 0.5 && r.right <= f.right + 0.5 && r.bottom <= f.bottom + 0.5, at + ' is not inside the part of the window no panel covers (' + [f.left, f.top, f.right, f.bottom].map(Math.round).join(', ') + ')');
+    for (const [x, y] of [[r.left + 1, r.top + 1], [r.right - 1, r.top + 1], [r.left + 1, r.bottom - 1], [r.right - 1, r.bottom - 1], [r.left + r.width / 2, r.top + r.height / 2]]) {
+      const top = document.elementFromPoint(x, y);
+      t.need(!!top && top.id === 'stage', at + ' is under ' + (top ? top.id || String(top.className).split(' ')[0] || top.tagName : 'nothing') + ' at ' + Math.round(x) + ',' + Math.round(y));
+    }
+    // Over no mark, counted with the ring round it (the spread of its box shadow) and the dot on its spot; and not over the tag.
+    const ringOf = (element) => {
+      const shadow = getComputedStyle(element).boxShadow;
+      const lengths = shadow && shadow !== 'none' ? (shadow.replace(/rgba?\([^)]*\)|color\([^)]*\)|#[0-9a-f]+/gi, '').match(/-?[\d.]+px/g) || []).map(parseFloat) : [];
+      return lengths.length >= 4 ? Math.max(0, lengths[3]) : 0;
+    };
+    let least = Infinity;
+    const things = [...document.querySelectorAll('.picture-marks .pm')].filter((element) => !element.hidden).flatMap((element) => {
+      const ring = ringOf(element);
+      const own = element.getBoundingClientRect();
+      const name = element.dataset.kind === 'here' ? 'the frame "Here"' : 'the mark ' + (element.querySelector('.pm-text') || element).textContent.trim();
+      const boxes = [{ name, left: own.left - ring, top: own.top - ring, right: own.right + ring, bottom: own.bottom + ring }];
+      const dot = element.querySelector('.pm-dot');
+      if (dot && !dot.hidden) {
+        const d = dot.getBoundingClientRect();
+        boxes.push({ name: 'the dot on the spot of ' + name, left: d.left, top: d.top, right: d.right, bottom: d.bottom });
+      }
+      return boxes;
+    });
+    const tag = document.querySelector('.bearing');
+    if (tag && !tag.hidden) {
+      const b = tag.getBoundingClientRect();
+      things.push({ name: 'the tag "' + tag.innerText.replace(/\s+/g, ' ').trim() + '"', left: b.left, top: b.top, right: b.right, bottom: b.bottom });
+    }
+    for (const thing of things) {
+      const gap = Math.max(thing.left - r.right, r.left - thing.right, thing.top - r.bottom, r.top - thing.bottom);
+      least = Math.min(least, gap);
+      t.need(gap >= 2, at + ' lies over ' + thing.name + ' (' + [thing.left, thing.top, thing.right, thing.bottom].map(Math.round).join(', ') + ')' + (gap >= 0 ? ': ' + gap.toFixed(1) + ' px between them' : ''));
+    }
+    return '"' + copies.map((copy) => copy.textContent.trim()).join(' ') + ' ' + words + '" at ' + [r.left, r.top].map(Math.round).join(',') + ', ' + Math.round(r.width) + ' x ' + Math.round(r.height) + ' px, on ' + (note.dataset.narrow === '1' ? 'two lines' : 'one line') + (short ? ', the short form' : '') + ', ' + (least === Infinity ? 'nothing near' : least.toFixed(0) + ' px from the nearest mark or tag');
   };
 
   // ---- the guide as the site serves it ----

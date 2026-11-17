@@ -20,6 +20,13 @@
 //   write-fixes    the keys and the layout of the mode, promise by promise (tools/shots/write-fixes.mjs)
 //   write-second   what the second check of the mode still found, promise by promise (tools/shots/write-second.mjs)
 //   write-third    what the third check of the mode still found, promise by promise (tools/shots/write-third.mjs)
+//   write-fourth, write-fourth-picture
+//                  what the fourth check of the mode still found, promise by promise (tools/shots/write-fourth.mjs)
+//   write-fifth, write-fifth-small
+//                  what the fifth check of the mode still found, promise by promise (tools/shots/write-fifth.mjs)
+//   write-stills-torque
+//                  the stills of the torque questions, for the design check: those of the fourth round (the end of
+//                  tools/shots/write-fourth.mjs), then those of the fifth (the end of tools/shots/write-fifth.mjs)
 //   write-wide     a still of every state, each with the texts the screens must show
 //   write-draft    two decisions, a reload (the same card, both decisions), the draft in the list,
 //                  saved as a file, deleted, opened again from the file; a draft changed by another
@@ -38,7 +45,9 @@
 // that word them (specification 1.12), not copied from a run.
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { fifthRuns } from './write-fifth.mjs';
 import { fixRuns } from './write-fixes.mjs';
+import { fourthRuns } from './write-fourth.mjs';
 import { moreRuns } from './write-more.mjs';
 import { secondRuns } from './write-second.mjs';
 import { thirdRuns } from './write-third.mjs';
@@ -357,7 +366,7 @@ export function writeRuns({ js, verdict, walkKit, walkUi, projectDir, outDir, bi
   const file = (name) => join(fixtures, name).replace(/\\/g, '/');
   const noFixtures = [{ name: 'the instruction fixtures are missing', eval: js(async () => { throw new Error('fixtures/standin-4u/instructions has no steps-messy.xlsx and its expected files: run "npm run fixtures:instructions" and "npm run fixtures:expected"'); }) }];
   const needed = ['steps-messy.xlsx', 'expected/steps-messy.decisions.json', 'expected/steps-messy.guide.json'];
-  if (!needed.every((name) => existsSync(join(fixtures, name)))) return { 'write-keys': noFixtures, 'write-wide': noFixtures, 'write-draft': noFixtures, 'write-preview': noFixtures, 'write-fixes': noFixtures, 'write-second': noFixtures, 'write-third': noFixtures };
+  if (!needed.every((name) => existsSync(join(fixtures, name)))) return { 'write-keys': noFixtures, 'write-wide': noFixtures, 'write-draft': noFixtures, 'write-preview': noFixtures, 'write-fixes': noFixtures, 'write-second': noFixtures, 'write-third': noFixtures, 'write-fourth': noFixtures, 'write-fourth-picture': noFixtures, 'write-fifth': noFixtures, 'write-fifth-small': noFixtures, 'write-stills-torque': noFixtures };
   const decisions = JSON.parse(readFileSync(join(fixtures, 'expected', 'steps-messy.decisions.json'), 'utf8'));
   const expected = readFileSync(join(fixtures, 'expected', 'steps-messy.guide.json'), 'utf8');
   const MESSY = file('steps-messy.xlsx');
@@ -574,7 +583,7 @@ export function writeRuns({ js, verdict, walkKit, walkUi, projectDir, outDir, bi
         await w.settled();
         t.need(u.focusName() === 'card-title', 'the keyboard is on ' + u.focusName() + ', not on the title of the first card');
         t.need(w.questions().length > 0 && !w.state().ready, 'a messy file has nothing open');
-        t.need(k.text('#write-state').includes(w.questions().length + ' things need you'), 'the head says "' + k.text('#write-state') + '" with ' + w.questions().length + ' open');
+        t.need(k.text('#write-state').includes(w.questions().length + ' open in all'), 'the head says "' + k.text('#write-state') + '" with ' + w.questions().length + ' open');
         t.need(/^Draft\. Kept in this browser\. Saved \d\d:\d\d\.$/.test(k.text('#write-saved')), 'the line about the draft reads "' + k.text('#write-saved') + '"');
         await k.state('review, first card');
         k.keep('open', w.questions().length);
@@ -1622,5 +1631,14 @@ export function writeRuns({ js, verdict, walkKit, walkUi, projectDir, outDir, bi
   const second = fixable && existsSync(join(fixtures, 'bom-messy.csv')) ? secondRuns({ js, jw, verdict, fresh, ready, file, fixtures }) : { 'write-second': noFixtures };
   // What the third check still found: a run of its own (write-third.mjs).
   const third = fixable && existsSync(join(fixtures, 'bom-messy.csv')) ? thirdRuns({ js, jw, verdict, fresh, ready, file, fixtures }) : { 'write-third': noFixtures };
-  return { 'write-keys': keysRun, 'write-wide': wideRun, 'write-draft': draftRun, 'write-preview': previewRun, 'write-fixes': fixes['write-fixes'], ...second, ...third, ...more };
+  // What the fourth check still found: a run of its own (write-fourth.mjs).
+  const fourth = fixable && existsSync(join(fixtures, 'bom-messy.csv')) && existsSync(join(fixtures, 'sources', 'procedure-clean.txt')) ? fourthRuns({ js, jw, verdict, fresh, ready, file, fixtures }) : { 'write-fourth': noFixtures, 'write-fourth-picture': noFixtures };
+  // The stills of the torque questions are a run of their own, "write-stills-torque": those of the fourth round (write-fourth.mjs has
+  // the helpers for them), then those of the fifth (write-fifth.mjs). At the end of "write-stills" they made it longer than one run may take.
+  const { designStills: torqueStills = [], ...fourthNamed } = fourth;
+  // What the fifth check still found: two runs of their own, and a run of stills for the design check (write-fifth.mjs).
+  const fifth = fixable && existsSync(join(fixtures, 'sources', 'procedure-clean.txt')) && existsSync(join(fixtures, 'expected', 'procedure-clean.decisions.json')) ? fifthRuns({ js, jw, verdict, fresh, ready, file, fixtures }) : { 'write-fifth': noFixtures, 'write-fifth-small': noFixtures };
+  const { designStills: fifthStills = [], ...fifthNamed } = fifth;
+  const torqueRun = torqueStills.length + fifthStills.length > 0 ? [...torqueStills, ...fifthStills, { name: 'verdict', eval: js(verdict) }] : noFixtures;
+  return { 'write-keys': keysRun, 'write-wide': wideRun, 'write-draft': draftRun, 'write-preview': previewRun, 'write-fixes': fixes['write-fixes'], ...second, ...third, ...fourthNamed, ...fifthNamed, 'write-stills-torque': torqueRun, ...more };
 }

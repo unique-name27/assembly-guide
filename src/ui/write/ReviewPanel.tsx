@@ -15,7 +15,6 @@ import { PadToggle } from '../ViewPad';
 import { Btn, focusOn, Tag, watchCard } from './bits';
 import { ChooseCard } from './ChooseCard';
 import { MarkedLine } from './MarkRings';
-import { needWords } from './StartScreen';
 import { StepReview } from './StepReview';
 import { WhichCard } from './WhichCard';
 import { WordsForm } from './WordsForm';
@@ -152,7 +151,9 @@ export function ReviewPanel({ writer, side, low }: { writer: Writer; side: boole
   const full = side && !low;
   const count = draft.steps.length;
   const where = card === 0 ? 'Arrives fitted' : card > count ? 'The whole guide' : `Step ${card} of ${count}`;
-  const state = open > 0 ? needWords(open) : ready.ready ? 'Ready to save as a guide' : ready.faults.length > 0 ? 'Something went wrong inside this tool' : 'Nothing needs you';
+  // The head counts what is open in the whole draft, on every card, and says so ("21 open in all"): beside "Step 12 of 14" a bare
+  // "21 things need you" read as 21 things in step 12. (The card's own tag says "Needs you on this card: 1".)
+  const state = open > 0 ? words.openInAll(open) : ready.ready ? 'Ready to save as a guide' : ready.faults.length > 0 ? 'Something went wrong inside this tool' : 'Nothing needs you';
   return (
     <>
       <header class="step-head w-head" data-sub={sub.kind === 'none' ? 'none' : 'open'} data-full={full ? 'true' : 'false'}>
@@ -181,7 +182,7 @@ export function ReviewPanel({ writer, side, low }: { writer: Writer; side: boole
           <>
             <div class="w-thin">
               <h1 class="w-where" id="write-title" tabIndex={-1}>
-                {where}, <span id="write-state">{state}</span>
+                {where} · <span id="write-state">{state}</span>
               </h1>
               <div class="step-menu">
                 {!side && <PadToggle />}
@@ -218,7 +219,8 @@ export function ReviewPanel({ writer, side, low }: { writer: Writer; side: boole
       </div>
       <nav class="step-nav w-nav" aria-label="Cards">
         {/* Says what the keyboard is on while that has been scrolled out of the card's view (filled in by noteKeyboard in bits.tsx). */}
-        <p class="w-keyon" id="write-keyon" hidden />
+        {/* A status line: it is said as well as shown. It stays in the page while it is empty, so that its words are news when they come (see write.css). */}
+        <p class="w-keyon" id="write-keyon" role="status" hidden />
         <MarkedLine writer={writer} />
         <p class="step-why" id="write-why">
           {card <= 0 ? 'Back: this is the first card.' : card >= count + 1 ? 'Next: this is the last card.' : ''}

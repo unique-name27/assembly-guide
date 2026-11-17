@@ -26,12 +26,12 @@ import { carryDecisions, draftFromGuide, recheckModel } from './fromGuide';
 import { machineAxes, partWhere, type MachineAxes } from '../ui/labels';
 import { marksOfCard, marksOfRow, NO_MARKS, type Marks } from './marks';
 import { createPicture, RINGS_MOST, type MarkOptions, type Picture, type PictureEngine } from './picture';
-import { countOf, isReady, namedProblem, openQuestions, worthChecking, type Question } from './questions';
+import { countOf, isReady, namedProblem, openQuestions, STEP_TORQUE, STEP_TORQUE_CHECK, worthChecking, type Question } from './questions';
 import { loadReaders, saveToDisk, type LoadedReaders } from './readFile';
 import { reduceDraft, type DraftAction } from './reduce';
 import type { Samples } from './samples';
 import { viewOf, type View } from './view';
-import { certaintyWords, words } from './words';
+import { certaintyWords, torquesShown, words } from './words';
 
 export type WriteScreen = 'off' | 'start' | 'found' | 'review' | 'preview';
 
@@ -68,6 +68,8 @@ export interface Settled {
   about: string;
   question: Question;
   pressed: string;
+  /** What the page said the press did, where the item shows that under its buttons (a torque that was typed: its value and unit). */
+  said?: string;
 }
 
 export interface WriterDeps {
@@ -221,7 +223,7 @@ export function createWriter(deps: WriterDeps) {
     const part = partById.map.get(id);
     return part ? partWhere(part, file) : null;
   };
-  /** Where the piece on show is, in words: counted along its row when the pieces stand in one ("second from the left"), with the part of the machine it is in. `heads`: the first part of every piece of the row. */
+  /** Where the piece on show is, in words: counted along its row when the pieces stand in one ("second from the left"; of two, "the left one"), else the part of the machine it is in. `heads`: the first part of every piece of the row. */
   const placeOnShow = (heads: readonly string[], at: number): string | null => {
     const file = model.peek()?.parts;
     const id = heads[at];
@@ -231,10 +233,10 @@ export function createWriter(deps: WriterDeps) {
     const axes = machineAxes(file);
     const middles = boxes.map((box) => (box ? [0, 1, 2].map((axis) => ((box[0][axis] ?? 0) + (box[1][axis] ?? 0)) / 2) : null));
     const rank = axes && middles.every((middle) => middle !== null) ? placeInRow(middles as number[][], at, axes) : null;
-    return words.placeOnShow(rank ? words.along(rank.rank, rank.from) : null, whereOf(id));
+    return words.placeOnShow(rank ? words.along(rank.rank, rank.from, heads.length) : null, whereOf(id));
   };
-  const picture: Picture = createPicture(engine, ({ count, first, what, asked, behind, shownBeyond, faint, shown, heads }) =>
-    model.peek() ? words.marked(count, what, whereOf(first), RINGS_MOST, asked, { behind, shownBeyond, faint, shown: shown ? { number: shown.number, place: placeOnShow(heads, shown.number - 1) } : null }) : '',
+  const picture: Picture = createPicture(engine, ({ count, first, what, asked, behind, behindMarks, shownBeyond, faint, shown, heads }) =>
+    model.peek() ? words.marked(count, what, whereOf(first), RINGS_MOST, asked, { behind, behindMarks, shownBeyond, faint, shown: shown ? { number: shown.number, place: placeOnShow(heads, shown.number - 1) } : null }) : '',
   );
 
   const screen = signal<WriteScreen>('off');
@@ -457,8 +459,17 @@ export function createWriter(deps: WriterDeps) {
     // (A row whose "Show in the picture" is pressed keeps the mark of the part that is on show.)
     const one = shown.peek();
     if (marks.ids.length > 0) picture.mark(marks.ids, optionsOf(marks, onRow && one?.row === on ? one.at : undefined));
-    else picture.clear();
+    else {
+      picture.clear();
+      // Nothing is marked any more, and the camera still stands where it went for parts that were (a row of this card that is
+      // asked about a part, and then a question of the card itself): a close-up of parts nobody is asked about, with the line
+      // "Nothing is marked in the picture." The picture goes back to the whole machine, as on arriving at a card with nothing to mark.
+      // (Not while a card is being arrived at: arriving sends the camera itself, once.)
+      if (!arriving && picture.holding()) picture.wide();
+    }
   };
+  /** True while arrive() changes the card: what is marked is worked out again by that change, and the camera is sent by arrive() alone. */
+  let arriving = false;
 
   /**
    * Arrives on a card: its content starts at its top, the picture marks the parts of its rows and
@@ -469,14 +480,19 @@ export function createWriter(deps: WriterDeps) {
     const now = draft.peek();
     if (!now) return;
     const to = Math.min(now.steps.length + 1, Math.max(0, Math.round(at)));
-    batch(() => {
-      card.value = to;
-      sub.value = { kind: 'none' };
-      settled.value = [];
-      shown.value = null;
-      keyRow.value = null;
-      visit.value = visit.peek() + 1;
-    });
+    arriving = true;
+    try {
+      batch(() => {
+        card.value = to;
+        sub.value = { kind: 'none' };
+        settled.value = [];
+        shown.value = null;
+        keyRow.value = null;
+        visit.value = visit.peek() + 1;
+      });
+    } finally {
+      arriving = false;
+    }
     remember();
     // A part chosen by pointer belongs to the card that was left: its ring and its card go.
     if (picture.whole && engine.selected() !== null) engine.selectPart(null);
@@ -1010,15 +1026,28 @@ export function createWriter(deps: WriterDeps) {
       if (!now || !file) return '';
       const out = reduceDraft(now, action, file);
       if (out.draft === now) return say(out.say);
-      pushUndo(now, out.say);
+      // A torque that was typed or kept, and the answer to a torque question that removes it, are said back as what the step now
+      // holds: every torque of the step, each as the guide's own player will print it. Here and in the line that says what Undo
+      // takes back: the author hears and reads what was written, not only that something was. A step that already held a torque
+      // says so ("Step 2 now has 2 torques: ...").
+      const torqueAsked = answering !== undefined && (answering.question.code === STEP_TORQUE || answering.question.code === STEP_TORQUE_CHECK) ? answering.question.step : undefined;
+      const torqueStep = action.type === 'torque' && action.value !== null ? action.step : torqueAsked;
+      const stepAt = torqueStep !== undefined ? out.draft.steps.findIndex((step) => step.id === torqueStep) : -1;
+      const rowName = (key: string): string => out.draft.rows.find((row) => row.key === key)?.name ?? '';
+      const done = stepAt >= 0 ? words.say.torquesNow(stepAt + 1, torquesShown(out.draft.steps[stepAt]?.torque ?? [], rowName)) : out.say;
+      pushUndo(now, done);
       apply(out.draft);
       const open = questions.peek();
-      let said = out.say;
+      let said = done;
       if (answering) {
         const about = answering.question.row ?? answering.question.step ?? 'guide';
         const next = open.find((question) => (question.row ?? question.step ?? 'guide') === about && question.row === answering.question.row);
         if (next && answering.question.row !== undefined) said = `${said} ${next.message}`;
-        settled.value = [...settled.peek().filter((each) => each.about !== about), { about, question: answering.question, pressed: answering.answer }];
+        // (A row has one question at a time: its last answer stands for it. A card may have several questions of its own, two torques
+        // among them: each keeps its own line of what was said back.)
+        const key = qKey(answering.question);
+        const others = settled.peek().filter((each) => (answering.question.row !== undefined || each.question.row !== undefined ? each.about !== about : qKey(each.question) !== key));
+        settled.value = [...others, { about, question: answering.question, pressed: answering.answer, ...(done !== out.say ? { said: done } : {}) }];
       }
       if (pending && !open.some((question) => qKey(question) === pending?.key)) {
         keyPath.push({ code: pending.code, keys: keyCount - pending.from });
