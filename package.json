@@ -19,6 +19,7 @@
     "fixtures:expected": "node tools/fixtures/write-expected.mjs",
     "ingest:try": "node tools/ingest/try.mjs",
     "guide:place": "node tools/guide-place.mjs",
+    "guide:rebind": "node tools/guide-rebind.mjs",
     "deploy": "node tools/deploy-pages.mjs"
   },
   "pages": {

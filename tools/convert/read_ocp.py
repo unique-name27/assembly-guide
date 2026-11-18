@@ -227,6 +227,10 @@ def reset_cache_if_stale(raw_dir, stamp):
             previous = None
     if previous == stamp:
         return False
+    # The old tree.json lists proto files that are about to go: never leave it behind them.
+    for name in ("tree.json", "tree.json.tmp"):
+        if os.path.isfile(os.path.join(raw_dir, name)):
+            os.remove(os.path.join(raw_dir, name))
     for name in os.listdir(proto_dir):
         if name.endswith((".bin", ".json", ".tmp")):
             os.remove(os.path.join(proto_dir, name))
@@ -262,9 +266,24 @@ def build_proto(shape, proto, path):
     return sidecar, (len(pos), len(idx), ocp_mesh.bbox_of(pos))
 
 
+def test_delay():
+    """Seconds to wait after each new shape. ONLY for tools/convert/resume_check.mjs, which needs the
+    meshing of a small file to last long enough to be stopped in the middle; it changes nothing
+    in what is written. Unset (the normal case) it is 0."""
+    try:
+        return max(0.0, float(os.environ.get("ASSEMBLY_GUIDE_TEST_MESH_DELAY", "0")))
+    except ValueError:
+        return 0.0
+
+
 def tessellate_protos(tree, raw_dir, deadline):
     """Fill protos/*.bin, reusing finished files. Returns (finished proto records, True if all done)."""
     done, made = [], 0
+    paths = [os.path.join(raw_dir, "protos", f"{proto['key']}.bin") for proto in tree.protos.values()]
+    reused = sum(1 for path in paths if ocp_mesh.read_bin_summary(path) is not None and ocp_mesh.read_sidecar(path) is not None)
+    if 0 < reused < len(paths):
+        say(f"{reused} of {len(paths)} part shapes were already made by an earlier run that stopped; carrying on with the rest")
+    delay = test_delay()
     last_report = time.monotonic()
     for proto in tree.protos.values():
         rel = f"protos/{proto['key']}.bin"
@@ -277,6 +296,8 @@ def tessellate_protos(tree, raw_dir, deadline):
                 return done, False
             sidecar, summary = build_proto(XCAFDoc_ShapeTool.GetShape_s(proto["label"]), proto, path)
             made += 1
+            if delay:
+                time.sleep(delay)
         verts, tris, bbox = summary
         done.append({
             "key": proto["key"], "productName": proto["productName"], "colour": proto["colour"],
@@ -336,7 +357,9 @@ def run(args):
     elapsed = time.monotonic() - started
     say(f"time: opening the file {parsed - started:.1f}s, meshing part shapes {time.monotonic() - parsed:.1f}s")
     if not complete:
-        say(f"out of time after {elapsed:.1f}s: {len(protos)}/{len(tree.protos)} part shapes ready; run again to continue")
+        # --max-seconds limits the meshing only, so the two times are said apart: "out of time after
+        # 1.0s" under --max-seconds 0.1 read as a mistake.
+        say(f"the time for meshing ran out ({time.monotonic() - parsed:.1f}s of meshing, after {parsed - started:.1f}s to open the file): {len(protos)}/{len(tree.protos)} part shapes ready; run again to continue")
         return 3
     say(f"complete in {elapsed:.1f}s: {sum(p['tris'] for p in protos)} triangles in {len(protos)} part shapes")
     return 0

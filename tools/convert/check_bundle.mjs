@@ -45,6 +45,7 @@ import { decodeGlb } from './glb.mjs';
 import { duplicateIds } from './ids.mjs';
 import { boxDiagonal, boxDifference, boxOfPositions, det3, roundBox } from './matrix.mjs';
 import { isClosed, normalAgreement, signedVolume } from './meshcheck.mjs';
+import { bundleState, interruptedSentence } from './pack.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 
@@ -68,6 +69,10 @@ async function main() {
     return 2;
   }
   const dir = resolve(positionals[0]);
+  if (bundleState(dir) === 'interrupted') {
+    console.log(`  FAIL  ${interruptedSentence(dir)}`);
+    return 1;
+  }
   const file = JSON.parse(readFileSync(join(dir, 'parts.json'), 'utf8'));
   const report = JSON.parse(readFileSync(join(dir, '_report.json'), 'utf8'));
   const glbBytes = readFileSync(join(dir, 'model.glb'));

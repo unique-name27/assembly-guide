@@ -24,6 +24,7 @@ import { showDialog } from './Dialogs';
 import { useFurniture } from './furniture';
 import { SEARCH_ID } from './PartList';
 import { PeekBanner } from './PeekBanner';
+import { PrivateNote } from './PrivateNote';
 import { StepScrub } from './StepBar';
 import { StepCard } from './StepCard';
 import { stepLow, stepTitleAway } from './state';
@@ -77,6 +78,7 @@ export function StepPanel({ player, plan, file, side }: { player: Player; plan: 
           </div>
         )}
       </header>
+      <PrivateNote />
       <PeekBanner player={player} />
       <StepCard player={player} plan={plan} file={file} />
       {!side && <StepScrub player={player} plan={plan} navReasons />}

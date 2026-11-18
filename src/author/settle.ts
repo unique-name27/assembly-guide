@@ -21,6 +21,7 @@ import { pnKey, sameSpelling } from '../ingest/partNumber';
 import type { DraftFile, DraftRow, DraftStep, RowUse } from './draft';
 import { rowQuestions } from './questions';
 import { freePieces, makeView, piecesParts, type Context, type View } from './view';
+import { whereOf } from './where';
 
 const sameMatch = (a: Match, b: Match): boolean => JSON.stringify(a) === JSON.stringify(b);
 const samePieces = (a: readonly unknown[], b: readonly unknown[]): boolean => JSON.stringify(a) === JSON.stringify(b);
@@ -184,6 +185,22 @@ export function settleAll(draft: DraftFile, context: Context, options: SettleOpt
       const { reopened: _gone, ...rest } = work;
       work = still.length > 0 ? { ...rest, reopened: still } : rest;
     }
+  }
+
+  // 5. Where each bound row's parts are (where.ts), for when the model is converted again.
+  {
+    const view = makeView(work, context);
+    let changed = false;
+    const rows = work.rows.map((row) => {
+      const use = row.use;
+      if (use?.as !== 'parts') return row;
+      const where = use.pieces.length > 0 ? whereOf(view.parts, piecesParts(use.pieces, view.ids)) : '';
+      if ((use.where ?? '') === where) return row;
+      changed = true;
+      const { where: _old, ...rest } = use;
+      return { ...row, use: where === '' ? rest : { ...rest, where } };
+    });
+    if (changed) work = { ...work, rows };
   }
   return { draft: work, withdrawn };
 }

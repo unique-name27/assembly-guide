@@ -16,7 +16,7 @@ import { ownOf } from '../ingest/table';
 import type { Callout, Piece, Torque } from '../schema/guide';
 import type { PartsFile } from '../schema/parts';
 import { calloutKeyFor, rowFromLine, sameWords, toolKeyFor, type DraftFile, type DraftRow, type DraftStep, type DraftTorque, type RowUse } from './draft';
-import { countOf, torqueCodeOf } from './questions';
+import { askedAgain, countOf, torqueCodeOf } from './questions';
 import { matchRow, modelSpelling, settleAll, useFor } from './settle';
 import { bindingKeyFor, stepIdFor } from './slug';
 import { freePieces, makeView, piecesParts, type View } from './view';
@@ -170,6 +170,12 @@ export function reduceDraft(draft: DraftFile, action: DraftAction, context: { pa
     const from = row.splitOf ?? (row.key.startsWith('a:') ? undefined : row.key);
     return from !== undefined ? { splitOf: from } : {};
   };
+  /** A row the author has given parts by hand: what it found before the model was converted again is no longer asked about. */
+  const dropAgain = (row: DraftRow): DraftRow => {
+    if (row.again === undefined) return row;
+    const { again: _was, ...rest } = row;
+    return rest;
+  };
   const dropSeen = (row: DraftRow): DraftRow => {
     if (!row.carry?.binding) return row;
     const { _seen: _a, _review: _b, ...rest } = row.carry.binding;
@@ -194,6 +200,12 @@ export function reduceDraft(draft: DraftFile, action: DraftAction, context: { pa
         const next = setRow(row.key, (each) => ({ ...each, use: { ...use, offered: false }, want: count, edited: plus(each.edited, 'which', ...(each.want !== count ? ['qty'] : [])) }));
         return finish(next, words.say.chose(row.name, count));
       }
+      // A row kept from before the model was converted again: the author says it is still the right part.
+      if (row.use.as === 'parts' && askedAgain(row)) {
+        const { again: _was, ...rest } = row;
+        const next = setRow(row.key, () => ({ ...rest, edited: plus(row.edited, 'use') }));
+        return finish(next, words.say.keptAgain(row.name || row.pn || '', cadOf(row.use.kind)));
+      }
       return nothing;
     }
     case 'bind': {
@@ -201,14 +213,14 @@ export function reduceDraft(draft: DraftFile, action: DraftAction, context: { pa
       if (!row || !knownKind(action.kind)) return nothing;
       const kind = index.byId.get(action.kind);
       const pn = action.pn === 'model' && kind?.pn ? { pn: kind.pn, pnFrom: 'model' as const } : modelSpelling(row, action.kind, look());
-      const next = setRow(row.key, (each) => dropSeen({ ...each, ...pn, ...freshOrder(each), use: useFor(action.kind, 'author', undefined, look()), edited: plus(each.edited, 'use', ...(action.pn === 'model' && kind?.pn ? ['pn'] : [])) }));
+      const next = setRow(row.key, (each) => dropAgain(dropSeen({ ...each, ...pn, ...freshOrder(each), use: useFor(action.kind, 'author', undefined, look()), edited: plus(each.edited, 'use', ...(action.pn === 'model' && kind?.pn ? ['pn'] : [])) })));
       return finish(next, words.say.matched(row.name || row.pn || '', cadOf(action.kind)));
     }
     case 'bind-group': {
       const row = rowAt(action.row);
       const id = action.group.startsWith('g:') ? action.group : `g:${action.group}`;
       if (!row || !knownKind(id)) return nothing;
-      const next = setRow(row.key, (each) => dropSeen({ ...each, ...freshOrder(each), use: useFor(id, 'author', undefined, look()), edited: plus(each.edited, 'use') }));
+      const next = setRow(row.key, (each) => dropAgain(dropSeen({ ...each, ...freshOrder(each), use: useFor(id, 'author', undefined, look()), edited: plus(each.edited, 'use') })));
       return finish(next, words.say.matched(row.name || row.pn || '', cadOf(id)));
     }
     case 'pieces': {
@@ -231,7 +243,7 @@ export function reduceDraft(draft: DraftFile, action: DraftAction, context: { pa
       const count = action.pieces.length;
       const ordered = action.ordered === true;
       const next = setRow(row.key, (each) =>
-        dropSeen({
+        dropAgain(dropSeen({
           ...each,
           use,
           want: count,
@@ -239,7 +251,7 @@ export function reduceDraft(draft: DraftFile, action: DraftAction, context: { pa
           order: ordered ? (action.orderWords?.trim() ? action.orderWords.trim() : each.order) : each.order,
           orderAnswered: ordered ? true : each.numbered ? false : each.orderAnswered,
           edited: plus(each.edited, 'which', ...(row.use === null ? ['use'] : []), ...(each.want !== count ? ['qty'] : []), ...(ordered ? ['order'] : [])),
-        }),
+        })),
       );
       return finish(next, ordered ? words.say.choseInOrder(row.name, count) : words.say.chose(row.name, count));
     }

@@ -7,7 +7,7 @@ import { Matrix4, type BufferGeometry, type Material, type Mesh, type Object3D }
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import type { PartsFile, ReportFile } from '../schema/parts';
-import { classifyAnswer, guideUrl } from './bundleFiles';
+import { classifyAnswer, guideUrl, isPrivateAnswer } from './bundleFiles';
 import { partsFileProblem } from './partsCheck';
 import { usableReport } from './reportCheck';
 
@@ -32,6 +32,8 @@ export interface LoadedBundle {
   reportState: ReportState;
   geometries: Map<string, LoadedGeometry>;
   glbBytes: number;
+  /** The guide is kept on this computer only: the dev server said so (see bundleFiles.ts). */
+  privateHere: boolean;
 }
 
 export type Progress = { loaded: number; total: number };
@@ -218,5 +220,5 @@ export async function loadBundle(guideId: string, onProgress: (p: Progress) => v
     reportState = 'unreadable';
   }
 
-  return { parts: file, report, reportState, geometries, glbBytes: bytes.byteLength };
+  return { parts: file, report, reportState, geometries, glbBytes: bytes.byteLength, privateHere: isPrivateAnswer(partsAnswer.response.headers) };
 }

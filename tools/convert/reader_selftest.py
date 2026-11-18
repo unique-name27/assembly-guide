@@ -281,6 +281,7 @@ def test_full_run():
         check("an unchanged stamp keeps the cached meshes", read_ocp.reset_cache_if_stale(raw, stamp) is False and sorted(os.listdir(os.path.join(raw, "protos"))) == kept and len(kept) == 2 * len(protos))
         changed = dict(stamp, code="0" * 16)
         check("a changed meshing-code hash empties the cache", read_ocp.reset_cache_if_stale(raw, changed) is True and os.listdir(os.path.join(raw, "protos")) == [])
+        check("an emptied cache keeps no tree.json that lists the shapes it no longer has", not os.path.exists(os.path.join(raw, "tree.json")))
 
         # A zero time limit still finishes one new shape per run, then stops with exit code 3.
         code = read_ocp.run(Args(step, cache, 0.0))

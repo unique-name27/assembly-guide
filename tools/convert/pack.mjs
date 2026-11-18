@@ -32,6 +32,8 @@
 // and _report.json are left exactly as they were and the failing report goes to
 // _report.failed.json instead. A run that does not fail removes a stale _report.failed.json and
 // says so. A file with no parts at all fails, so it can never replace a guide either.
+// A run that is stopped (closed, killed, the computer turned off) never leaves a finished-looking
+// guide that is not one: see writeBundle and its mark, _writing.json.
 
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
@@ -55,6 +57,9 @@ export const UP_VALUES = ['+Z', '+Y'];
 export const FRONT_VALUES = ['-Y', '+Y', '-X', '+X', '-Z', '+Z'];
 export const BUNDLE_FILES = ['model.glb', 'parts.json', '_report.json'];
 export const FAILED_REPORT = '_report.failed.json';
+/** Lies in the output folder only while the bundle files are being swapped in (see writeBundle). */
+export const WRITING_MARK = '_writing.json';
+const WRITING_NOTE = 'A conversion was writing this guide. If this file is still here, it was stopped part of the way through: the files beside it may be a mix of old and new. Run the conversion again.';
 const GUIDE_ID = /^[a-z0-9][a-z0-9-]*$/;
 
 /**
@@ -133,10 +138,46 @@ function partsJson(file) {
   return `{\n${lines.join(',\n')}\n}\n`;
 }
 
-/** Writes the three bundle files so that a crash half-way never leaves a mix of old and new. */
-function writeBundle(outDir, contents) {
+/**
+ * Writes the three bundle files so that a run stopped half-way never leaves anything that looks
+ * like a finished guide: each file is written whole under "<name>.tmp" first (the guide already
+ * there is untouched meanwhile), then _writing.json is put down, then the three are swapped in,
+ * then _writing.json is removed. A run stopped during the swap leaves _writing.json beside a mix
+ * of old and new files; every tool that reads a bundle refuses a folder that holds it, and the
+ * next conversion writes the bundle again and removes it.
+ *
+ * `rename` is there for the tests, which stop it part of the way through.
+ * @returns {{ interruptedBefore: boolean }} whether an earlier run had been stopped while writing here.
+ */
+export function writeBundle(outDir, contents, { rename = renameSync } = {}) {
+  const marker = join(outDir, WRITING_MARK);
+  const interruptedBefore = existsSync(marker);
   for (const name of BUNDLE_FILES) writeFileSync(join(outDir, `${name}.tmp`), contents[name]);
-  for (const name of BUNDLE_FILES) renameSync(join(outDir, `${name}.tmp`), join(outDir, name));
+  writeFileSync(marker, `${JSON.stringify({ note: WRITING_NOTE }, null, 2)}\n`);
+  for (const name of BUNDLE_FILES) rename(join(outDir, `${name}.tmp`), join(outDir, name));
+  rmSync(marker, { force: true });
+  return { interruptedBefore };
+}
+
+/**
+ * The time the blow-up analysis may take. --max-seconds is mainly the limit on one run's meshing,
+ * which a later run carries on from; the blow-up cannot be carried on, so a small limit would leave
+ * it out of a guide that is otherwise finished. It therefore never gets less than the usual 600
+ * seconds; a larger --max-seconds gives it more.
+ */
+export function blowUpSeconds(maxSeconds) {
+  return maxSeconds === undefined || !(maxSeconds > EXPLODE.maxSeconds) ? EXPLODE.maxSeconds : maxSeconds;
+}
+
+/** What an output folder holds: no guide, a finished guide, or one a stopped run was writing. */
+export function bundleState(dir) {
+  if (existsSync(join(dir, WRITING_MARK))) return 'interrupted';
+  return BUNDLE_FILES.every((name) => existsSync(join(dir, name))) ? 'complete' : BUNDLE_FILES.some((name) => existsSync(join(dir, name))) ? 'partial' : 'none';
+}
+
+/** The plain sentence every tool gives for a folder that holds _writing.json. */
+export function interruptedSentence(where) {
+  return `The guide in ${where} is not complete: a conversion was stopped while it was writing the files (${WRITING_MARK} is there). Run the conversion again; it writes the guide again and removes that file.`;
 }
 
 /**
@@ -330,16 +371,36 @@ export async function pack({ rawDir, outDir, id, up = '+Z', front = defaultFront
   const timings = { load: seconds(0, 1), simplify: seconds(1, 2), explode: seconds(3, 4), encode: seconds(4, 5) };
   const reportText = `${JSON.stringify(report, null, 2)}\n`;
   mkdirSync(outDir, { recursive: true });
+  // Half-written copies left by a run that was stopped while writing them: never a finished file.
+  for (const name of BUNDLE_FILES) rmSync(join(outDir, `${name}.tmp`), { force: true });
   if (report.result === 'fail') {
     // A failed run must never replace a guide that works: leave the bundle alone.
     writeFileSync(join(outDir, FAILED_REPORT), reportText);
     const kept = BUNDLE_FILES.filter((name) => existsSync(join(outDir, name)));
-    return { parts: partsFile, report, written: false, kept, removedFailedReport: false, seconds: timings };
+    return { parts: partsFile, report, written: false, kept, removedFailedReport: false, interrupted: existsSync(join(outDir, WRITING_MARK)), seconds: timings };
   }
-  writeBundle(outDir, { 'model.glb': glb, 'parts.json': partsJson(partsFile), '_report.json': reportText });
+  const { interruptedBefore } = writeBundle(outDir, { 'model.glb': glb, 'parts.json': partsJson(partsFile), '_report.json': reportText });
   const removedFailedReport = existsSync(join(outDir, FAILED_REPORT));
   rmSync(join(outDir, FAILED_REPORT), { force: true });
-  return { parts: partsFile, report, written: true, kept: [], removedFailedReport, seconds: timings };
+  return { parts: partsFile, report, written: true, kept: [], removedFailedReport, interruptedBefore, seconds: timings };
+}
+
+/** How far the reader got, from the tree.json it writes at the end of every run: { done, total }, or null. */
+export function readProgress(cacheDir) {
+  try {
+    const tree = JSON.parse(readFileSync(join(cacheDir, 'raw', 'tree.json'), 'utf8'));
+    const { protosDone, protosTotal } = tree.progress ?? {};
+    return Number.isInteger(protosDone) && Number.isInteger(protosTotal) ? { done: protosDone, total: protosTotal } : null;
+  } catch {
+    return null;
+  }
+}
+
+/** What the command says when --max-seconds ran out while the part shapes were being meshed. */
+export function notFinishedLine(progress, maxSeconds) {
+  const limit = maxSeconds === undefined ? 'The time limit' : `The time limit (--max-seconds ${maxSeconds})`;
+  const howFar = progress ? `${progress.done} of ${progress.total} part shapes are turned into triangles so far, and they are kept` : 'The part shapes turned into triangles so far are kept';
+  return `Not finished yet. ${limit} ran out. ${howFar}. Nothing was written to the output folder.`;
 }
 
 /** One line saying where the packer's time went. */
@@ -348,16 +409,19 @@ export function packTimeLine(seconds) {
 }
 
 /** What happened to the output folder, in words, for the terminal. `where` is how to name the folder. */
-export function outcomeLines({ written, kept, removedFailedReport }, where) {
+export function outcomeLines({ written, kept, removedFailedReport, interruptedBefore = false, interrupted = false }, where) {
   if (written) {
     const lines = [`Wrote model.glb, parts.json and _report.json to ${where}`];
+    if (interruptedBefore) lines.push(`An earlier run was stopped while it was writing these files. They have now been written whole, and ${join(where, WRITING_MARK)} is gone.`);
     if (removedFailedReport) lines.push(`Removed ${join(where, FAILED_REPORT)}: it was left by an earlier run that failed, and this run did not fail.`);
     return lines;
   }
   const lines = [
-    kept.length
-      ? `The checks failed, so the guide already in ${where} was left exactly as it was (${kept.join(', ')} not touched).`
-      : `The checks failed, so no guide was written to ${where}.`,
+    interrupted
+      ? `The checks failed, so nothing was written. ${interruptedSentence(where)}`
+      : kept.length
+        ? `The checks failed, so the guide already in ${where} was left exactly as it was (${kept.join(', ')} not touched).`
+        : `The checks failed, so no guide was written to ${where}.`,
   ];
   lines.push(`The failing report is in ${join(where, FAILED_REPORT)}. Fix the problems listed above and convert again.`);
   return lines;

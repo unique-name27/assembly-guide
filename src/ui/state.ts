@@ -21,6 +21,8 @@ export const guide = signal<PartsFile | null>(null);
 export const report = signal<ReportFile | null>(null);
 /** Why there is or is not a model check to show. */
 export const reportState = signal<ReportState>('missing');
+/** The open guide is kept on this computer only (the dev server said so): the page says so in words. */
+export const privateHere = signal(false);
 export const selectedId = signal<string | null>(null);
 export const problem = signal<Problem | null>(null);
 /** True while the browser has taken the 3D view away (it usually gives it back by itself). */
@@ -135,6 +137,7 @@ export function connectEngine(engine: Engine): void {
       guide.value = loaded.parts;
       report.value = loaded.report;
       reportState.value = loaded.reportState;
+      privateHere.value = loaded.privateHere;
       readyAt.value = performance.now();
       status.value = 'ready';
     }),
@@ -157,6 +160,7 @@ export function openGuide(engine: Engine, id: string, options: LoadOptions = {})
     guide.value = null;
     report.value = null;
     reportState.value = 'missing';
+    privateHere.value = false;
     readyAt.value = 0;
     problem.value = null;
     guideLoad.value = { state: 'loading' };

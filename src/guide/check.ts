@@ -199,6 +199,22 @@ export function checkGuide(value: unknown, parts: PartsFile): GuideProblem[] {
 
   const builtFor = value.builtFor as Obj;
   fields(builtFor, 'The "builtFor" part of the guide', RULES.builtFor);
+  // Never a silently wrong picture: a guide written for another conversion is not played at all, even
+  // when every id it names is still found (an id can name another part after the CAD is revised).
+  // guide:rebind compares the two conversions and says which steps still fit.
+  if (isText(builtFor.sha256) && isNumber(builtFor.parts) && (builtFor.sha256 !== parts.source.sha256 || builtFor.parts !== parts.parts.length)) {
+    fail('BUILT_FOR_OTHER', builtForOther(parts.id));
+    return problems;
+  }
+  // A copy written by guide:rebind --write that still has places marked for the author (guideNotes.ts, RebindNotes): wherever a
+  // mark is, on the top-level note or on a binding or step. Notes that do not agree with each other (one deleted or changed by
+  // hand) are refused as well: what is still open can then not be told.
+  const marks = rebindMarks(value);
+  if (marks.count > 0 || !marks.consistent) {
+    if (marks.count > 0) fail('REBIND_OPEN', rebindOpen(marks.count));
+    if (!marks.consistent) fail('REBIND_DAMAGED', rebindDamaged());
+    return problems;
+  }
   const meta = value.meta as Obj;
   fields(meta, 'The "meta" part of the guide', RULES.meta);
   // A blank name would reach the start card and the kit list as an empty row.
@@ -581,10 +597,99 @@ export function checkGuide(value: unknown, parts: PartsFile): GuideProblem[] {
     if (bound.shaped) warn('NEVER_FITTED', `"${bound.key}" is not fitted by any step and is not listed as fitted from the start. It is shown as fitted from the start.`, { binding: bound.key });
     else if (!used.has(bound.key)) warn('NOT_USED', `"${bound.key}" is in the kit list, but no step uses it.`, { binding: bound.key });
   }
-  if (isText(builtFor.sha256) && isNumber(builtFor.parts) && (builtFor.sha256 !== parts.source.sha256 || builtFor.parts !== count)) {
-    warn('BUILT_FOR_OTHER', `The model was converted again since these instructions were written. ${idsMissing ? 'Some parts they name were not found.' : 'Every part they name was still found.'}`);
-  }
   return problems;
+}
+
+/** The one sentence for a guide written for another conversion of the model. */
+export function builtForOther(modelId: string): string {
+  return `These steps were written for another conversion of this model (the CAD file has changed since), so they are not shown, because a picture could point at the wrong part: to see which steps still fit, run "npm run guide:rebind -- <this guide.json> --to <the folder of ${modelId}> --from <the folder of the old model>".`;
+}
+
+/** The one sentence for a guide:rebind copy with steps still marked for the author. */
+export function rebindOpen(marked: number): string {
+  return `After the CAD changed, guide:rebind marked ${marked} ${marked === 1 ? 'place' : 'places'} in these instructions as needing the author, so the steps are not shown yet: open this guide in "Write the steps", put right what is marked, and save the finished guide.`;
+}
+
+/** The one sentence for a guide whose guide:rebind notes do not agree with each other (one was deleted or changed by hand). */
+export function rebindDamaged(): string {
+  return 'The notes guide:rebind left in these instructions do not agree with each other, so the steps are not shown: run "npm run guide:rebind" again with --write to make a fresh copy.';
+}
+
+/** What guide:rebind left in a guide: every place it marked for the author, and whether its notes agree with each other. */
+export interface RebindMarks {
+  /** Every binding whose own "_rebind" says needs: 'author', with that mark as written. */
+  bindings: Map<string, Obj>;
+  /** Every step whose own "_rebind" says needs: 'author'. */
+  steps: string[];
+  /** How many places are marked, on the entries themselves or in the top-level note, each counted once. */
+  count: number;
+  /**
+   * True when there is nothing of guide:rebind in the guide, or exactly what it writes: a top-level note whose "steps" and
+   * "bindings" are lists of names; the bindings marked { needs: 'author' } are exactly its "bindings", the steps marked so are
+   * exactly its "steps", and every marked step uses a marked binding or names one that is not in the guide. A binding may also
+   * carry { renamed: {...} }, which is not a mark. Any other "_rebind" on a binding or a step is not agreed.
+   */
+  consistent: boolean;
+}
+
+/** The names a step uses, as guide:rebind reads them (tools/rebind.mjs, stepUses). */
+function namesOfStep(step: Obj): string[] {
+  const out: string[] = [];
+  const add = (key: unknown): void => {
+    if (isText(key)) out.push(key);
+  };
+  for (const item of Array.isArray(step.items) ? step.items : []) {
+    if (!isObj(item)) continue;
+    add(item.use);
+    if (isObj(item.cable)) {
+      add(isObj(item.cable.from) ? item.cable.from.on : undefined);
+      add(isObj(item.cable.to) ? item.cable.to.on : undefined);
+    }
+  }
+  for (const list of [step.at, step.hide, step.fade, step.keep]) for (const key of Array.isArray(list) ? list : []) add(key);
+  for (const torque of Array.isArray(step.torque) ? step.torque : []) if (isObj(torque)) add(torque.on);
+  return out;
+}
+
+/** Reads every "_rebind" of a guide: the top-level note, and the marks on its bindings and steps. Never throws. */
+export function rebindMarks(guide: unknown): RebindMarks {
+  const bindings = new Map<string, Obj>();
+  const steps: string[] = [];
+  if (!isObj(guide)) return { bindings, steps, count: 0, consistent: true };
+  /** A "_rebind" on an entry that is neither a mark nor a rename. */
+  let stray = false;
+  const table = isObj(guide.bindings) ? guide.bindings : {};
+  for (const [key, binding] of Object.entries(table)) {
+    if (isNote(key) || !isObj(binding) || binding._rebind === undefined) continue;
+    const mark = binding._rebind;
+    if (isObj(mark) && mark.needs === 'author') bindings.set(key, mark);
+    else if (!(isObj(mark) && mark.needs === undefined && isObj(mark.renamed))) stray = true;
+  }
+  const uses = new Map<string, string[]>();
+  for (const step of Array.isArray(guide.steps) ? guide.steps : []) {
+    if (!isObj(step) || step._rebind === undefined) continue;
+    const mark = step._rebind;
+    if (isObj(mark) && mark.needs === 'author' && isText(step.id)) {
+      steps.push(step.id);
+      uses.set(step.id, namesOfStep(step));
+    } else stray = true;
+  }
+  const top = guide._rebind;
+  const listed = isObj(top) && isTexts(top.steps) && isTexts(top.bindings) ? { steps: top.steps, bindings: top.bindings } : null;
+  const places = new Set([...[...bindings.keys(), ...(listed?.bindings ?? [])].map((key) => `binding ${key}`), ...[...steps, ...(listed?.steps ?? [])].map((id) => `step ${id}`)]);
+  if (top === undefined && !stray && bindings.size === 0 && steps.length === 0) return { bindings, steps, count: 0, consistent: true };
+  const sameSet = (a: readonly string[], b: readonly string[]): boolean => {
+    const left = new Set(a);
+    const right = new Set(b);
+    return left.size === right.size && [...left].every((key) => right.has(key));
+  };
+  const consistent =
+    !stray &&
+    listed !== null &&
+    sameSet(listed.bindings, [...bindings.keys()]) &&
+    sameSet(listed.steps, steps) &&
+    steps.every((id) => (uses.get(id) ?? []).some((key) => bindings.has(key) || !Object.hasOwn(table, key)));
+  return { bindings, steps, count: places.size, consistent };
 }
 
 /** The worst level in a list of problems. */

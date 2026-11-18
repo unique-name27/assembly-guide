@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Direction } from '../schema/guide';
 import { arrivalDirection, directionVector } from './approach';
-import { checkGuide, guideResult } from './check';
+import { builtForOther, checkGuide, guideResult, rebindDamaged, rebindMarks, rebindOpen } from './check';
 import { indexParts } from './resolve';
 import { standin } from './testfiles';
 import { FAULT_NAMES, kitGuide, kitParts, withFault } from './testkit';
@@ -48,7 +48,7 @@ const SENTENCES: Record<string, { code: string; level: 'warn' | 'fail'; messages
   },
   NEVER_FITTED: { code: 'NEVER_FITTED', level: 'warn', messages: ['"feet" is not fitted by any step and is not listed as fitted from the start. It is shown as fitted from the start.'] },
   NOT_USED: { code: 'NOT_USED', level: 'warn', messages: ['"spare-cable" is in the kit list, but no step uses it.'] },
-  BUILT_FOR_OTHER: { code: 'BUILT_FOR_OTHER', level: 'warn', messages: ['The model was converted again since these instructions were written. Every part they name was still found.'] },
+  BUILT_FOR_OTHER: { code: 'BUILT_FOR_OTHER', level: 'fail', messages: [builtForOther('kit')] },
   PIECE_SPLITS_UNIT: { code: 'PIECE_SPLITS_UNIT', level: 'warn', messages: ['"board" uses part of a piece the model treats as ready built.'] },
   FASTENER_BEFORE_HOST: { code: 'FASTENER_BEFORE_HOST', level: 'warn', messages: ['Step 1 ("fit-board") fits "board-screws" before the part it holds down: "board" is only fitted later in the same step.'] },
   CABLE_NO_ROUTE: { code: 'CABLE_NO_ROUTE', level: 'warn', messages: ['Step 4 ("cables"): "loose-cable" has no shape in the model and no route. Both ends are marked, but no cable is drawn.'] },
@@ -73,6 +73,87 @@ describe('checkGuide on a sound guide', () => {
     (guide.bindings.lid as Record<string, unknown>)._seen = 'abc123';
     guide.bindings._note = 'not a name';
     expect(checkGuide(guide, kitParts())).toEqual([]);
+  });
+});
+
+describe('checkGuide: never a silently wrong picture after the CAD changed', () => {
+  it('refuses a guide written for another conversion even when every id is still found, in one sentence that says what to run', () => {
+    for (const builtFor of [{ sha256: 'an-older-conversion', parts: 14 }, { sha256: 'kit-sha', parts: 13 }]) {
+      const guide = { ...kitGuide(), builtFor };
+      const problems = checkGuide(guide, kitParts());
+      expect(problems).toEqual([{ code: 'BUILT_FOR_OTHER', level: 'fail', message: builtForOther('kit') }]);
+      expect(problems[0]?.message).toContain('npm run guide:rebind');
+      expect(guideResult(problems)).toBe('fail');
+    }
+  });
+
+  it('refuses a guide:rebind copy while it still marks anything for the author, and plays it once the note is gone', () => {
+    const settled = { ...kitGuide(), _rebind: { was: { sha256: 'old', parts: 12 }, at: '2026-11-18', steps: [], bindings: [] } };
+    expect(checkGuide(settled, kitParts())).toEqual([]);
+    expect(rebindMarks(undefined)).toMatchObject({ count: 0, consistent: true });
+    expect(rebindMarks(kitGuide())).toMatchObject({ count: 0, consistent: true, steps: [] });
+  });
+});
+
+describe('checkGuide: the marks guide:rebind leaves, wherever they are', () => {
+  type Loose = Record<string, unknown> & { steps: Record<string, unknown>[]; bindings: Record<string, Record<string, unknown>> };
+  /** The kit guide as guide:rebind --write gives it with "board" and step "fit-board" marked (and "lid" renamed, which is not a mark). */
+  const copy = (): Loose => {
+    const guide = JSON.parse(JSON.stringify(kitGuide())) as Loose;
+    guide._rebind = { was: { sha256: 'old', parts: 12 }, at: '2026-11-18', steps: ['fit-board'], bindings: ['board'] };
+    (guide.bindings.board as Record<string, unknown>)._rebind = { needs: 'author', why: 'kit#0/board#0 (BOARD) moved 5.0 mm', reasons: [{ kind: 'moved', name: 'BOARD', mm: 5 }] };
+    (guide.bindings.lid as Record<string, unknown>)._rebind = { renamed: { 'kit#0/lid#0': 'kit#0/lid#0' } };
+    (guide.steps[0] as Record<string, unknown>)._rebind = { needs: 'author', why: 'BOARD moved' };
+    return guide;
+  };
+  const OPEN = (n: number) => ({ code: 'REBIND_OPEN', level: 'fail', message: rebindOpen(n) });
+  const DAMAGED = { code: 'REBIND_DAMAGED', level: 'fail', message: rebindDamaged() };
+
+  it('a copy whose notes agree: refused while open, and its marks are read from the entries', () => {
+    const guide = copy();
+    expect(checkGuide(guide, kitParts())).toEqual([OPEN(2)]);
+    const marks = rebindMarks(guide);
+    expect(marks.consistent).toBe(true);
+    expect([...marks.bindings.keys()]).toEqual(['board']);
+    expect(marks.bindings.get('board')).toMatchObject({ needs: 'author', reasons: [{ kind: 'moved' }] });
+    expect(marks.steps).toEqual(['fit-board']);
+  });
+
+  it('the top-level note deleted, the marks kept: still refused, and said to be damaged', () => {
+    const guide = copy();
+    delete guide._rebind;
+    expect(checkGuide(guide, kitParts())).toEqual([OPEN(2), DAMAGED]);
+  });
+
+  it('the top-level "bindings" made a sentence: refused and damaged', () => {
+    const guide = copy();
+    (guide._rebind as Record<string, unknown>).bindings = 'board';
+    expect(checkGuide(guide, kitParts())).toEqual([OPEN(2), DAMAGED]);
+  });
+
+  it('a binding marked that the top-level note does not list: refused and damaged, never ignored', () => {
+    const guide = copy();
+    (guide.bindings.chip as Record<string, unknown>)._rebind = { needs: 'author', why: 'x', reasons: [{ kind: 'reshaped', name: 'CHIP' }] };
+    expect(checkGuide(guide, kitParts())).toEqual([OPEN(3), DAMAGED]);
+  });
+
+  it('only the step marks left: refused and damaged', () => {
+    const guide = copy();
+    delete guide._rebind;
+    delete guide.bindings.board?._rebind;
+    expect(checkGuide(guide, kitParts())).toEqual([OPEN(1), DAMAGED]);
+  });
+
+  it('a marked step that uses no marked binding, a mark that is not { needs: "author" }, or a top-level note that is not a note: damaged', () => {
+    const lonely = copy();
+    (lonely.steps[1] as Record<string, unknown>)._rebind = { needs: 'author', why: 'x' };
+    (lonely._rebind as { steps: string[] }).steps.push('fit-chip');
+    expect(checkGuide(lonely, kitParts())).toEqual([OPEN(3), DAMAGED]);
+    const nobody = copy();
+    (nobody.bindings.chip as Record<string, unknown>)._rebind = { needs: 'nobody' };
+    expect(checkGuide(nobody, kitParts())).toEqual([OPEN(2), DAMAGED]);
+    const sentence = { ...kitGuide(), _rebind: 'a note' };
+    expect(checkGuide(sentence, kitParts())).toEqual([DAMAGED]);
   });
 });
 

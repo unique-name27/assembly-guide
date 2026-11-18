@@ -70,6 +70,20 @@ export function focusNewGuide(failed: boolean): HTMLElement | null {
   return focusGuideTitle();
 }
 
+/**
+ * "Show why" beside "Steps switched off": opens "Guide check" in the panel and puts the keyboard on
+ * its heading (the line that opens and closes it). False when it is not drawn.
+ */
+export function focusGuideCheck(): boolean {
+  const section = document.querySelector<HTMLDetailsElement>('.panel .guide-check');
+  if (!section) return false;
+  section.open = true;
+  const heading = section.querySelector<HTMLElement>(':scope > summary');
+  if (!showing(heading)) return false;
+  heading.focus();
+  return document.activeElement === heading;
+}
+
 /** An element the keyboard should go to as soon as it has been drawn (it may not be on the page yet). */
 let wanted: string | null = null;
 

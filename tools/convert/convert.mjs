@@ -1,15 +1,30 @@
 // The command people run: STEP file in, guide bundle out.
 //
 //   node tools/convert/convert.mjs <step file> --id <guideId>
-//        [--out public/guides/<guideId>] [--max-seconds N] [--up +Z] [--front -Y] [--hints <file>]
+//        [--out <folder>] [--max-seconds N] [--up +Z] [--front -Y] [--hints <file>]
+//
+// WHERE IT WRITES. A guide this project publishes on purpose (its id is in package.json under
+// "pages" -> "guides", or its folder is already under public/guides) goes to public/guides/<id>.
+// Every other guide goes to guides-private/<id>, and --out under public/ is refused for it
+// (out_dir.mjs): a real model can not be put into the public website by leaving a word out.
 //
 // Steps: hash the STEP file, read it with the Python/OCCT reader into .cache/convert/<hash>/,
 // pack that into <out>/model.glb + parts.json + _report.json, print the report.
 // --up is +Z (the default) or +Y. --front defaults to -Y with Z up and to +Z with Y up, and must
 // not point along the up direction. --max-seconds limits the meshing time of one run (the time
-// it takes to open the file is not counted), and after that, separately, the time the blow-up
-// analysis may take (600 seconds when the option is not given). When the blow-up runs out of
-// time the guide is still written, with every part left in place, and the report says so.
+// it takes to open the file is not counted); the meshes made so far are kept, and the same command
+// run again carries on. The blow-up analysis cannot be carried on, so its own limit is 600 seconds,
+// or --max-seconds when that is larger (a small --max-seconds never cuts the blow-up short). When
+// the blow-up runs out of time the guide is still written, with every part left in place, and the
+// report says so.
+//
+// STOPPING AND CARRYING ON. A run may be stopped at any moment (--max-seconds, Ctrl+C, closing the
+// window, killing it): running the same command again carries on from the meshes already made,
+// and the guide it writes is byte for byte the one a run that was never stopped writes.
+// tools/convert/resume_check.mjs proves that on any STEP file. Nothing half-written ever looks
+// finished: meshes and bundle files are written under a .tmp name and swapped in whole, and a run
+// stopped in the middle of swapping the three bundle files in leaves _writing.json, which every
+// tool that reads a bundle refuses, until the next conversion writes the guide again.
 //
 // THE HINTS FILE (optional) says what cannot always be worked out from the shapes: which parts
 // are the base that everything else is taken off, and which parts move as one piece.
@@ -32,16 +47,18 @@
 // show counts as failed. A later run that does not fail removes that file and says so.
 // Every part in the bundle also gets its blow-up data (which way it leaves, in which layer, how
 // far it travels); explode.mjs explains how that is worked out.
-// Nothing is ever deleted outside the cache folder and those four files in the output folder.
+// Nothing is ever deleted outside the cache folder and those four files in the output folder
+// (and their half-written .tmp copies and _writing.json).
 
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { createReadStream, existsSync } from 'node:fs';
+import { createReadStream, existsSync, readFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from './cli_args.mjs';
 import { hintsLine, loadHints } from './hints.mjs';
-import { checkOptions, outcomeLines, pack, packTimeLine, withDefaults } from './pack.mjs';
+import { chooseOut } from './out_dir.mjs';
+import { blowUpSeconds, checkOptions, notFinishedLine, outcomeLines, pack, packTimeLine, readProgress, withDefaults } from './pack.mjs';
 import { formatReport } from './report.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -49,7 +66,8 @@ const ROOT = resolve(HERE, '..', '..');
 const PYTHON = join(ROOT, '.venv', 'Scripts', 'python.exe');
 const READER = join(HERE, 'read_ocp.py');
 const USAGE = [
-  'Usage: node tools/convert/convert.mjs <step file> --id <guideId> [--out public/guides/<guideId>] [--max-seconds N] [--up +Z] [--front -Y] [--hints <file>]',
+  'Usage: node tools/convert/convert.mjs <step file> --id <guideId> [--out <folder>] [--max-seconds N] [--up +Z] [--front -Y] [--hints <file>]',
+  '  --out <folder>  where the guide is written. Left out: guides-private/<guideId>, or public/guides/<guideId> for a guide this project publishes.',
   '  --hints <file>  a JSON file naming the base and the parts that move as one piece:',
   '                  { "base": ["<part or group id>", ...], "units": ["<group id>", ["<part id>", "<part id>", ...], ...] }',
   '                  Without it, <step file stem>.hints.json beside the STEP file is used when it exists.',
@@ -93,7 +111,15 @@ async function main() {
     console.error(`The Python environment is missing (${PYTHON}). Set it up as described in the project plan, then run this again.`);
     return 2;
   }
-  const outDir = resolve(options.out ?? join(ROOT, 'public', 'guides', settings.id));
+  let outDir;
+  let outNote;
+  try {
+    const published = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')).pages?.guides ?? [];
+    ({ dir: outDir, note: outNote } = chooseOut({ root: ROOT, id: settings.id, out: options.out, stepFile, published, exists: existsSync }));
+  } catch (error) {
+    console.error(error.message);
+    return 2;
+  }
   let hinted;
   try {
     hinted = loadHints({ option: options.hints, stepFile });
@@ -107,6 +133,7 @@ async function main() {
   console.log(`Converting ${relative(ROOT, stepFile) || stepFile}`);
   console.log(`  cache:  ${relative(ROOT, cacheDir)}`);
   console.log(`  output: ${relative(ROOT, outDir) || outDir}`);
+  if (outNote) console.log(`  ${outNote}`);
   console.log(`  ${hintsLine(hinted, stepFile)}`);
 
   const readerArgs = [READER, stepFile, cacheDir];
@@ -119,7 +146,7 @@ async function main() {
     return 1;
   }
   if (reader.status === 3) {
-    console.log('Not finished: the time limit ran out while reading the file. Nothing was written to the output folder.');
+    console.log(notFinishedLine(readProgress(cacheDir), maxSeconds));
     console.log('Run the same command again; it carries on from where it stopped.');
     return 3;
   }
@@ -138,7 +165,7 @@ async function main() {
     ...settings,
     hints: hinted.hints,
     hintsFile: hinted.path,
-    ...(maxSeconds === undefined ? {} : { maxSeconds: Number(maxSeconds) }),
+    maxSeconds: blowUpSeconds(maxSeconds === undefined ? undefined : Number(maxSeconds)),
   });
   for (const line of formatReport(result.report)) console.log(line);
   console.log(`Reading time: ${readSeconds.toFixed(1)}s including starting Python (the reader's "time:" line above splits the rest)`);

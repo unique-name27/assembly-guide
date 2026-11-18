@@ -27,7 +27,7 @@ import { DebugPanel } from './DebugPanel';
 import { closeDialog, DialogHost, showDialog } from './Dialogs';
 import { ExplodeBar } from './ExplodeBar';
 import { FindDialog } from './FindDialog';
-import { clearSelection, focusGuideTitle, focusNewGuide, giveWantedFocus, GUIDE_TITLE_ID, SHEET_TOGGLE_ID } from './focus';
+import { clearSelection, focusGuideCheck, focusGuideTitle, focusNewGuide, giveWantedFocus, GUIDE_TITLE_ID, SHEET_TOGGLE_ID } from './focus';
 import { freeArea } from './freeArea';
 import { furnitureRects, furnitureVersion, lastingRects, useFurniture } from './furniture';
 import { GuideCheck } from './GuideCheck';
@@ -39,6 +39,7 @@ import { KEYS_ID, MoreDialog } from './MoreDialog';
 import { PartDetails } from './PartDetails';
 import { PartList, SEARCH_ID } from './PartList';
 import { PictureMarks } from './PictureMarks';
+import { PrivateNote } from './PrivateNote';
 import { SelectionMarker } from './SelectionMarker';
 import { fitDetailsCard, placeCard } from './cardFit';
 import { BUILD_ID, BuildButton, StartDialog } from './StartCard';
@@ -60,6 +61,19 @@ const MORE_OPEN_ID = 'more-open';
 const SETTLE_MS = 600;
 /** With the parts sheet pulled up, the 3D view keeps at least this many pixels above the stack, or the strip and the dock step aside. */
 const SHEET_BAND_MIN = 96;
+
+/**
+ * "Show why" beside "Steps switched off": opens "Guide check" and puts the keyboard on its heading.
+ * On a narrow screen the parts sheet is pulled up first, and the keyboard follows once it is drawn.
+ */
+function showGuideCheck(): void {
+  if (narrow.peek() && !sheetOpen.peek()) {
+    sheetOpen.value = true;
+    requestAnimationFrame(() => requestAnimationFrame(() => focusGuideCheck()));
+    return;
+  }
+  focusGuideCheck();
+}
 
 /**
  * The keys that work anywhere on the page. "/" jumps to the search box and Escape clears the
@@ -506,10 +520,17 @@ export function App({ engine, player = null, debug = false }: { engine: Engine |
               {title}
             </h1>
             <p>{count}</p>
+            {ready && <PrivateNote />}
             {ready && stepsOff && (
-              <p class="steps-off" id="steps-off">
-                <span aria-hidden="true">! </span>Steps switched off. Guide check, under the parts list, says why.
-              </p>
+              <div class="steps-off-row">
+                <p class="steps-off" id="steps-off">
+                  <span aria-hidden="true">! </span>Steps switched off. Guide check, under the parts list, says why.
+                </p>
+                {/* The way there by keyboard: Guide check comes after every row of the parts list. */}
+                <button type="button" class="quiet" id="steps-off-why" onClick={showGuideCheck}>
+                  Show why
+                </button>
+              </div>
             )}
           </div>
           {ready && player && <BuildButton player={player} />}

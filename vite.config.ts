@@ -1,6 +1,7 @@
 import preact from '@preact/preset-vite';
 import type { Plugin } from 'vite';
 import { defineConfig } from 'vitest/config';
+import { privateGuides } from './tools/private-guides.mjs';
 
 /**
  * What the page may talk to, written into index.html in the dev server and in every build.
@@ -44,9 +45,15 @@ function privatePage(): Plugin {
 }
 
 // Relative base so the built site works from any sub-path (GitHub Pages, a file share, a CDN folder).
+// privateGuides() runs in the dev server only: it opens a guide kept on this computer (see
+// tools/private-guides.mjs), and a build never runs it.
 export default defineConfig({
   base: './',
-  plugins: [preact(), privatePage()],
+  plugins: [preact(), privatePage(), privateGuides()],
+  // A second lock beside the plugin's own (tools/private-guides.mjs): Vite itself never hands out
+  // a file from the private folder or the converter's work folder. Setting "deny" replaces Vite's
+  // own list, so that list is repeated first.
+  server: { fs: { deny: ['.env', '.env.*', '*.{crt,pem,key,p12,pfx,cer,der}', '.npmrc', '.yarnrc.yml', '**/.git/**', '**/guides-private/**', '**/.cache/**'] } },
   build: { target: 'es2022', chunkSizeWarningLimit: 1200 },
   test: {
     include: ['src/**/*.test.ts', 'tools/**/*.test.mjs'],

@@ -21,3 +21,4 @@ export interface PlaceOptions {
 
 export function placeGuide(file: string, options: PlaceOptions): PlaceResult;
 export function stamp(now?: Date): string;
+export function whichModel(guide: unknown, parts: unknown): string[];

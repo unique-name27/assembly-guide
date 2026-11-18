@@ -5,7 +5,7 @@
  */
 import { signal } from '@preact/signals';
 import { useState } from 'preact/hooks';
-import type { Writer } from '../../author/controller';
+import { cardOfQuestion, targetOf, type Writer } from '../../author/controller';
 import { readChosenFile } from '../../author/readFile';
 import { showDialog } from '../Dialogs';
 import { guideTitle } from '../labels';
@@ -92,6 +92,26 @@ export function PasteControl({ writer }: { writer: Writer }) {
     </div>
   );
 }
+
+/**
+ * Where the keyboard goes once "Open a draft file, or a finished guide file" has read a file. Opened:
+ * the heading of the first thing that needs the author on the card now in sight (as "Next thing
+ * that needs you" would), else the card's own heading. Not opened: the message that says why.
+ */
+function afterOpen(writer: Writer, opened: boolean): void {
+  if (!opened) {
+    if (writer.startNote.peek()?.under === 'open') focusOn(OPEN_NOTE_ID);
+    return;
+  }
+  const now = writer.draft.peek();
+  const open = writer.questions.peek();
+  const card = writer.card.peek();
+  const first = now ? open.find((question) => cardOfQuestion(now, question) === card) : undefined;
+  if (now && first) focusOn(targetOf(now, open, first).focusId, 'card-title', true);
+  else focusOn('card-title', 'write-title');
+}
+
+const OPEN_NOTE_ID = 'write-open-note';
 
 export function StartScreen({ writer }: { writer: Writer }) {
   const model = writer.model.value;
@@ -196,7 +216,7 @@ export function StartScreen({ writer }: { writer: Writer }) {
           type="file"
           id="write-open-draft"
           accept=".json,application/json"
-          aria-describedby={note?.under === 'open' ? 'write-open-note' : undefined}
+          aria-describedby={note?.under === 'open' ? OPEN_NOTE_ID : undefined}
           onChange={(event) => {
             const input = event.currentTarget;
             const file = input.files?.[0];
@@ -212,22 +232,24 @@ export function StartScreen({ writer }: { writer: Writer }) {
                 }
                 return writer.openFile(value);
               })
+              .then((opened) => afterOpen(writer, opened))
               .finally(() => {
                 input.value = '';
               });
           }}
         />
         {note?.under === 'open' && (
-          <p class="w-note" id="write-open-note" role="alert">
+          // (It takes the keyboard after a file was refused: see afterOpen.)
+          <p class="w-note" id={OPEN_NOTE_ID} role="alert" tabIndex={-1}>
             {note.message}
           </p>
         )}
         {note?.under === 'open' && note.clash && (
           <div class="w-row">
-            <Btn id="write-open-replace" onPress={() => void writer.openFile(note.clash?.value, 'replace')}>
+            <Btn id="write-open-replace" onPress={() => void writer.openFile(note.clash?.value, 'replace').then((opened) => afterOpen(writer, opened))}>
               Replace the one here
             </Btn>
-            <Btn id="write-open-both" onPress={() => void writer.openFile(note.clash?.value, 'both')}>
+            <Btn id="write-open-both" onPress={() => void writer.openFile(note.clash?.value, 'both').then((opened) => afterOpen(writer, opened))}>
               Keep both
             </Btn>
           </div>

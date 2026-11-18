@@ -4,6 +4,19 @@
  * needed by code that must not (src/guide reads guide.json with them).
  */
 
+/**
+ * The answer header the dev server puts on the files of a guide kept on this computer only (its
+ * plugin, tools/private-guides.mjs, says the same two words; a test keeps them equal). A built site
+ * never sends it. The page then says, in words, that the guide is private.
+ */
+export const PRIVATE_HEADER = 'X-Assembly-Guide-Private';
+export const PRIVATE_VALUE = 'this-computer';
+
+/** True when an answer came with the private header. */
+export function isPrivateAnswer(headers: { get(name: string): string | null }): boolean {
+  return headers.get(PRIVATE_HEADER) === PRIVATE_VALUE;
+}
+
 /** The address of one file of a guide: guides/<guideId>/<file> under the site's base address. */
 export function guideUrl(guideId: string, file: string): string {
   return `${import.meta.env.BASE_URL}guides/${encodeURIComponent(guideId)}/${file}`;

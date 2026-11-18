@@ -43,6 +43,64 @@ export interface GuideNotes {
   };
 }
 
+/**
+ * Written by `npm run guide:rebind -- ... --write` (tools/rebind.mjs) when the CAD changed: at the top
+ * level, on each binding, and on each step it could not prove unchanged. The one note the guide
+ * check reads (check.ts, rebindMarks), wherever it is: while the top-level note or any binding or
+ * step carries a mark, the check fails (REBIND_OPEN) and the walkthrough is not shown. The notes must
+ * agree with each other: the bindings marked { needs: 'author' } are exactly the top-level
+ * "bindings", the steps marked so are exactly its "steps", and every marked step uses a marked
+ * binding (or names one that is not in the guide). Notes that do not agree (one deleted or changed by
+ * hand) also fail the check (REBIND_DAMAGED), and "Write the steps" refuses to open the file.
+ * "Write the steps" opens an agreed copy with the marked rows open again, each worded from its mark's
+ * `reasons`, and never writes these notes back.
+ */
+export interface RebindNotes {
+  /** Top level: the conversion the guide was written for before, and what still needs the author. */
+  _rebind?: { was: { sha256: string; parts: number }; at: string; steps: string[]; bindings: string[] };
+}
+/**
+ * One thing guide:rebind found about a marked binding, as data. `name` is the part's name in the CAD
+ * file (any characters). The kinds, and the fields each one has:
+ *   'moved'       { name, mm }        the part is in another place, mm away
+ *   'turned'      { name }            the same place, but it now comes out of the model in another direction
+ *   'reshaped'    { name }            changed shape, same place
+ *   'changed'     { name }            changed shape and moved
+ *   'relabelled'  { name, field, from, to }  the same part id, but its CAD name ('name') or part number ('pn') changed
+ *   'gone'        { name }            the part is not in the new model
+ *   'twins'       { name, n }         gone under that name, and n parts of the same shape are now in its place
+ *   'reordered'   {}                  same-named parts changed order in the file, so the name may point at another one
+ *   'swapped'     {}                  two parts of the same shape with names of their own changed places
+ *   'count'       { now, bound, host } the model now has `now` of these holding `host`; the guide had `bound`
+ *   'more'        { n }               a group gained n parts
+ *   'regrouped'   {}                  the group is gone and its parts are elsewhere in the CAD file
+ *   'missing'     {}                  (no old model given) the part is not in the new model
+ *   'unknown'     {}                  the entry names something that was not in the old model either
+ *   'notCompared' {}                  (no old model given) still found, but could not be compared
+ * "Write the steps" says each in plain words (fromGuide.ts, plainWhy). A kind it does not know, a field
+ * missing or of the wrong type, or a field not listed here, and a mark with no `reasons`, give one
+ * general sentence; `why` is never read.
+ */
+export interface RebindReason {
+  kind: 'moved' | 'turned' | 'reshaped' | 'changed' | 'relabelled' | 'gone' | 'twins' | 'reordered' | 'swapped' | 'count' | 'more' | 'regrouped' | 'missing' | 'unknown' | 'notCompared';
+  name?: string;
+  mm?: number;
+  now?: number;
+  bound?: number;
+  host?: string;
+  n?: number;
+  field?: 'name' | 'pn';
+  from?: string;
+  to?: string;
+}
+export interface RebindMark {
+  /**
+   * On a binding: 'author', the reasons in the tool's words (`why`, for people reading the file) and as data (`reasons`); or the
+   * ids renamed with the same shape and place, which is not a mark. On a step: 'author' and `why` only.
+   */
+  _rebind?: { needs: 'author'; why: string; reasons?: RebindReason[] } | { renamed: Record<string, string> };
+}
+
 /** On each binding. */
 export interface BindingNotes {
   _source?: {

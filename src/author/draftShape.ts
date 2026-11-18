@@ -99,7 +99,7 @@ function isUse(value: unknown): boolean {
   if (value.as !== 'parts') return false;
   const piece = (each: unknown): boolean => isText(each) || isTexts(each);
   const seen = (each: unknown): boolean => isObj(each) && textOrNull(each.cad) && textOrNull(each.pn) && isText(each.class) && isNumber(each.parts);
-  return isText(value.kind) && listOf(piece)(value.pieces) && oneOf('cad-name', 'pn', 'alias', 'name', 'author')(value.how) && maybe(value.score, isNumber) && oneOf('all', 'holds', 'author')(value.which) && isFlag(value.offered) && listOf(seen)(value.seen);
+  return isText(value.kind) && listOf(piece)(value.pieces) && oneOf('cad-name', 'pn', 'alias', 'name', 'author')(value.how) && maybe(value.score, isNumber) && oneOf('all', 'holds', 'author')(value.which) && isFlag(value.offered) && listOf(seen)(value.seen) && maybe(value.where, isText);
 }
 
 function isRow(value: unknown): boolean {
@@ -112,7 +112,8 @@ function isRow(value: unknown): boolean {
   if (value.cable !== null && !(isObj(value.cable) && end(value.cable.from) && end(value.cable.to))) return false;
   const carry = value.carry;
   if (carry !== undefined && !(isObj(carry) && maybe(carry.binding, isObj) && maybe(carry.item, isObj))) return false;
-  return isTexts(value.edited) && maybe(value.splitOf, isText);
+  const again = (each: unknown): boolean => isObj(each) && textOrNull(each.was) && isText(each.why) && isFlag(each.gone);
+  return isTexts(value.edited) && maybe(value.splitOf, isText) && maybe(value.again, again);
 }
 
 function isStep(value: unknown): boolean {

@@ -130,6 +130,9 @@ export const BLOWN_WHOLE_LIMIT = 1.35;
 export const BLOWN_BOX_TOLERANCE_MM = 0.01;
 /** A fastener counts as hovering over a part when it stops at most this far beyond it: twice its own longest side plus this. */
 export const HOVER_EXTRA_MM = 10;
+/** A fastener and its host, assembled, have boxes that meet: within this much of each other, millimetres. */
+export const HOST_TOUCH_MM = 0.5;
+const grown = (box, by) => [box[0].map((v) => v - by), box[1].map((v) => v + by)];
 
 const overlap = (a, b, eps = BLOWN_BOX_TOLERANCE_MM) => [0, 1, 2].every((k) => a[0][k] < b[1][k] - eps && b[0][k] < a[1][k] - eps);
 const moved = (box, axis, dist) => [box[0].map((v, k) => v + axis[k] * dist), box[1].map((v, k) => v + axis[k] * dist)];
@@ -253,7 +256,8 @@ const few = (list, n = 5) => `${list.slice(0, n).join(', ')}${list.length > n ? 
  * is not a whole group, by the id of its largest part.
  *
  * A fastener may name a host: the part it rides with. The host is another part, one that moves,
- * and the fastener never leaves later than it. The fastener's own travel less the host's is the
+ * whose assembled box meets the fastener's (within HOST_TOUCH_MM), and the fastener never leaves
+ * later than it. The fastener's own travel less the host's is the
  * move that takes it clear of its hole: no more than a hover (twice its longest side plus
  * HOVER_EXTRA_MM) and, when `geometries` is given, at least its own length, along the axis the
  * fastener is round about, head first. Only fasteners carry the key at all.
@@ -342,6 +346,8 @@ export function explodeChecks(file, geometries = null) {
     else if (!other) hostProblems.push(`${part.id} names a host that is not a part of this model: ${host}`);
     else if (other.explode.layer === 0) hostProblems.push(`${part.id} names a part of the base as its host; the base does not move, so there is nothing to ride with`);
     else if (part.explode.unit !== null) hostProblems.push(`${part.id} is part of a rigid unit and names a host as well`);
+    // Assembled, a fastener sits in a hole of the part it holds down: the two boxes meet.
+    else if (!overlap(grown(part.bbox, HOST_TOUCH_MM), other.bbox)) hostProblems.push(`${part.id} does not touch its host ${host}: assembled, their boxes are apart`);
     else if (part.explode.layer > other.explode.layer) hostProblems.push(`${part.id} (layer ${part.explode.layer}) leaves later than its host ${host} (layer ${other.explode.layer})`);
     else {
       const clear = part.explode.axis.map((c, k) => c * part.explode.dist - other.explode.axis[k] * other.explode.dist);

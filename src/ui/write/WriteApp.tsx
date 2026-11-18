@@ -15,6 +15,7 @@ import { DeleteDraftDialog } from './DeleteDraftDialog';
 import { FinishDialog } from './FinishDialog';
 import { FoundScreen } from './FoundScreen';
 import { OutlineDialog } from './OutlineDialog';
+import { PrivateNote } from '../PrivateNote';
 import { ReviewPanel } from './ReviewPanel';
 import { StartScreen } from './StartScreen';
 import { TodoDialog } from './TodoDialog';
@@ -98,6 +99,7 @@ export function WritePanel({ writer, side, low }: { writer: Writer; side: boolea
       data-low={low ? 'true' : 'false'}
       data-sub={screen === 'review' ? writer.sub.value.kind : 'none'}
     >
+      <PrivateNote />
       {screen === 'start' && <StartScreen writer={writer} />}
       {screen === 'found' && <FoundScreen writer={writer} />}
       {screen === 'review' && <ReviewPanel writer={writer} side={side} low={low} />}

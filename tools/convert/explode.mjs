@@ -90,7 +90,7 @@
 //    A cable that leaves in the same layer as a part lying over it (a cable that runs under the
 //    board it is plugged into) RIDES with that part: the two are set down together and travel
 //    exactly the same distance, so the cable never rises through the part and stays plugged in.
-//    A COVER (a thin part that leaves along up and roofs over most of the model, like a lid)
+//    A COVER (a thin part, not a circuit board, that leaves along up and roofs over most of the model, like a lid)
 //    gets extra air below it: tan(EXPLODE.coverView) times the shorter side of its outline, so
 //    that someone looking down at that angle from beside the model sees under it all the way
 //    across. That air is cut back in steps (EXPLODE.coverAirScales), down to the plain gap,
@@ -122,6 +122,13 @@
 //  - A cable that lies over one part and under another that leave in its own layer with
 //    different travels rides with the one above it; the one below may then pass through it.
 //  - A cover is judged by its box: a lid with deep side walls is not thin and gets no extra air.
+//    A circuit board (class pcb) is never taken for a cover, however large and flat.
+//  - A cable that runs under a board AND plugs into it rides with the board only when the two
+//    leave in the same layer. When the board is screwed down it waits a layer for its screws, the
+//    cable does not wait for it, and the cable goes up through the board (knownLimits.test.mjs).
+//  - A part whose sideways way out is judged with fasteners left out (screws come off first) can
+//    leave before a screw that is still in its path, when that screw could not get out past the
+//    part itself: the spike's mirrored bracket and screw-3 (knownLimits.test.mjs).
 //  - The sideways shift past a lip is judged with every other part still in place.
 //  - Time grows with the number of sample points times the number of parts whose box a ray
 //    passes; a file with thousands of parts will want a grid over the part boxes first.
@@ -1336,6 +1343,8 @@ export function explodeAnalysis({ parts: partEntries, groups, geometries, up = '
   const covers = [];
   for (const body of bodies) {
     if (body.kind !== 'part' || axisKey(body.axis) !== axisKey(upAxis)) continue;
+    // A circuit board is never a cover, however large and flat: a lid is sheet metal, plastic or the like.
+    if (body.parts.some((i) => partEntries[i].class === 'pcb')) continue;
     const [a, b] = outline(body.box);
     const shorter = Math.min(a, b);
     const tall = body.box[1][upK] - body.box[0][upK];

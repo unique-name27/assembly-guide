@@ -211,6 +211,8 @@ export function publishProblems(dir, allowedGuides) {
   for (const g of allowedGuides) {
     for (const f of ['model.glb', 'parts.json', '_report.json'])
       if (!existsSync(path.join(guidesDir, g, f))) problems.push(`The guide "${g}" is missing ${f}. Convert it first.`);
+    // (The mark a conversion leaves when it is stopped while swapping the bundle files in: see writeBundle in tools/convert/pack.mjs.)
+    if (existsSync(path.join(guidesDir, g, '_writing.json'))) problems.push(`The guide "${g}" is not complete: a conversion was stopped while it was writing the files. Convert it again.`);
     const reportPath = path.join(guidesDir, g, '_report.json');
     if (existsSync(reportPath) && JSON.parse(readFileSync(reportPath, 'utf8')).result === 'fail')
       problems.push(`The guide "${g}" failed its model check, so it cannot be published.`);

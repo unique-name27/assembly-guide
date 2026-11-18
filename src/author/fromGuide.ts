@@ -5,8 +5,9 @@
  *                    this tool has no control for is carried, so saving it again loses nothing.
  *   carryDecisions   the author's file was read again: decisions on rows that did not change are
  *                    kept, changed and new rows are open again.
- *   recheckModel     the model was converted again: rows whose parts are gone, or are no longer
- *                    the same kind of part, are open again. Nothing is ever pointed somewhere else.
+ *   recheckModel     the model was converted again: rows whose parts are gone, are no longer the
+ *                    same kind of part, or moved or changed, are open again (parts still found stay
+ *                    as the proposed match). Nothing is ever pointed somewhere else.
  */
 import type { Intake, IntakeLine } from '../ingest/intake';
 import { kindIndex, kindsOf, seenOf } from '../ingest/kinds';
@@ -16,6 +17,8 @@ import type { PartsFile } from '../schema/parts';
 import { DRAFT_KIND, DRAFT_VERSION, newDraft, type DraftFile, type DraftRow, type DraftStep, type DraftTorque } from './draft';
 import { matchRow, settle } from './settle';
 import { idsOf, makeView, piecesParts } from './view';
+import { whereOf } from './where';
+import { words } from './words';
 
 type Obj = Record<string, unknown>;
 const isObj = (value: unknown): value is Obj => typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -38,7 +41,7 @@ function remainder(value: Obj, handled: Readonly<Record<string, true | Readonly<
 
 const END = { on: true, label: true } as const;
 const ITEM = { use: true, qty: true, numbered: true, order: true, move: { from: true }, cable: { from: END, to: END } } as const;
-const STEP = { id: true, section: true, title: true, text: true, way: true, items: true, at: true, before: true, tools: true, torque: true, checks: true } as const;
+const STEP = { id: true, section: true, title: true, text: true, way: true, items: true, at: true, before: true, tools: true, torque: true, checks: true, _rebind: true } as const;
 
 /** A finished guide as a draft whose rows are all done. `buildGuide` on it gives the same guide back, key for key. */
 export function draftFromGuide(guide: GuideFile, parts: PartsFile, seed: { id: string; now: string }): DraftFile {
@@ -51,7 +54,7 @@ export function draftFromGuide(guide: GuideFile, parts: PartsFile, seed: { id: s
   for (const [key, binding] of Object.entries(guide.bindings)) {
     if (key.startsWith('_') || typeof binding !== 'object' || binding === null) continue;
     n += 1;
-    const carry = remainder(binding as unknown as Obj, { name: true, pn: true, found: true, pieces: true, noShape: true });
+    const carry = remainder(binding as unknown as Obj, { name: true, pn: true, found: true, pieces: true, noShape: true, _rebind: true });
     let use: NonNullable<DraftRow['use']>;
     let isCable = false;
     if ('pieces' in binding) {
@@ -159,7 +162,7 @@ export function draftFromGuide(guide: GuideFile, parts: PartsFile, seed: { id: s
     const carry = remainder(callout as unknown as Obj, { level: true, text: true });
     callouts[key] = { level: callout.level, text: callout.text, at: [], ...(carry ? { carry } : {}) };
   }
-  const top = remainder(guide as unknown as Obj, { v: true, id: true, title: true, builtFor: true, meta: { minutes: true, people: true, intro: true, tools: true }, callouts: true, bindings: true, base: true, unlisted: true, steps: true });
+  const top = remainder(guide as unknown as Obj, { v: true, id: true, title: true, builtFor: true, _rebind: true, meta: { minutes: true, people: true, intro: true, tools: true }, callouts: true, bindings: true, base: true, unlisted: true, steps: true });
 
   const draft: DraftFile = {
     kind: DRAFT_KIND,
@@ -404,6 +407,8 @@ export function carryDecisions(old: DraftFile, intake: Intake, parts: PartsFile)
       found: mine('found') ? before.found : row.found,
       want: before.want,
       use,
+      // (A row kept from before the model was converted again stays asked about.)
+      ...(before.again !== undefined ? { again: before.again } : {}),
       ...order,
       from: cable !== null ? null : row.from,
       cable,
@@ -641,12 +646,164 @@ export function carryDecisions(old: DraftFile, intake: Intake, parts: PartsFile)
  * The model was converted again. Every row whose parts are missing, or whose stored note of what
  * they were no longer describes what its ids find, is open again. Nothing is pointed anywhere else.
  */
-export function recheckModel(draft: DraftFile, parts: PartsFile): { draft: DraftFile; reopened: string[] } {
+/**
+ * True when every one of these parts is a fastener holding down the same part, and the model now
+ * has more fasteners of the same shape holding that part that no row is bound to (the lid has 18
+ * screws now, the row binds 16). Such a row cannot stay as it is: its count no longer matches.
+ */
+export function moreOnHost(parts: PartsFile, indices: readonly number[], bound: ReadonlySet<number>): boolean {
+  if (indices.length === 0) return false;
+  const mine = indices.map((index) => parts.parts[index]);
+  if (!mine.every((part) => part?.class === 'fastener')) return false;
+  const host = mine[0]?.explode?.host;
+  if (typeof host !== 'string' || !mine.every((part) => part?.explode?.host === host)) return false;
+  const shapes = new Set(mine.map((part) => part?.g));
+  return parts.parts.some((part, index) => !bound.has(index) && part.class === 'fastener' && part.explode?.host === host && shapes.has(part.g));
+}
+
+/**
+ * For a row of fasteners that all hold down the same part (see moreOnHost): how many of the same shape
+ * hold it in the model now, against the row's own count, in plain words. Null when the part they hold
+ * has no name in the CAD file, or the row is not such a row.
+ */
+function countOnHost(parts: PartsFile, indices: readonly number[]): string | null {
+  const mine = [...new Set(indices)].map((index) => parts.parts[index]);
+  const host = mine[0]?.explode?.host;
+  if (typeof host !== 'string' || !mine.every((part) => part?.class === 'fastener' && part.explode?.host === host)) return null;
+  const name = parts.parts.find((part) => part.id === host)?.name;
+  if (typeof name !== 'string' || name.trim() === '') return null;
+  const shapes = new Set(mine.map((part) => part?.g));
+  const now = parts.parts.filter((part) => part.class === 'fastener' && part.explode?.host === host && shapes.has(part.g)).length;
+  return words.again.count(now, name, mine.length);
+}
+
+/**
+ * One reason guide:rebind gives for a marked entry, as data (guideNotes.ts, RebindReason). Each kind
+ * has the fields it needs; any other field must be one of these, of its type.
+ */
+type Reason = { kind: string; name?: string; mm?: number; now?: number; bound?: number; host?: string; n?: number; field?: 'name' | 'pn'; from?: string; to?: string };
+type FieldType = 'text' | 'mm' | 'whole' | 'some' | 'field';
+const REASON_FIELDS: Readonly<Record<string, FieldType>> = { name: 'text', mm: 'mm', now: 'whole', bound: 'whole', host: 'text', n: 'some', field: 'field', from: 'text', to: 'text' };
+const REASON_NEEDS: Readonly<Record<string, readonly string[]>> = {
+  moved: ['name', 'mm'],
+  turned: ['name'],
+  reshaped: ['name'],
+  changed: ['name'],
+  relabelled: ['name', 'field', 'from', 'to'],
+  gone: ['name'],
+  twins: ['name', 'n'],
+  reordered: [],
+  swapped: [],
+  count: ['now', 'bound', 'host'],
+  more: ['n'],
+  regrouped: [],
+  missing: [],
+  unknown: [],
+  notCompared: [],
+};
+const fitsField = (value: unknown, type: FieldType): boolean =>
+  type === 'text'
+    ? typeof value === 'string' && value.trim() !== ''
+    : type === 'mm'
+      ? typeof value === 'number' && Number.isFinite(value) && value >= 0
+      : type === 'whole'
+        ? typeof value === 'number' && Number.isInteger(value) && value >= 0
+        : type === 'some'
+          ? typeof value === 'number' && Number.isInteger(value) && value >= 1
+          : value === 'name' || value === 'pn';
+
+/** The reason exactly as guide:rebind writes it, or null when it is not one of the known kinds with its fields. */
+function reasonOf(value: unknown): Reason | null {
+  if (!isObj(value) || typeof value.kind !== 'string' || !Object.hasOwn(REASON_NEEDS, value.kind)) return null;
+  for (const [key, each] of Object.entries(value)) {
+    if (key === 'kind') continue;
+    const type = Object.hasOwn(REASON_FIELDS, key) ? REASON_FIELDS[key] : undefined;
+    if (type === undefined || !fitsField(each, type)) return null;
+  }
+  if (!(REASON_NEEDS[value.kind] ?? []).every((key) => value[key] !== undefined)) return null;
+  return value as Reason;
+}
+
+/** "10.0", and "0.04" for less than a tenth of a millimetre. */
+const mmWords = (mm: number): string => (mm.toFixed(1) === '0.0' ? mm.toFixed(2) : mm.toFixed(1));
+
+/**
+ * What guide:rebind found about one marked entry (the `reasons` of its mark), as plain sentences, one
+ * per reason and none twice, and the CAD name of the part the first named reason is about. Nothing is
+ * read out of the note's sentence (`why`): when `reasons` is missing, or any reason is not exactly one
+ * of the known kinds with its fields, the one general sentence is given. `stillFound`: the row's parts
+ * are all in the model, so a reason that says the part is gone is not said (the row asks about the part
+ * that is there); a row left with no reason gets the general sentence.
+ */
+export function plainWhy(reasons: unknown, stillFound = false): { why: string; named: string | null } {
+  const general = { why: words.again.changed, named: null };
+  if (!Array.isArray(reasons) || reasons.length === 0) return general;
+  const read = reasons.map(reasonOf);
+  if (read.some((reason) => reason === null)) return general;
+  const out: string[] = [];
+  let named: string | null = null;
+  for (const reason of read as Reason[]) {
+    if (named === null && reason.name !== undefined) named = reason.name;
+    const said = sayReason(reason, stillFound);
+    if (said !== null && !out.includes(said)) out.push(said);
+  }
+  return { why: out.length > 0 ? out.join(' ') : words.again.changed, named };
+}
+
+/** One reason in plain words; null when it is not true of the model as it is (a part said to be gone that is still found). */
+function sayReason(reason: Reason, stillFound: boolean): string | null {
+  const again = words.again;
+  switch (reason.kind) {
+    case 'moved':
+      return again.moved(mmWords(reason.mm ?? 0));
+    case 'turned':
+      return again.turned;
+    case 'reshaped':
+      return again.reshaped;
+    case 'changed':
+      return again.reshapedMoved;
+    case 'relabelled':
+      return again.relabelled(reason.field ?? 'name', reason.from ?? '', reason.to ?? '');
+    case 'gone':
+    case 'missing':
+      return stillFound ? null : again.gone;
+    case 'twins':
+      return stillFound ? null : again.twins(reason.n ?? 1);
+    case 'reordered':
+      return again.reordered;
+    case 'swapped':
+      return again.swapped;
+    case 'count':
+      return again.count(reason.now ?? 0, reason.host ?? '', reason.bound ?? 0);
+    case 'more':
+      return again.more(reason.n ?? 1);
+    case 'regrouped':
+      return again.regrouped;
+    case 'unknown':
+      return again.unknown;
+    case 'notCompared':
+      return again.notCompared;
+    default:
+      return again.changed;
+  }
+}
+
+/**
+ * `force`: the bindings guide:rebind marked (their keys, each with its `_rebind` mark as written).
+ * Without it (a draft written for the earlier conversion), the rows are compared on what they kept of
+ * their parts: a row whose parts are all still found under the same ids, but are not where they were
+ * or now have more of the same holding the same part, keeps them as the proposed match and is asked
+ * again; a row none of whose parts is found says what it found before.
+ */
+export function recheckModel(draft: DraftFile, parts: PartsFile, force: ReadonlyMap<string, unknown> = new Map()): { draft: DraftFile; reopened: string[] } {
   const kinds = kindsOf(parts);
   const index = kindIndex(kinds);
   const ids = idsOf(parts);
   const reopened: string[] = [];
   const known = (kind: string): boolean => (kind.startsWith('g:') ? index.groups.some((group) => group.id === kind) : index.byId.has(kind));
+  // Every part some row is bound to, for the screw count below.
+  const bound = new Set<number>();
+  for (const row of draft.rows) if (row.use?.as === 'parts') for (const part of piecesParts(row.use.pieces, ids)) bound.add(part);
   let rows = draft.rows.map((row) => {
     const use = row.use;
     if (use?.as !== 'parts') return row;
@@ -654,16 +811,45 @@ export function recheckModel(draft: DraftFile, parts: PartsFile): { draft: Draft
       reopened.push(row.key);
       return { ...row, use: null, by: null, numbered: false, edited: row.edited.filter((field) => field !== 'use' && field !== 'which') };
     };
+    const resolves = (id: string): boolean => ids.partOfId.has(id) || (ids.partsOfGroup.get(id)?.length ?? 0) > 0;
+    const idsOfPieces = use.pieces.flatMap((piece) => (typeof piece === 'string' ? [piece] : piece));
+    const found = use.pieces.length > 0 && idsOfPieces.every(resolves);
+    const cadOfKind = (kindId: string): string | undefined => (kindId.startsWith('g:') ? index.groups.find((group) => group.id === kindId)?.cad : index.byId.get(kindId)?.cad) ?? undefined;
+    /** Kept as the proposed match, and open until the author says yes or chooses something else: never settled by the tool. */
+    const askAgain = (kept: DraftRow['use'], was: string | null, why: string): DraftRow => {
+      reopened.push(row.key);
+      return { ...row, use: kept, by: null, edited: row.edited.filter((field) => field !== 'use' && field !== 'which'), again: { was, why, gone: false } };
+    };
+    // Marked by guide:rebind, which compared the two conversions. A part that is still there is kept as the proposed match, and the
+    // row is open until the author says yes or chooses something else (never settled by the tool); a part that is gone is no match.
+    if (force.has(row.bindingKey)) {
+      const mark = force.get(row.bindingKey);
+      const { why, named } = plainWhy(isObj(mark) ? mark.reasons : undefined, found);
+      if (!found) return { ...open(), again: { was: named ?? use.seen[0]?.cad ?? row.pn, why, gone: true } };
+      return askAgain(use, named ?? cadOfKind(use.kind) ?? row.pn, why);
+    }
     if (use.pieces.length === 0) return known(use.kind) ? row : open();
-    const found = use.pieces.every((piece) => (typeof piece === 'string' ? [piece] : piece).every((id) => ids.partOfId.has(id) || (ids.partsOfGroup.get(id)?.length ?? 0) > 0));
-    if (!found) return open();
+    if (!found) {
+      // Not one of its parts is in the model any more: the row says what it found before. (Some of them still found: asked as any row whose parts changed.)
+      if (!idsOfPieces.some(resolves)) return { ...open(), again: { was: cadOfKind(use.kind) ?? use.seen[0]?.cad ?? row.pn, why: words.again.gone, gone: true } };
+      return open();
+    }
     const indices = piecesParts(use.pieces, ids);
+    // An id that now names another kind of part: not the part it found, so nothing is kept.
     if (JSON.stringify(seenOf(parts, indices)) !== JSON.stringify(use.seen)) return open();
-    if (known(use.kind)) return row;
     // The same parts under a kind that is named differently now (a shape key that moved): only the label is brought up to date.
     const first = indices[0];
-    const kind = first !== undefined ? kinds[index.ofPart[first] ?? -1] : undefined;
-    return kind ? { ...row, use: { ...use, kind: kind.id } } : open();
+    const kindNow = known(use.kind) ? use.kind : first !== undefined ? kinds[index.ofPart[first] ?? -1]?.id : undefined;
+    if (kindNow === undefined) return open();
+    // A part that kept its id but moved or changed shape, or an id that now names another of the same parts; or more of the same
+    // now hold the same part. The parts are still found: they stay the proposed match, and the author is asked again.
+    const whereNow = use.where !== undefined ? whereOf(parts, indices) : undefined;
+    const more = moreOnHost(parts, indices, bound);
+    if (whereNow !== use.where || more) {
+      const was = cadOfKind(kindNow) ?? use.seen[0]?.cad ?? row.pn;
+      return askAgain({ ...use, kind: kindNow, ...(whereNow !== undefined ? { where: whereNow } : {}) }, was, more ? (countOnHost(parts, indices) ?? words.again.changed) : words.again.changed);
+    }
+    return kindNow === use.kind ? row : { ...row, use: { ...use, kind: kindNow } };
   });
   let next: DraftFile = { ...draft, for: { guideId: parts.id, sha256: parts.source.sha256, parts: parts.parts.length }, rows };
   if (reopened.length > 0) {

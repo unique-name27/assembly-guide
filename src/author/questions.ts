@@ -103,6 +103,14 @@ export function countOf(row: DraftRow): number {
   return row.want ?? 1;
 }
 
+/**
+ * True while a row kept from before the model was converted again (a guide marked by guide:rebind) waits for the author: its old
+ * part is still in the model and is its proposed match, and the author has neither said yes nor chosen something else.
+ */
+export function askedAgain(row: DraftRow): boolean {
+  return row.again !== undefined && !row.again.gone && row.use?.as === 'parts' && !row.edited.includes('use') && !row.edited.includes('which');
+}
+
 /** The question a row has open, if any. One at a time: the next shows once this one is answered. */
 /**
  * What tells a part from others that have the same name in the CAD file: its part number when
@@ -124,6 +132,7 @@ export function rowQuestions(row: DraftRow, view: View): Question[] {
   const stepAt = view.stepOf.get(row.key);
   const step = stepAt !== undefined && stepAt >= 0 ? draft.steps[stepAt] : undefined;
   const ask = (code: string, message: string, answers: Answer[], about?: string): Question[] => [{ code, message, ...(step ? { step: step.id } : {}), row: row.key, ...(about !== undefined ? { about } : {}), answers }];
+  const askRow = ask;
   const label = row.name || row.pn || '';
   const noShape: Answer = row.want !== null ? { id: 'no-shape', label: A.noShape, tells: words.tells.noShape, action: { type: 'no-shape', row: row.key, qty: row.want, ...(view.lines.get(row.key)?.unit ? { unit: view.lines.get(row.key)?.unit?.value } : {}) } } : { id: 'no-shape', label: A.noShape, tells: words.tells.noShape, opens: 'field' };
   const out: Answer = { id: 'out', label: A.out, tells: words.tells.out, action: { type: 'out', row: row.key } };
@@ -147,9 +156,14 @@ export function rowQuestions(row: DraftRow, view: View): Question[] {
     const first = match.candidates[0];
     const firstKind = first ? view.index.byId.get(first.kind) : undefined;
     const reopened = draft.reopened?.includes(row.key) ?? false;
+    // The part a guide marked by guide:rebind found before, now gone from the model: every question of the row says what it was.
+    const gone = row.again?.gone === true ? row.again : undefined;
+    const goneWas = gone ? words.again.goneWas(gone.was) : '';
+    const ask = (code: string, message: string, answers: Answer[], about?: string): Question[] => askRow(code, gone && !message.includes(goneWas) ? `${goneWas} ${message}` : message, answers, about);
     if (first && match.band === 'sure') {
       // A row the tool was sure of and that has no part all the same: it lost its part when the model was converted again.
-      return ask('ROW_UNSURE', reopened ? words.rowAgain(label, cadOf(firstKind)) : words.rowUnsure(label, cadOf(firstKind), first.how === 'name' ? first.score : null), [{ id: 'yes', label: A.yesIs(cadOf(firstKind)), action: { type: 'yes', row: row.key } }, chooser(A.chooseAnother)]);
+      const message = gone ? words.rowGoneLike(gone.was, cadOf(firstKind)) : reopened ? words.rowAgain(label, cadOf(firstKind)) : words.rowUnsure(label, cadOf(firstKind), first.how === 'name' ? first.score : null);
+      return ask('ROW_UNSURE', message, [{ id: 'yes', label: A.yesIs(cadOf(firstKind)), action: { type: 'yes', row: row.key } }, chooser(A.chooseAnother)]);
     }
     switch (match.question) {
       case 'ROW_PN_NEAR': {
@@ -226,8 +240,20 @@ export function rowQuestions(row: DraftRow, view: View): Question[] {
         return ask('ROW_UNSURE', words.rowUnsure(label, cadOf(firstKind), first?.score ?? null), [{ id: 'yes', label: A.yesIs(cadOf(firstKind)), action: { type: 'yes', row: row.key } }, chooser(A.chooseAnother)]);
       }
       default:
-        return ask('ROW_NO_MATCH', words.rowNoMatch(label), [chooser(A.choose), noShape, out]);
+        return ask('ROW_NO_MATCH', gone ? words.rowGone(label, gone.was) : words.rowNoMatch(label), [chooser(A.choose), noShape, out]);
     }
+  }
+
+  // Kept from before the model was converted again: the same part, asked about with the reason guide:rebind gave.
+  if (askedAgain(row) && row.use.as === 'parts' && row.again) {
+    const use = row.use;
+    const kind = view.index.byId.get(use.kind);
+    const cad = use.kind.startsWith('g:') ? (view.index.groups.find((group) => group.id === use.kind)?.cad ?? 'a sub-assembly') : cadOf(kind);
+    return ask('ROW_AGAIN', words.rowAgainWhy(label, row.again.was ?? cad, row.again.why), [
+      { id: 'yes', label: A.yesStill, action: { type: 'yes', row: row.key } },
+      ...(kind && kind.pieces.length > 1 ? [{ id: 'which', label: A.chooseWhich, opens: 'which' as const }] : []),
+      chooser(A.chooseAnother),
+    ]);
   }
 
   // WHICH ones.
@@ -520,6 +546,17 @@ export function partsNotMentioned(draft: DraftFile, parts: PartsFile, kinds: rea
   return out;
 }
 
+/** Where the rows that need the author again are: the steps by number and title, and "what arrives fitted". */
+function reopenedPlaces(draft: DraftFile, keys: readonly string[]): string[] {
+  const open = new Set(keys);
+  const out: string[] = [];
+  if (draft.fitted.some((key) => open.has(key))) out.push('what arrives fitted');
+  draft.steps.forEach((step, i) => {
+    if (step.rows.some((key) => open.has(key))) out.push(`step ${i + 1} "${step.title}"`);
+  });
+  return out;
+}
+
 /** Every open question of a draft, in the order of the review. */
 export function openQuestions(draft: DraftFile, parts: PartsFile, kinds: readonly Kind[]): Question[] {
   const view = viewOf(draft, parts, kinds);
@@ -527,7 +564,7 @@ export function openQuestions(draft: DraftFile, parts: PartsFile, kinds: readonl
   const out: Question[] = [];
 
   const reopened = (draft.reopened ?? []).filter((key) => view.rows.get(key)?.by === null);
-  if (reopened.length > 0) out.push({ code: 'MODEL_CHANGED', message: words.modelChanged(reopened.length), answers: [{ id: 'first', label: A.showFirst, opens: 'row', target: reopened[0] ?? '' }] });
+  if (reopened.length > 0) out.push({ code: 'MODEL_CHANGED', message: words.modelChanged(reopened.length, reopenedPlaces(draft, reopened)), answers: [{ id: 'first', label: A.showFirst, opens: 'row', target: reopened[0] ?? '' }] });
 
   // What arrives fitted.
   const fitted = draft.fitted.map((key) => view.rows.get(key)).filter((row): row is DraftRow => row !== undefined && row.use?.as !== 'out');

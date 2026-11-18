@@ -6,7 +6,7 @@
 import { useState } from 'preact/hooks';
 import { rowsOfCard, type Writer } from '../../author/controller';
 import type { DraftRow } from '../../author/draft';
-import { aliasOffer, countOf, isCableRow, stepName, type Question } from '../../author/questions';
+import { aliasOffer, askedAgain, countOf, isCableRow, stepName, type Question } from '../../author/questions';
 import { certaintyWords, sourceWord, whyWords, words } from '../../author/words';
 import { groupsOf } from '../../ingest/clusters';
 import type { IntakeLine, Where } from '../../ingest/intake';
@@ -64,8 +64,8 @@ export function RowBlock({ writer, row, index, question, stepId }: { writer: Wri
       const hostRow = mine?.host !== null && mine?.host !== undefined ? view.taken.get(mine.host) : undefined;
       return hostRow !== undefined ? (view.rows.get(hostRow)?.name ?? null) : mine?.host !== null && mine?.host !== undefined ? (model.parts.parts[mine.host]?.name ?? null) : null;
     })() : null;
-    matched = `Matched to: ${cad}, ${taken === 0 ? `none chosen yet of the ${total}` : total === 1 ? 'the only one' : `${taken} of the ${total}`} in the model. Why: ${whyWords(use.how, use.which, use.score, host)}.${use.offered ? ' Offered by the tool, not yet confirmed.' : ''}`;
-  }
+    matched = `Matched to: ${cad}, ${taken === 0 ? `none chosen yet of the ${total}` : total === 1 ? 'the only one' : `${taken} of the ${total}`} in the model. Why: ${whyWords(use.how, use.which, use.score, host)}.${use.offered ? ' Offered by the tool, not yet confirmed.' : ''}${askedAgain(row) ? ` ${words.again.kept}` : ''}`;
+  } else if (row.again?.gone) matched = `${matched} ${words.again.goneWas(row.again.was)}`;
 
   const steps = draft.steps;
   const moveChoices = [...steps.map((step, at) => ({ value: step.id, label: `Step ${at + 1}: ${stepName(draft, at)}` })).filter((each) => each.value !== stepId), ...(stepId !== 'fitted' ? [{ value: 'fitted', label: 'Arrives fitted' }] : []), ...(stepId !== null && stepId !== 'fitted' ? [{ value: 'new-after', label: 'A new step after this one' }] : [])];

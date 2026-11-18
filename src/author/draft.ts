@@ -88,6 +88,12 @@ export type RowUse =
       /** The pieces are the tool's offer, not yet pressed. */
       offered: boolean;
       seen: { cad: string | null; pn: string | null; class: PartClass; parts: number }[];
+      /**
+       * Fingerprint of the bound parts' ids, shapes and places (where.ts), kept up to date by settle().
+       * Compared when the model was converted again: a part that moved, or an id that now names another
+       * part, opens the row again. Absent on drafts saved before it existed (then only `seen` is compared).
+       */
+      where?: string;
     }
   | { as: 'noShape'; qty: number; unit?: string }
   | { as: 'out' };
@@ -126,6 +132,14 @@ export interface DraftRow {
    * this row's place too, so the finished guide can say where each of them came from.
    */
   splitOf?: string;
+  /**
+   * Set when a guide marked by guide:rebind is opened and this row's entry needs the author: what it
+   * found before the model was converted again (a CAD name or a part number; null when not known),
+   * why it needs the author, in plain words, and whether that part is gone. A row whose part is still
+   * there keeps it as the proposed match and stays open (questions.ts, askedAgain) until the author
+   * says yes or chooses something else; a row whose part is gone has no part.
+   */
+  again?: { was: string | null; why: string; gone: boolean };
 }
 
 export interface DraftTorque {

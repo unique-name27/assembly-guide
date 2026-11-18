@@ -47,7 +47,7 @@ def chassis_tub():
         L.TUB_Y1,
         holes=[S.rect(px0, pz0, px1, pz1), S.rect(nx0, nz0, nx1, nz1)] + exhaust,
     )
-    holes = _down_holes(L.LID_SCREWS, top, t) + _down_holes(L.DRIVE_CAGE_SCREWS + L.FAN_CAGE_SCREWS, t, t)
+    holes = _down_holes(L.LID_SCREWS + L.LID_SCREWS_EXTRA, top, t) + _down_holes(L.DRIVE_CAGE_SCREWS + L.FAN_CAGE_SCREWS, t, t)
     return S.cut(S.fuse(channel, rear, what="tub"), *holes, what="tub holes")
 
 
@@ -55,7 +55,7 @@ def top_lid():
     """Flat lid with screw holes down both edges, exhaust slots at the rear and two finger holes."""
     slots = _grid(60, 700, 30, 6, 44, 14, 8, 4)
     fingers = [S.circle(190, 70, 10), S.circle(258, 70, 10)]
-    screws = [S.circle(x, y, L.HOLE_R) for x, y in L.LID_SCREWS]
+    screws = [S.circle(x, y, L.HOLE_R) for x, y in L.LID_SCREWS + L.LID_SCREWS_EXTRA]
     return S.prism("xy", S.rect(L.TUB_X0, L.TUB_Y0, L.TUB_X1, L.TUB_Y1), L.WALL_TOP, L.LID_TOP, holes=slots + fingers + screws)
 
 

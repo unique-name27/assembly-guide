@@ -37,7 +37,9 @@ describe.skipIf(!asked)('npm run guide:place: the checks of the file that was na
     const guide = JSON.parse(readFileSync(asked ?? '', 'utf8').replace(/^﻿/, '')) as unknown;
     const parts = JSON.parse(readFileSync(process.env.GUIDE_PLACE_PARTS ?? '', 'utf8')) as unknown;
     const problems = placeProblems(guide, parts);
-    for (const sentence of problems) console.error(`  ${sentence}`);
+    // The command line reads the sentences from this file and prints them alone, without the test runner's own lines.
+    if (process.env.GUIDE_PLACE_OUT) writeFileSync(process.env.GUIDE_PLACE_OUT, JSON.stringify(problems));
+    else for (const sentence of problems) console.error(`  ${sentence}`);
     expect(problems, `${problems.length} problem(s) must be put right before this guide can be placed`).toEqual([]);
   });
 });
@@ -122,7 +124,11 @@ describe.skipIf(!!asked)('placeGuide', () => {
     expect(result.ok).toBe(true);
     expect(result.placedAt).toBe(join(root, 'guides-private', 'secret', 'guide.json'));
     expect(existsSync(join(root, 'public', 'guides', 'secret'))).toBe(false);
-    expect(result.sentences[0]).toBe('The guide for "secret" is now guides-private/secret/guide.json (a private model: it is not part of the public site).');
+    expect(result.sentences).toEqual([
+      'The guide for "secret" is now guides-private/secret/guide.json (a private model: it is not part of the public site).',
+      // Never "to publish: npm run deploy": a private guide is never published, so that would not be true.
+      'It is never published. To look at it on this computer: npm run dev, then open http://localhost:8840/#/g/secret',
+    ]);
   });
 
   describe('what is refused, with nothing changed', () => {
@@ -156,6 +162,30 @@ describe.skipIf(!!asked)('placeGuide', () => {
       expect(result.sentences[result.sentences.length - 1]).toBe('Nothing was changed.');
       expect(result.sentences.slice(0, -1)).toEqual(placeProblems(broken, { ...standinModel().parts, id: 'demo' }));
       expect(result.sentences[0]).toContain('torqe');
+      expect(everything()).toEqual(before);
+    });
+
+    it('a binding to a part that is not in the model: the sentence, then whether the model changed since, then "Nothing was changed."', () => {
+      const broken = finished('demo');
+      const key = Object.keys(broken.bindings)[0] ?? '';
+      const binding = broken.bindings[key];
+      if (!binding || !('pieces' in binding)) throw new Error('the fixture has no binding with pieces');
+      broken.bindings[key] = { ...binding, pieces: ['standin-4u#0/no-such-part#0', ...binding.pieces.slice(1)] };
+      const brokenFile = write('missing-part.json', broken);
+      const olderFile = write('older.json', { ...broken, builtFor: { ...broken.builtFor, sha256: '0'.repeat(64) } });
+      const before = everything();
+      const same = place(brokenFile, true);
+      expect(same.ok).toBe(false);
+      expect(same.sentences[0]).toContain('standin-4u#0/no-such-part#0');
+      expect(same.sentences.slice(-2)).toEqual([
+        'These instructions were written for exactly this model (the same CAD file), so the model has not changed: the instructions themselves need putting right. Open them in "Write the steps", fix what is listed above, and save the finished guide again.',
+        'Nothing was changed.',
+      ]);
+      // Written for another conversion: refused before anything else is looked at, in one sentence that says what to run.
+      const older = place(olderFile, true).sentences;
+      expect(older).toHaveLength(2);
+      expect(older[0]).toMatch(/^These steps were written for another conversion of this model .*npm run guide:rebind -- <this guide\.json> --to/);
+      expect(older[1]).toBe('Nothing was changed.');
       expect(everything()).toEqual(before);
     });
 

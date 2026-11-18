@@ -96,7 +96,8 @@ export interface Bearing {
 
 export interface EngineEvents {
   progress: Progress;
-  loaded: { parts: PartsFile; report: ReportFile | null; reportState: ReportState };
+  /** privateHere: the guide is kept on this computer only (see bundleFiles.ts). */
+  loaded: { parts: PartsFile; report: ReportFile | null; reportState: ReportState; privateHere: boolean };
   select: { id: string | null };
   /** Where the selected part is after each drawn frame, so the page can ring it; null when nothing is selected. */
   marker: ScreenSpot | null;
@@ -3445,7 +3446,7 @@ export function createEngine(canvas: HTMLCanvasElement, options: EngineOptions =
       stage.wake();
       stage.renderNow();
       guide.loadMs = Math.round(performance.now() - startMs);
-      emit('loaded', { parts: bundle.parts, report: bundle.report, reportState: bundle.reportState });
+      emit('loaded', { parts: bundle.parts, report: bundle.report, reportState: bundle.reportState, privateHere: bundle.privateHere });
       beginAutoplay(autoplayWanted);
       emitExplode();
     } catch (error) {

@@ -62,9 +62,13 @@ function torqueCheckLines(check: { reading: { value: number; unit: Torque['unit'
   };
 }
 
+const rowNoMatch = (name: string): string => (name === '' ? 'Nothing in the model matches this row.' : `Nothing in the model matches "${name}".`);
+/** What a row found before the model was converted again, when that part is gone. `was` null: not known. */
+const goneWas = (was: string | null): string => (was !== null ? `It found ${was} before; that part is no longer in the model.` : 'The part it found before is no longer in the model.');
+
 export const words = {
   // ---- what a row is ----
-  rowNoMatch: (name: string) => (name === '' ? 'Nothing in the model matches this row.' : `Nothing in the model matches "${name}".`),
+  rowNoMatch,
   rowPnNotFound: (pn: string, byName: { cad: string; score: number } | null) => `Part number ${pn} is not in the model.${byName ? ` By name this could be ${byName.cad} (${pct(byName.score)} in 100).` : ''}`,
   rowUnsure: (name: string, cad: string, score: number | null) => (score === null ? `"${name}" looks like ${cad}. Is that right?` : `"${name}" looks like ${cad} (${pct(score)} in 100). Is that right?`),
   /** `apart`: what tells the two apart when they have one name in the CAD file (see apartByNumber and apartByPlace); left out when their names differ. */
@@ -76,6 +80,37 @@ export const words = {
   apartByNumber: (pn: string) => `part number ${pn}`,
   apartByPlace: (where: string, count: number) => `${count === 1 ? '' : 'the first: '}${where.charAt(0).toLowerCase() + where.slice(1)}`,
   rowAgain: (name: string, cad: string) => `"${name}" found ${cad} before the model was converted again. Is that still right?`,
+  /**
+   * A row of a guide marked by guide:rebind whose part is still in the model: the part is kept as the proposed match, and the
+   * author is asked. `why`: what changed, as a sentence of `again` below.
+   */
+  rowAgainWhy: (name: string, was: string | null, why: string) => `${name === '' ? 'This row' : `"${name}"`} found ${was ?? 'a part'} before the model was converted again. ${why} Is that still the right part?`,
+  /** The same row when the part it found is no longer in the model, and nothing else matches it. */
+  rowGone: (name: string, was: string | null) => `${rowNoMatch(name)} ${goneWas(was)}`,
+  /** The same row when the part it found is gone, and the model has a part the name or number fits. */
+  rowGoneLike: (was: string | null, cad: string) => `${goneWas(was)} The model ${was === cad ? `still has another part called ${cad}` : `has ${cad}`}. Is that the right part?`,
+  /** What changed about a row's part when the model was converted again, as guide:rebind found it, in plain words. */
+  again: {
+    goneWas,
+    /** On the row, beside the part it is matched to. */
+    kept: 'Kept from before the model was converted again, and not yet confirmed.',
+    moved: (mm: string) => `It moved ${mm} mm.`,
+    reshaped: 'It changed shape.',
+    reshapedMoved: 'It changed shape and moved.',
+    turned: 'It is in the same place, but now comes out of the model in another direction.',
+    /** The same part, whose name in the CAD file or part number is now another. */
+    relabelled: (field: 'name' | 'pn', from: string, to: string) => (field === 'pn' ? `Its part number changed from ${from} to ${to}.` : `Its name in the CAD file changed from ${from} to ${to}.`),
+    reordered: 'Parts with the same name changed order in the CAD file, so it may now point at another one of them.',
+    swapped: 'Two parts of the same shape changed places, so it may now point at the other one.',
+    gone: 'It is not in the new model.',
+    twins: (n: number) => `It is no longer in the model under that name, and ${n === 1 ? 'a part' : `${n} parts`} of the same shape ${n === 1 ? 'is' : 'are'} now in its place.`,
+    count: (now: number, host: string, mine: number) => `The model now has ${now} of these holding ${host}; this row has ${mine}.`,
+    more: (n: number) => `It now has ${n} more ${n === 1 ? 'part' : 'parts'}.`,
+    regrouped: 'Its parts are now in other places of the CAD file.',
+    unknown: 'It names a part that was not in the model it was written for either.',
+    notCompared: 'It could not be compared with the model it was written for.',
+    changed: 'Something about it changed: its shape, its place, or its order in the CAD file.',
+  },
   rowPnNear: (pn: string, modelPn: string, near: 'one-off' | 'look-alike' | 'ending', detail: { row?: string; model?: string; ending?: string; longer?: 'model' | 'file' }) => {
     const tail = ' It may be the same part with a typing slip, or another part.';
     if (near === 'look-alike' && detail.row && detail.model) return `Part number ${pn} is not in the model. ${modelPn} is, and differs only by ${charWords(detail.row)} where the model has ${charWords(detail.model)}.${tail}`;
@@ -141,7 +176,8 @@ export const words = {
   mentionedIn: (step: number) => `Step ${step}'s text mentions this`,
   guideNoTitle: () => 'The guide needs a name people will read, such as "4U GPU server".',
   guideNoSteps: () => 'The guide has no steps yet. Add a step, or move a part out of "arrives fitted".',
-  modelChanged: (n: number) => `The model was converted again since this draft was started. ${n} ${many(n, 'row', 'rows')} no longer ${many(n, 'finds', 'find')} the same parts and ${many(n, 'needs', 'need')} you again.`,
+  modelChanged: (n: number, places: readonly string[] = []) =>
+    `The model was converted again since this draft was started. ${n} ${many(n, 'row', 'rows')} no longer ${many(n, 'finds', 'find')} the same parts and ${many(n, 'needs', 'need')} you again${places.length > 0 ? `, in ${places.join(', ')}` : ''}. Every word you wrote is kept.`,
   totalDiffers: (sum: number, word: string, numbers: number, have: number, modelPn: string | null) =>
     `Your file lists ${sum} ${word}s under ${inWords(numbers)} part numbers. The model has ${have}${modelPn ? `, all ${modelPn}` : ''}.`,
   bomChild: (rows: readonly number[], built: string) => `${many(rows.length, 'Row', 'Rows')} ${rowsList(rows)} ${many(rows.length, 'is a part', 'are parts')} of ${built}, which comes ready built.`,
@@ -220,6 +256,8 @@ export const words = {
     noShape: 'It is not in the 3D model',
     out: 'Leave this row out',
     yesIs: (cad: string) => `Yes, it is ${cad}`,
+    /** The first answer of a row kept from before the model was converted again. */
+    yesStill: 'Yes, it is still the right part',
     useThisOne: 'Use this one',
     nearModel: "It is this part. Use the model's number",
     nearFile: 'It is this part. Keep my number',
@@ -450,6 +488,7 @@ export const words = {
   // ---- what the page says after an action ----
   say: {
     matched: (name: string, cad: string) => `"${name}" is matched to ${cad}.`,
+    keptAgain: (name: string, cad: string) => `"${name}" keeps ${cad}.`,
     matchedAlso: (n: number) => ` ${n} other ${many(n, 'row now matches', 'rows now match')} the same way.`,
     chose: (name: string, n: number) => `${n} ${many(n, 'part', 'parts')} chosen for "${name}".`,
     choseInOrder: (name: string, n: number) => `${n} ${many(n, 'part', 'parts')} chosen for "${name}", in order.`,

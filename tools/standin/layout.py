@@ -29,6 +29,8 @@ SCREW_HEAD_R, SCREW_HEAD_H = 2.8, 2.0
 SCREW_SHANK_R, SCREW_SHANK_L = 1.5, 4.0
 HOLE_R = 1.6
 LID_SCREWS = [(x, y) for x in (11.0, 437.0) for y in (60.0, 150.0, 250.0, 350.0, 450.0, 550.0, 650.0, 760.0)]
+# Lid screws that only revision B of the design has (build_standin.py --rev B). Empty in revision A.
+LID_SCREWS_EXTRA = []
 
 # ---------------------------------------------------------------- drive bay (front, centred)
 DRIVE_N = 8

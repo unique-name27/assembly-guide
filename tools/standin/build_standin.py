@@ -4,9 +4,33 @@ Outputs (fixtures/standin-4u/):
   standin-4u.step   named, coloured, nested XCAF assembly, deliberately messy like real CAD
   authored.json     ground truth the converter and viewer tests compare against
 
-Run:  .venv\\Scripts\\python.exe tools\\standin\\build_standin.py
+Run:  .venv\\Scripts\\python.exe tools\\standin\\build_standin.py      (or: npm run standin)
+
+REVISION B:  npm run standin -- --rev B [--out <file>.step]
+writes a second STEP file: the same server after a design revision, for rehearsing what happens to
+a guide when the CAD changes. It goes to guides-private/rehearsal-revb/standin-4u.revB.step unless
+--out says otherwise, with a copy of the hints file beside it, and is refused anywhere under
+fixtures/ or public/: revision A there is pinned by its hash and is never written by --rev B.
+No authored.json is written for it. Revision B differs from A in exactly these seven ways:
+  1. Rear wall: the opening the power supplies slide through is taller (up to z = 55 mm instead of
+     43 mm). The case keeps its name and place; its shape changes. (Revision A already has one wide
+     opening for all four power supplies; the wall is not solid there.)
+  2. A part is removed: the second GPU power cable (instance gpu-power-1). The guide binds it as
+     "gpu-power-cable-2" in the step "gpu-board".
+  3. A part is added: an asset label on top of the lid (product ASSET-LABEL, instance asset-label).
+  4. A part is renamed with its shape and place unchanged: the air shroud's instance name
+     "air-shroud" becomes "cpu-air-shroud", so its id changes. The guide binds it as "air-cover".
+  5. A part keeps its name and moves: the orientation tab sits 10 mm further right.
+  6. A repeated fastener changes its count: the lid has 18 screws instead of 16. The two new ones
+     (screw-40 and screw-41, at y = 705 mm on each lid flange) are placed after every other screw,
+     so no existing screw id changes.
+  7. Two siblings with the same name swap their order in the file: the first two memory modules,
+     which have no instance names, so their ids (...dimm-64gb#0 and #1) now point at each other.
 """
+import argparse
 import json
+import shutil
+import sys
 import time
 from collections import Counter
 from pathlib import Path
@@ -19,7 +43,10 @@ import parts_modules as modules
 import shapes as S
 from xcaf_asm import Assembly
 
-OUT = Path(__file__).resolve().parents[2] / "fixtures" / "standin-4u"
+ROOT = Path(__file__).resolve().parents[2]
+OUT = ROOT / "fixtures" / "standin-4u"
+REV_B_DEFAULT = ROOT / "guides-private" / "rehearsal-revb" / "standin-4u.revB.step"
+REV = "A"  # "B" after apply_revision_b(); every revision-B difference is behind a check of this
 STEP_PATH = OUT / "standin-4u.step"
 JSON_PATH = OUT / "authored.json"
 
@@ -101,11 +128,14 @@ def add_cpu_area(asm):
         asm.place(asm.root, cpu, (x, y, L.CPU_Z0), f"cpu-{i}")
         asm.place(asm.root, sink, (x, y, L.HEATSINK_Z0), f"heatsink-{i}")
     dimm = asm.part(boards.dimm(), N_DIMM, "#2a7a45")
-    for bank in range(2):
-        for i in range(L.DIMM_PER_BANK):
-            # Real exports often drop occurrence names on patterned parts: these 16 have none.
-            asm.place(asm.root, dimm, (L.dimm_centre_x(bank, i), L.DIMM_Y0, L.DIMM_Z0), None)
-    asm.place(asm.root, asm.part(modules.air_shroud(), N_SHROUD, "#26262b"), instance="air-shroud")
+    seats = [(L.dimm_centre_x(bank, i), L.DIMM_Y0, L.DIMM_Z0) for bank in range(2) for i in range(L.DIMM_PER_BANK)]
+    if REV == "B":  # change 7: the first two unnamed modules swap their order in the file
+        seats[0], seats[1] = seats[1], seats[0]
+    for seat in seats:
+        # Real exports often drop occurrence names on patterned parts: these 16 have none.
+        asm.place(asm.root, dimm, seat, None)
+    shroud = "cpu-air-shroud" if REV == "B" else "air-shroud"  # change 4: renamed, same shape and place
+    asm.place(asm.root, asm.part(modules.air_shroud(), N_SHROUD, "#26262b"), instance=shroud)
 
 
 def add_drive_bay(asm):
@@ -196,7 +226,8 @@ def add_shell_and_hardware(asm):
     asm.place(asm.root, asm.part(metal.bracket_nic_cradle(), N_BRACKET), instance="nic-cradle")
 
     asm.place(asm.root, asm.part(metal.unnamed_cable_guide(), None), instance=None)
-    asm.place(asm.root, asm.part(metal.orientation_tab(), N_TAB, "#e8731a"), instance="orientation-tab")
+    tab_at = (10.0, 0.0, 0.0) if REV == "B" else (0.0, 0.0, 0.0)  # change 5: same name, 10 mm further right
+    asm.place(asm.root, asm.part(metal.orientation_tab(), N_TAB, "#e8731a"), tab_at, "orientation-tab")
 
     standoff = asm.part(metal.standoff(), N_STANDOFF)
     for i, (x, y) in enumerate(L.STANDOFFS):
@@ -210,14 +241,44 @@ def add_shell_and_hardware(asm):
     )
     for i, seat in enumerate(seats):
         asm.place(asm.root, screw, seat, f"screw-{i:02d}")
+    # Change 6 (the list is empty in revision A): two more lid screws, numbered after all the others.
+    for i, (x, y) in enumerate(L.LID_SCREWS_EXTRA):
+        asm.place(asm.root, screw, (x, y, L.LID_TOP), f"screw-{len(seats) + i:02d}")
 
 
 def add_cables(asm):
     gpu_power = asm.part(cables.gpu_power_cable(), N_CABLE_GPU, "#17171a")
     for i, x in enumerate(L.GPU_POWER_X):
+        if REV == "B" and i == 1:  # change 2: the second GPU power cable is gone
+            continue
         asm.place(asm.root, gpu_power, (x, 0, 0), f"gpu-power-{i}")
     asm.place(asm.root, asm.part(cables.backplane_data_cable(), N_CABLE_DATA, "#4f8fcf"), instance="backplane-data")
     asm.place(asm.root, asm.part(cables.fan_harness(), N_CABLE_FAN, "#3b3b40"), instance="fan-harness")
+
+
+def add_revision_b_parts(asm):
+    """Change 3: a part revision A does not have. Added last, so nothing else moves in the file."""
+    if REV != "B":
+        return
+    label = S.box(194.0, 380.0, L.LID_TOP, 254.0, 410.0, L.LID_TOP + 0.5)
+    asm.place(asm.root, asm.part(label, "ASSET-LABEL", "#f2f2f2"), instance="asset-label")
+
+
+def apply_revision_b():
+    """The layout changes of revision B, made before any part is built."""
+    global REV
+    REV = "B"
+    px0, pz0, px1, _ = L.PSU_CUTOUT
+    L.PSU_CUTOUT = (px0, pz0, px1, 55.0)  # change 1: a taller opening for the power supplies
+    L.LID_SCREWS_EXTRA = [(11.0, 705.0), (437.0, 705.0)]  # change 6: 18 lid screws instead of 16
+
+
+def _inside(path, folder):
+    try:
+        path.resolve().relative_to(folder.resolve())
+        return True
+    except ValueError:
+        return False
 
 
 def tilted_groups(asm):
@@ -379,14 +440,44 @@ def authored_json(truth):
     return text.replace('"@LEAVES@"', "[\n" + rows + "\n  ]") + "\n"
 
 
+def options():
+    parser = argparse.ArgumentParser(description="Writes the stand-in server as a STEP file.")
+    parser.add_argument("--rev", choices=["A", "B"], default="A", help="A: the pinned stand-in (the default). B: the revised design.")
+    parser.add_argument("--out", help="Revision B only: the .step file to write.")
+    got = parser.parse_args()
+    if got.rev == "A" and got.out:
+        parser.error("--out is only for --rev B. Revision A is always written to fixtures/standin-4u.")
+    return got
+
+
 def main():
+    got = options()
     started = time.time()
-    OUT.mkdir(parents=True, exist_ok=True)
+    if got.rev == "B":
+        step_path = Path(got.out) if got.out else REV_B_DEFAULT
+        if step_path.suffix.lower() not in (".step", ".stp"):
+            sys.exit(f"Not written: --out must name a .step file, not {step_path}.")
+        for pinned in (ROOT / "fixtures", ROOT / "public"):
+            if _inside(step_path, pinned):
+                sys.exit(f"Not written: revision B never goes under {pinned}. Revision A there is pinned. Pick another --out.")
+        apply_revision_b()
+        step_path.parent.mkdir(parents=True, exist_ok=True)
+    else:
+        step_path = STEP_PATH
+        OUT.mkdir(parents=True, exist_ok=True)
     asm = Assembly("STANDIN-4U")
-    for add in (add_shell_and_hardware, add_mainboard, add_cpu_area, add_drive_bay, add_fan_wall, add_gpu_tray, add_power, add_cables, add_air_duct):
+    for add in (add_shell_and_hardware, add_mainboard, add_cpu_area, add_drive_bay, add_fan_wall, add_gpu_tray, add_power, add_cables, add_air_duct, add_revision_b_parts):
         add(asm)
     built = time.time()
-    asm.write_step(STEP_PATH)
+    asm.write_step(step_path)
+    if REV == "B":
+        # The mainboard unit keeps its ids in B, so the same hints apply; the converter finds them beside the file.
+        hints = step_path.with_name(step_path.stem + ".hints.json")
+        shutil.copyfile(OUT / "standin-4u.hints.json", hints)
+        print(f"wrote {step_path}  ({step_path.stat().st_size / 1e6:.2f} MB), revision B")
+        print(f"wrote {hints}")
+        print(f"build {built - started:.1f}s, write {time.time() - built:.1f}s")
+        return
     truth = authored_truth(asm)
     JSON_PATH.write_text(authored_json(truth), encoding="utf-8", newline="\n")
 

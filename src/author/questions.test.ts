@@ -411,12 +411,15 @@ describe('each failure of the checker is headed off by a question', () => {
   it('BINDING_ID_UNKNOWN: MODEL_CHANGED', () => {
     const draft = sheetDraft([[1, 'Fit the fans', 'FAN-0218L4', 'Fan', 6]]);
     const again: PartsFile = { ...parts, source: { ...parts.source, sha256: 'another' }, parts: parts.parts.map((part) => (part.inst === 'fan-3' ? { ...part, id: `${P}/fan-wall#0/blower-3#0` } : part)) };
-    // What the checker would say about the guide as it was.
-    expect(checkGuide(buildGuide(draft, parts, 'preview').guide, again).map((problem) => problem.code)).toContain('BINDING_ID_UNKNOWN');
+    // What the checker would say about the guide as it was: written for another conversion, so not played at all;
+    // and, were it written for this one, a part it names is missing.
+    expect(checkGuide(buildGuide(draft, parts, 'preview').guide, again).map((problem) => problem.code)).toEqual(['BUILT_FOR_OTHER']);
+    const sameConversion = { ...buildGuide(draft, parts, 'preview').guide, builtFor: { sha256: 'another', parts: again.parts.length } };
+    expect(checkGuide(sameConversion, again).map((problem) => problem.code)).toContain('BINDING_ID_UNKNOWN');
     const { draft: checked, reopened } = recheckModel(draft, again);
     expect(reopened).toEqual([typed(1)]);
     const questions = openQuestions(checked, again, kindsOf(again));
-    expect(questions[0]).toMatchObject({ code: 'MODEL_CHANGED', message: 'The model was converted again since this draft was started. 1 row no longer finds the same parts and needs you again.' });
+    expect(questions[0]).toMatchObject({ code: 'MODEL_CHANGED', message: 'The model was converted again since this draft was started. 1 row no longer finds the same parts and needs you again, in step 1 "Fit the fans". Every word you wrote is kept.' });
     expect(questions[0]?.answers).toEqual([{ id: 'first', label: 'Show me the first', opens: 'row', target: typed(1) }]);
     // The row is asked again, with what it found before; nothing was pointed anywhere else.
     expect(questions[1]).toMatchObject({ code: 'ROW_UNSURE', row: typed(1), message: '"Fan" found FAN-0218L4_FAN-MODULE before the model was converted again. Is that still right?' });
