@@ -274,9 +274,11 @@ describe('steps and the whole guide', () => {
     const question = coded(draft, 'STEP_TORQUE');
     expect(question?.message).toContain('0.5 to 0.7 Nm');
     expect(question?.message).toContain('range');
-    expect(labels(question)).toEqual(['Use this', 'Remove the torque']);
+    // (Sixth round, screens: the answer that writes no torque is called by what it does; in a spreadsheet the words stood in a cell. It was 'Remove the torque'.)
+    expect(labels(question)).toEqual(['Use this', 'No torque from this cell']);
+    expect(question?.answers[1]?.tells).toBe('The guide will show no torque from it.');
     expect(draft.steps[0]?.torque).toEqual([]);
-    // Typing one value answers it; so does "Remove the torque".
+    // Typing one value answers it; so does "No torque from this cell".
     const one = act(draft, { type: 'torque', step: draft.steps[0]?.id ?? '', index: 0, value: { value: 0.6, unit: 'Nm', row: null } });
     expect(coded(one, 'STEP_TORQUE')).toBeUndefined();
     expect(one.steps[0]?.torque).toMatchObject([{ value: 0.6, unit: 'Nm', row: null }]);

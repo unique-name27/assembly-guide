@@ -5,7 +5,7 @@
  * Two things make blocks: htmlToBlocks, from the simple HTML the Word reader gives, and
  * textToBlocks, from pasted text. The same document through either road gives the same blocks,
  * apart from what only Word carries (bold, paragraph styles) and what only typed text carries
- * (the number in front of a list entry).
+ * (the number in front of a list entry, and whether a short line stands straight under the line before it).
  */
 import { raiseDigits, wordTable } from './table';
 import { gridFromRows, type Grid } from './grid';
@@ -20,6 +20,8 @@ export type Block =
       n: number;
       /** Word only: the paragraph is in the style named Title. */
       title?: true;
+      /** Pasted text only: the line stands straight under the line before it, with no empty line between. */
+      under?: true;
     }
   | { kind: 'para'; text: string; bold: [number, number][]; style: 'warning' | 'caution' | 'note' | null; n: number }
   | {
@@ -384,7 +386,9 @@ export function textToBlocks(text: string): Block[] {
       calloutAt(plain, []) === null &&
       /\p{L}/u.test(plain) &&
       (MAY_BE_A_HEADING.has(firstWord) ? before && NUMBERED.test(nextFilled) : before || after);
-    if (heading) blocks.push({ kind: 'heading', level: blocks.length === 0 ? 1 : 2, text: plain, n: blocks.length + 1 });
+    // (A short line straight under another line, with no empty line between, is marked: under a step that gives a torque it is
+    // a line of that step, not the heading of the next one. The procedure reader decides.)
+    if (heading) blocks.push({ kind: 'heading', level: blocks.length === 0 ? 1 : 2, text: plain, n: blocks.length + 1, ...(before ? {} : { under: true as const }) });
     else blocks.push({ kind: 'para', text: plain, bold: [], style: null, n: blocks.length + 1 });
   }
   endTable();

@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildGuide } from './build';
 import { draftText, readDraftFile } from './draftFile';
-import { openQuestions } from './questions';
+import { openQuestions, STEP_TORQUE_CHECK } from './questions';
 import { sheetDraft, standinModel, textDraft } from './testkit';
 
 const { parts, kinds } = standinModel();
@@ -39,8 +39,12 @@ describe('a torque the reader did not fully understand never reaches the guide',
 
   it('the plain forms are written with nothing asked', () => {
     const draft = pasted('Close the lid. Tighten to 0.6 Nm.', 'Fit the fan. Tighten the 4 screws to 0.6 N·m (5.3 in-lb).', 'Fit the heatsinks (P/N SNK-P0088AP4). 0.9 Nm', 'Fit the tray. Torque: 0.8 Nm max');
-    expect(draft.steps.map((step) => step.torque.map((torque) => [torque.value, torque.unit, torque.note ?? null]))).toEqual([[[0.6, 'Nm', null]], [[0.6, 'Nm', null]], [[0.9, 'Nm', null]], [[0.8, 'Nm', 'max']]]);
-    expect(torqueQuestions(draft)).toEqual([]);
+    // (After the sixth round's check, decision 5: a value alone is read only behind an instruction that puts fasteners in. Step 3,
+    // "Fit the heatsinks (P/N SNK-P0088AP4). 0.9 Nm", was expected written as 0.9 N·m with nothing asked; it is asked about, kind B.)
+    expect(draft.steps.map((step) => step.torque.map((torque) => [torque.value, torque.unit, torque.note ?? null]))).toEqual([[[0.6, 'Nm', null]], [[0.6, 'Nm', null]], [], [[0.8, 'Nm', 'max']]]);
+    expect(torqueQuestions(draft).map((question) => [question.code, question.step === draft.steps[2]?.id, question.check?.other])).toEqual([[STEP_TORQUE_CHECK, true, 'Fit the heatsinks (P/N SNK-P0088AP4)']]);
+    const fitted = pasted('Fit the heatsinks with 4 nuts (P/N SNK-P0088AP4). 0.9 Nm');
+    expect([fitted.steps.map((step) => step.torque.map((torque) => [torque.value, torque.unit, torque.note ?? null])), torqueQuestions(fitted)]).toEqual([[[[0.9, 'Nm', null]]], []]);
   });
 });
 
@@ -50,11 +54,12 @@ describe('the unit a torque question may start on', () => {
     const asked = torqueQuestions(draft);
     expect(asked.map((question) => [question.message, question.unit])).toEqual([
       // (Fifth round, P4: each question shows the whole sentence, without its closing stop, never a stretch from inside it.)
-      ['"Tighten to 5-7 in-lb" gives a range. Type the one value to show, or remove the torque.', 'in-lb'],
+      ['"Tighten to 5-7 in-lb" gives a range. Type the one value to show, or choose no torque.', 'in-lb'],
       ['"Tighten to 0;6 Nm" could be read two ways, because of the ";" in the number. Type the value.', 'Nm'],
-      ['Your file says 0.6 N·m and 9 in-lb. Those are not the same: 0.6 N·m is 5.3 in-lb. Type the one value to show and choose its unit, or remove the torque.', null],
-      ['"Tighten to 0.6" could not be read as a torque. Type the value and its unit, or remove the torque.', null],
-      ['"Tighten to 6 kNm" is in a unit this tool cannot show. Type the value in N·m, cN·m, in-lb, ft-lb or kgf·cm, or remove the torque.', null],
+      // (Sixth round: pasted text is called "your text"; it was 'Your file says ...'.)
+      ['Your text says 0.6 N·m and 9 in-lb. Those are not the same: 0.6 N·m is 5.3 in-lb. Type the one value to show and choose its unit, or choose no torque.', null],
+      ['"Tighten to 0.6" could not be read as a torque. Type the value and its unit, or choose no torque.', null],
+      ['"Tighten to 6 kNm" is in a unit this tool cannot show. Type the value in N·m, cN·m, in-lb, ft-lb or kgf·cm, or choose no torque.', null],
     ]);
   });
 
@@ -73,7 +78,7 @@ describe('the unit a torque question may start on', () => {
 
   it('"Torque min | Torque max" is one question for the row, with the unit of the unit column', () => {
     const draft = sheetDraft([[1, 'Fit the screws', 'MS-0304-ZN', 'Screw M3 x 4 mm', 9, '', '0.6', '0.8', 'Nm']], ['Step', 'Instruction', 'Part number', 'Part name', 'Quantity', 'Name in the CAD file', 'Torque min', 'Torque max', 'Unit']);
-    expect(torqueQuestions(draft).map((question) => [question.message, question.unit])).toEqual([['"min 0.6 Nm, max 0.8 Nm" is a range. Type the one value to show, or remove the torque.', 'Nm']]);
+    expect(torqueQuestions(draft).map((question) => [question.message, question.unit])).toEqual([['"min 0.6 Nm, max 0.8 Nm" is a range. Type the one value to show, or choose no torque.', 'Nm']]);
     expect(draft.steps[0]?.torque).toEqual([]);
   });
 

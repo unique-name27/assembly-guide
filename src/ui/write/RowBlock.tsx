@@ -7,7 +7,7 @@ import { useState } from 'preact/hooks';
 import { rowsOfCard, type Writer } from '../../author/controller';
 import type { DraftRow } from '../../author/draft';
 import { aliasOffer, countOf, isCableRow, stepName, type Question } from '../../author/questions';
-import { certaintyWords, whyWords } from '../../author/words';
+import { certaintyWords, sourceWord, whyWords, words } from '../../author/words';
 import { groupsOf } from '../../ingest/clusters';
 import type { IntakeLine, Where } from '../../ingest/intake';
 import { Ask } from './Ask';
@@ -91,7 +91,7 @@ export function RowBlock({ writer, row, index, question, stepId }: { writer: Wri
       <p class="w-from">
         {line ? (
           <>
-            From your file: {line.at.place}: <q>{ownWords(line)}</q>
+            {words.heading.from(sourceWord(draft?.intake))}: {line.at.place}: <q>{ownWords(line)}</q>
           </>
         ) : (
           'Added by you: not from your file.'
@@ -158,7 +158,7 @@ export function RowBlock({ writer, row, index, question, stepId }: { writer: Wri
           </Btn>
           {line && row.edited.length > 0 && use?.as !== 'out' && (
             <Btn id={`${p}-put-back`} onPress={() => act({ type: 'put-back', row: row.key })}>
-              Put back what the file said
+              {words.putBack(sourceWord(draft?.intake))}
             </Btn>
           )}
           <Field id={`${p}-name`} label="Name people will read" value={typed} onInput={setName} hint={kind?.cad ? `In the CAD file it is called ${kind.cad}.` : null} />

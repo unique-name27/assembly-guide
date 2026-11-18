@@ -62,6 +62,13 @@ export interface StartNote {
   clash?: { value: unknown; savedAt: string };
 }
 
+/**
+ * The notes of a reader that are plain facts about the file: they ask nothing and nothing is wrong ("2 rows give no torque
+ * (a dash or n/a)."). They are drawn and listed as that, apart from what is worth checking: on "What we found" with the
+ * plain edge, in "To do" under a heading of their own, and on the last card, where "To do" leads to them.
+ */
+export const PLAIN_FACTS: readonly string[] = ['NO_TORQUE_ROWS'];
+
 /** An item the author answered on the card that is on show: its buttons stay in place until the card is left. */
 export interface Settled {
   /** The row key, the step id, or 'guide'. */
@@ -70,6 +77,11 @@ export interface Settled {
   pressed: string;
   /** What the page said the press did, where the item shows that under its buttons (a torque that was typed: its value and unit). */
   said?: string;
+  /**
+   * The same press in the past, for the line of an answer that a newer answer on the card now stands under: what this answer
+   * added ("Step 12: 0.5 N·m (4.4 lbf·in) max was added."), not what the step held at that moment.
+   */
+  was?: string;
 }
 
 export interface WriterDeps {
@@ -1034,7 +1046,12 @@ export function createWriter(deps: WriterDeps) {
       const torqueStep = action.type === 'torque' && action.value !== null ? action.step : torqueAsked;
       const stepAt = torqueStep !== undefined ? out.draft.steps.findIndex((step) => step.id === torqueStep) : -1;
       const rowName = (key: string): string => out.draft.rows.find((row) => row.key === key)?.name ?? '';
-      const done = stepAt >= 0 ? words.say.torquesNow(stepAt + 1, torquesShown(out.draft.steps[stepAt]?.torque ?? [], rowName)) : out.say;
+      const held = stepAt >= 0 ? (out.draft.steps[stepAt]?.torque ?? []) : [];
+      const heldShown = torquesShown(held, rowName);
+      const done = stepAt >= 0 ? words.say.torquesNow(stepAt + 1, heldShown) : out.say;
+      // (What this one answer added, for its line once a newer answer stands under it: the torque it wrote, or none.)
+      const addedAt = action.type === 'torque' && action.value !== null ? Math.min(action.index, held.length - 1) : -1;
+      const was = stepAt >= 0 ? words.say.torqueWas(stepAt + 1, addedAt >= 0 ? (heldShown[addedAt] ?? null) : null) : undefined;
       pushUndo(now, done);
       apply(out.draft);
       const open = questions.peek();
@@ -1047,7 +1064,7 @@ export function createWriter(deps: WriterDeps) {
         // among them: each keeps its own line of what was said back.)
         const key = qKey(answering.question);
         const others = settled.peek().filter((each) => (answering.question.row !== undefined || each.question.row !== undefined ? each.about !== about : qKey(each.question) !== key));
-        settled.value = [...others, { about, question: answering.question, pressed: answering.answer, ...(done !== out.say ? { said: done } : {}) }];
+        settled.value = [...others, { about, question: answering.question, pressed: answering.answer, ...(done !== out.say ? { said: done, ...(was !== undefined ? { was } : {}) } : {}) }];
       }
       if (pending && !open.some((question) => qKey(question) === pending?.key)) {
         keyPath.push({ code: pending.code, keys: keyCount - pending.from });

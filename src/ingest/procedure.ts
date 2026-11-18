@@ -20,9 +20,9 @@ import {
   ADVERBS, CABLE_WORDS, CHECK_WORDS, DETERMINERS, FASTENER_WORDS, FITTING_VERBS, MEASURE_UNITS, NON_PART_NOUNS, NUMBER_WORDS, ORDER_WORDS, PHRASE_ENDS, PLACE_WORDS, PRONOUNS, TOOL_NOUNS,
   TOOLS_HEADINGS, VERB_PARTICLES,
 } from './lexicon';
-import { NOTE_WORDS, qtyRefused, torqueCheck, torqueRefused, torqueUnitOf } from './noteWords';
+import { NOTE_WORDS, qtyRefused, torqueCheck, torqueMayNot, torqueRefused, torqueUnitOf } from './noteWords';
 import { readStepSheet } from './stepSheet';
-import { calloutAt, goesOnFromAbove, judgeStep, namesTorqueUnit, parseTorqueSentence, readPiece, sentences, shownOf, TORQUE_CHECK, type PieceKind, type StepPiece } from './values';
+import { calloutAt, goesOnFromAbove, instructionWord, judgeStep, namesTorqueUnit, torqueLabelIn, parseTorqueSentence, readPiece, sentences, shownOf, TORQUE_CHECK, type PieceKind, type StepPiece } from './values';
 
 /** Part numbers the reader may meet: the model's, and those of the document's own parts table. Keys only (letters and digits, upper case). */
 export interface Vocabulary {
@@ -643,12 +643,16 @@ export function findMeta(text: string): { field: 'minutes' | 'people'; value: nu
   return null;
 }
 
-/** True when a text reads as English: enough of its words are among the commonest English ones. Short texts pass. */
+/**
+ * True when a text reads as English: enough of its words are among the commonest English ones. Short texts pass. So does a
+ * procedure in short style that leaves the small words out ("Fit fan tray. Secure 4x M3 screws. Tighten 0.6 Nm."): one word in
+ * ten of it is a verb of an instruction or a fastener noun that the torque reader knows.
+ */
 export function looksEnglish(text: string): boolean {
   const words = text.toLowerCase().match(/[\p{L}']+/gu) ?? [];
   if (words.length < 40) return true;
   const common = new Set(['the', 'and', 'to', 'of', 'in', 'a', 'is', 'on', 'it', 'with', 'for', 'into', 'until', 'each', 'all', 'not', 'do', 'from', 'both', 'its']);
-  return words.filter((word) => common.has(word)).length >= words.length * 0.08;
+  return words.filter((word) => common.has(word)).length >= words.length * 0.08 || words.filter((word) => instructionWord(word)).length >= words.length * 0.1;
 }
 
 // ---- the reader ----
@@ -680,6 +684,11 @@ interface StepBuild {
    * `at` gives the place of some characters of the piece, and `row` is the fastener its own sentence names.
    */
   pieces: { read: StepPiece; at: (from?: number, to?: number) => Where; row: RowBuild | null }[];
+  /**
+   * In a text that is not read as English: the sentences and lines of the step that name a torque unit. Nothing is read from
+   * them, and the step is asked about once, with them ("could not be read").
+   */
+  unread: { text: string; at: Where }[];
   orderSentence: Said<string> | null;
   firstBlock: number;
 }
@@ -725,6 +734,8 @@ export function readProcedure(blocks: readonly Block[], file: Intake['file'], op
   /** The document's own parts table: item number to its row. */
   const listed = new Map<string, { pn?: string; name?: string }>();
 
+  /** Where the words stood, for the sentences that say so: text that was pasted, a Word document, or another file. */
+  const source: 'file' | 'text' | 'document' = file.type === 'text' ? 'text' : file.type === 'docx' ? 'document' : 'file';
   const allText = blocks.map((block) => (block.kind === 'table' ? '' : block.text)).join(' ');
   const english = looksEnglish(allText);
   if (!english) notes.push({ code: 'NOT_ENGLISH', level: 'info', message: NOTE_WORDS.notEnglish() });
@@ -943,6 +954,11 @@ export function readProcedure(blocks: readonly Block[], file: Intake['file'], op
   /** A line of a step that is not read for torques: a warning, a caution, a note or a check. It is one of the pieces the torques of the step are judged from. */
   const addLine = (build: StepBuild, kind: PieceKind, text: string, where: Where): void => {
     if (english) build.pieces.push({ read: readPiece(text, kind), at: () => where, row: null });
+    else if (namesTorqueUnit(text)) build.unread.push({ text, at: where });
+  };
+  /** In a text that is not read as English: the sentences of a stretch that name a torque unit are kept for the one question of their step. */
+  const keepUnread = (build: StepBuild, block: Block & { text: string }, from: number, to: number): void => {
+    for (const sub of sentences(block.text.slice(from, to), true)) if (namesTorqueUnit(sub.text)) build.unread.push({ text: sub.text, at: whereOf(block, from + sub.from, from + sub.to) });
   };
 
   const readStretch = (build: StepBuild, block: Block & { text: string; bold?: [number, number][] }, skip: number, isFirst: boolean): void => {
@@ -1006,6 +1022,7 @@ export function readProcedure(blocks: readonly Block[], file: Intake['file'], op
           build.step.details.push({ value: part.text, at: whereOf(block, absFrom, absTo), rule: sub ? 'step.sub' : 'step.details' });
         }
         if (english) readSentence(build, block, absFrom, absTo);
+        else keepUnread(build, block, absFrom, absTo);
       }
     }
   };
@@ -1075,11 +1092,32 @@ export function readProcedure(blocks: readonly Block[], file: Intake['file'], op
     for (const ask of verdict.asks) {
       const piece = build.pieces[ask.piece];
       if (!piece) continue;
-      if (ask.kind === 'A') notes.push({ code: ask.code, level: 'check', message: torqueRefused(ask.code, ask.seen, ask.part), ...torqueUnitOf(ask.seen), at: piece.at(), step: build.step.key });
-      else {
-        const check = { reading: ask.reading, sentence: ask.sentence, other: ask.other };
+      if (ask.kind === 'A') {
+        // (A sentence that may not be about tightening at all is marked, and no unit is chosen from it: the safe answer comes first.)
+        const more = ask.mayNotBeTorque ? { unit: null, mayNotBeTorque: true as const } : torqueUnitOf(ask.seen);
+        // (Its sentence then says what the author must decide, whether the guide shows a torque from it, not "type the value".)
+        notes.push({ code: ask.code, level: 'check', message: ask.mayNotBeTorque ? torqueMayNot(ask.seen) : torqueRefused(ask.code, ask.seen, ask.part, source), ...more, at: piece.at(), step: build.step.key });
+      } else {
+        const check = { reading: ask.reading, sentence: ask.sentence, other: ask.other, ...(ask.self ? { self: true as const } : {}) };
         const line = lineFor(piece);
         notes.push({ code: TORQUE_CHECK, level: 'check', message: torqueCheck(check), unit: ask.reading.unit, check: { ...check, rule: ask.read.rule }, at: piece.at(ask.read.from, ask.read.to), step: build.step.key, ...(line !== null ? { line } : {}) });
+      }
+    }
+    // A text that is not read as English: nothing was picked out of its sentences, but a torque is never passed over. A step whose
+    // text names a torque unit is asked about once, with the sentences that name it ("could not be read": the author types the value).
+    const firstUnread = build.unread[0];
+    if (firstUnread) {
+      const seen = build.unread.map((each) => each.text.trim()).join(' ').replace(/[.!]+$/, '');
+      notes.push({ code: 'TORQUE_UNREADABLE', level: 'check', message: torqueRefused('TORQUE_UNREADABLE', seen, seen, source), ...torqueUnitOf(seen), at: firstUnread.at, step: build.step.key });
+    }
+    // (Seventh round) A step that holds a torque label ("Torque", "Screws M3, M4: 0.6") or a torque unit, and gave no torque and
+    // no question: asked about once (kind A), so that a torque is never lost unsaid.
+    if (!firstUnread && verdict.torques.length === 0 && verdict.asks.length === 0) {
+      const holding = build.pieces.filter((piece) => torqueLabelIn(piece.read.text) || namesTorqueUnit(piece.read.text));
+      const first = holding[0];
+      if (first) {
+        const seen = holding.map((piece) => piece.read.text.trim()).join(' ').replace(/[.!]+$/, '');
+        notes.push({ code: 'TORQUE_UNREADABLE', level: 'check', message: torqueRefused('TORQUE_UNREADABLE', seen, seen, source), ...torqueUnitOf(seen), at: first.at(), step: build.step.key });
       }
     }
     for (const note of notes) if (note.step === build.step.key && note.code.startsWith('TORQUE_') && !note.line && onlyFastener) note.line = keyOf.get(onlyFastener) ?? note.line;
@@ -1098,7 +1136,7 @@ export function readProcedure(blocks: readonly Block[], file: Intake['file'], op
     const placed: 'first' | 'between' = builds.length === 0 ? 'first' : 'between';
     for (const callout of pendingCallouts) step.callouts.push({ ...callout, value: { ...callout.value, placed } });
     pendingCallouts = [];
-    const build: StepBuild = { step, rows: [], pieces: [], orderSentence: null, firstBlock: block.n };
+    const build: StepBuild = { step, rows: [], pieces: [], unread: [], orderSentence: null, firstBlock: block.n };
     // (A warning that stands before the step is one of its lines, unless it stood straight under the step before: then it was a line of that one.)
     for (const callout of step.callouts) if (!judgedAbove.has(callout.at)) addLine(build, 'note', callout.value.text, callout.at);
     builds.push(build);
@@ -1129,7 +1167,7 @@ export function readProcedure(blocks: readonly Block[], file: Intake['file'], op
    * `texts` are its sentences, or the rows of a table.
    */
   const outsideSteps = (texts: readonly string[], at: Where): void => {
-    if (!english) return;
+    // (Also in a text that is not read as English: that a text names a torque unit does not depend on its language.)
     const naming = texts.map((each) => shownOf(each)).filter((each) => namesTorqueUnit(each));
     if (naming.length > 0) notes.push({ code: 'TEXT_NAMES_TORQUE', level: 'check', message: NOTE_WORDS.textNamesTorque(naming.join(' ')), at });
   };
@@ -1149,7 +1187,7 @@ export function readProcedure(blocks: readonly Block[], file: Intake['file'], op
           if (pendingSection && !step.section) step.section = pendingSection;
           pendingSection = null;
           intake.steps.push(step);
-          builds.push({ step, rows: [], pieces: [], orderSentence: null, firstBlock: block.n });
+          builds.push({ step, rows: [], pieces: [], unread: [], orderSentence: null, firstBlock: block.n });
         }
         intake.lines.push(...sub.lines);
         notes.push(...sub.notes.filter((note) => note.code !== 'COLUMN_UNUSED'));
@@ -1205,6 +1243,13 @@ export function readProcedure(blocks: readonly Block[], file: Intake['file'], op
       }
       sawHeading = true;
       if (TOOLS_HEADINGS.includes(block.text.toLowerCase().replace(/[:\s]+$/, ''))) return;
+      // (N5) A short line straight under a step, with no empty line between, is a line of that step when the step gives a torque:
+      // it is read as one more sentence of it, and judged with the others ("Maximum value", "Plus a quarter turn", "Steel version
+      // 0.8" under "Tighten the screws to 0.6 Nm." make that torque a question). It is never taken for the heading of the next step.
+      if (block.under && current && english && current.pieces.some((piece) => piece.read.sayings.length > 0)) {
+        readStretch(current, { kind: 'para', text: block.text, bold: [], style: null, n: block.n }, 0, false);
+        return;
+      }
       // A heading is not read for facts. One that holds a torque or a torque unit, under a step, is read as one more sentence of
       // that step, by the same rules: it may be the end of a line that broke inside a torque ("Tighten to 0.6", then "Nm"), or a
       // short line that says the torque ("Max 0.8 Nm"). With no step above it, it is text outside the steps that names a torque.
@@ -1216,8 +1261,12 @@ export function readProcedure(blocks: readonly Block[], file: Intake['file'], op
         const read = readPiece(block.text, 'sentence', before);
         // (So is a short line that is no heading of its own: one that says only a doubt or a limit, "TBC", "Max", or that does not
         // begin with a capital letter, "(max)", "and a further 90°". It goes on from the line above it.)
-        if (namesTorqueUnit(block.text) || read.refused.length > 0 || goesOnFromAbove(block.text)) step.pieces.push({ read, at: (x, y) => (x === undefined || y === undefined ? where : whereOf(block, x, y)), row: null });
-      } else if (!current) outsideSteps([block.text], whereOf(block));
+        // (And a torque label line, "Torque", under the step: its value may stand behind an empty line, and is then asked about.)
+        if (namesTorqueUnit(block.text) || read.refused.length > 0 || goesOnFromAbove(block.text) || torqueLabelIn(block.text)) step.pieces.push({ read, at: (x, y) => (x === undefined || y === undefined ? where : whereOf(block, x, y)), row: null });
+      } else if (current) {
+        // (Not read as English: a heading under a step that names a torque unit is one of the lines its step is asked about.)
+        if (namesTorqueUnit(block.text)) current.unread.push({ text: block.text, at: whereOf(block) });
+      } else outsideSteps([block.text], whereOf(block));
       if (current) closeStep(current);
       current = null;
       pendingSection = { value: block.text, at: whereOf(block), rule: 'step.section' };

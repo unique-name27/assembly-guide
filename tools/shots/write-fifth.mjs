@@ -54,7 +54,7 @@ import { join } from 'node:path';
 // ---------------------------------------------------------------------------------------------
 // Helpers installed in the page beside the others (window.__setup, window.__walkUi, window.__writeKit).
 // ---------------------------------------------------------------------------------------------
-const fifthKit = async () => {
+export const fifthKit = async () => {
   if (window.__f5) return window.__f5;
   const t = await window.__setup();
   const u = await window.__walkUi();
@@ -96,6 +96,22 @@ const fifthKit = async () => {
     if (!block || heading.tagName !== 'H3') return null;
     const ask = block.querySelector('.w-ask');
     return { heading, block, ask, sentence: ask?.querySelector('.w-sentence') ?? null, prefix: heading.id.replace(/-title$/, '') };
+  };
+  // "Check this torque" as the card draws it: short lines, the other sentence set apart, the question last.
+  s.checkLines = (item) => {
+    const box = item?.ask?.querySelector('.w-sentence.w-tq');
+    if (!box) return null;
+    const line = (name) => s.clean(box.querySelector('[data-line="' + name + '"]')?.innerText);
+    const other = box.querySelector('.w-tq-other');
+    const asks = box.querySelector('.w-tq-asks');
+    const weight = (element) => (element ? Number(getComputedStyle(element).fontWeight) : null);
+    return { yours: line('yours'), read: line('read'), also: line('also'), other: other ? s.clean(other.innerText) : null, asks: s.clean(asks?.innerText), otherWeight: weight(other), otherBar: other ? parseFloat(getComputedStyle(other).borderLeftWidth) : 0, asksWeight: weight(asks), paragraphs: box.querySelectorAll('p, blockquote').length };
+  };
+  // The heading of the item the keyboard is on, without its tag.
+  s.headingOf = (item) => {
+    const copy = item.heading.cloneNode(true);
+    for (const tag of copy.querySelectorAll('.w-tag')) tag.remove();
+    return s.clean(copy.textContent);
   };
   s.landed = (quoted, label) => {
     const item = s.item();
@@ -153,17 +169,23 @@ const fifthKit = async () => {
     const field = document.getElementById(prefix + '-torque');
     const list = document.getElementById(prefix + '-torque-unit');
     const note = document.getElementById(prefix + '-torque-note');
+    // (The note is folded behind a small button until the author asks for it: the common answer is value, unit, button.)
+    const add = document.getElementById(prefix + '-torque-note-add');
     const button = [...(field?.closest('.w-fields')?.querySelectorAll('button') ?? [])][0] ?? null;
     const labelOf = (control) => s.clean(control?.labels?.[0]?.innerText);
     return {
       field,
       list,
       note,
+      add,
+      addLabel: s.clean(add?.innerText),
       button,
+      primary: button?.classList.contains('primary') === true,
+      fieldHint: s.clean(field ? document.getElementById(field.id + '-hint')?.innerText : ''),
       fieldLabel: labelOf(field),
       noteLabel: labelOf(note),
       value: field?.value ?? null,
-      noteValue: note?.value ?? null,
+      noteValue: note?.value ?? '',
       unit: list?.value ?? null,
       chosen: list ? s.clean(list.selectedOptions[0]?.textContent) : null,
       labels: list ? [...list.options].map((option) => s.clean(option.textContent)) : [],
@@ -245,9 +267,9 @@ const fifthKit = async () => {
 };
 
 /** True in the page while the keyboard is not on the heading of the item whose sentence holds the text kept under `fifth:want`. */
-const NOT_ON_WANTED = `(() => { const want = sessionStorage.getItem('fifth:want') ?? ''; const on = document.activeElement; const sentence = on && on.tagName === 'H3' && on.closest ? (on.closest('.w-own, .w-rowblock')?.querySelector('.w-sentence')?.innerText ?? '').replace(/\\s+/g, ' ') : ''; return want !== '' && !sentence.includes(want); })()`;
+export const NOT_ON_WANTED = `(() => { const want = sessionStorage.getItem('fifth:want') ?? ''; const on = document.activeElement; const sentence = on && on.tagName === 'H3' && on.closest ? (on.closest('.w-own, .w-rowblock')?.querySelector('.w-sentence')?.innerText ?? '').replace(/\\s+/g, ' ') : ''; return want !== '' && !sentence.includes(want); })()`;
 /** True in the page while something still needs the author. */
-const STILL_OPEN = `window.__guide.write.questions().length > 0`;
+export const STILL_OPEN = `window.__guide.write.questions().length > 0`;
 
 export function fifthRuns({ js, jw: jwBase, verdict, fresh, ready, fixtures }) {
   const KIT = `window.__fifthKit = window.__fifthKit || (${fifthKit.toString()});`;
@@ -259,14 +281,16 @@ export function fifthRuns({ js, jw: jwBase, verdict, fresh, ready, fixtures }) {
   //   step 1   "Tighten to 0.6 N·m." stays: it reads plainly, with no question;
   //   step 4   "Tighten to 8 in-lb." and then a sentence that does not begin as an instruction: read, and needs a look;
   //   step 9   "Tighten to 0.6 Nm. No more.": read, and a limit stands alone behind it: needs a look;
-  //   step 12  "The thread strips at 1.2 Nm." cannot be read; "Tighten the screws to 0.8 Nm." can, and needs a look beside it;
+  //   step 12  "Tighten the nuts to 1.2 Nm for now." cannot be read (it is about tightening, so it is asked about by itself);
+  //            "Tighten the screws to 0.8 Nm." can, and needs a look beside it;
+  //            (a sentence that is not about tightening at all, "The thread strips at 1.2 Nm.", is one question, not two: see write-sixth.mjs)
   //   after the last step, a paragraph that names a torque and is part of no step.
   const OUTSIDE = 'All M3 screws: 0.6 Nm unless a step says otherwise';
   const swaps = [
     ['Tighten to 0.9 N·m. Four nuts on each heatsink', 'Tighten to 8 in-lb. Four nuts on each heatsink'],
     ['Check: All eight nuts are tightened to 0.9 N·m.', 'Check: All eight nuts are tight.'],
     ['9. Fit the air cover over the processors and memory.', '9. Fit the air cover over the processors and memory. Tighten to 0.6 Nm. No more.'],
-    ['(P/N MS-0304-ZN). Tighten to 0.6 N·m. Use a Phillips screwdriver, size 1, with a torque setting.\nCAUTION: Look inside', '(P/N MS-0304-ZN). The thread strips at 1.2 Nm. Tighten the screws to 0.8 Nm. Use a Phillips screwdriver, size 1, with a torque setting.\nCAUTION: Look inside'],
+    ['(P/N MS-0304-ZN). Tighten to 0.6 N·m. Use a Phillips screwdriver, size 1, with a torque setting.\nCAUTION: Look inside', '(P/N MS-0304-ZN). Tighten the nuts to 1.2 Nm for now. Tighten the screws to 0.8 Nm. Use a Phillips screwdriver, size 1, with a torque setting.\nCAUTION: Look inside'],
     ['Check: All 16 screws are in and tightened to 0.6 N·m.', 'Check: All 16 screws are in.'],
   ];
   let procedure = read('sources/procedure-clean.txt');
@@ -277,10 +301,10 @@ export function fifthRuns({ js, jw: jwBase, verdict, fresh, ready, fixtures }) {
   procedure = procedure.replace(/\s*$/, '') + '\n\nAfter the build\n\n' + OUTSIDE + '.\n';
   // The four torque questions of this text, each by words that only its sentence holds; and the steps they stand in.
   const Q = {
-    other: { quoted: 'Your text says "Tighten to 8 in-lb"', step: 'fit-both-heatsinks' },
-    remove: { quoted: 'The step also says "No more"', step: 'fit-air-cover-over' },
-    unread: { quoted: '"The thread strips at 1.2 Nm" could not be read', step: 'close-lid-and-fit' },
-    keep: { quoted: 'Your text says "Tighten the screws to 0.8 Nm"', step: 'close-lid-and-fit' },
+    other: { quoted: 'Your text: "Tighten to 8 in-lb"', step: 'fit-both-heatsinks' },
+    remove: { quoted: 'Your text: "Tighten to 0.6 Nm"', step: 'fit-air-cover-over' },
+    unread: { quoted: '"Tighten the nuts to 1.2 Nm for now" could not be read', step: 'close-lid-and-fit' },
+    keep: { quoted: 'Your text: "Tighten the screws to 0.8 Nm"', step: 'close-lid-and-fit' },
   };
   const PLAIN_STEP = 'lower-mainboard-onto-its';
   const ASKED_STEPS = [...new Set(Object.values(Q).map((each) => each.step))];
@@ -370,9 +394,13 @@ export function fifthRuns({ js, jw: jwBase, verdict, fresh, ready, fixtures }) {
         // Said once: not again in the list at the end of the screen.
         const again = [...document.querySelectorAll('#found-notes li')].map((li) => s.clean(li.innerText)).filter((text) => text.includes('names a torque'));
         t.need(again.length === 0, 'the text outside the steps is said a second time in the list at the end: ' + JSON.stringify(again));
-        // The questions that are on their way are worded as their cards will word them: the torque as the guide prints it.
+        // The torques the block has counted are not listed a second time, as questions, in the list at the end of the screen.
         const notes = [...document.querySelectorAll('#found-notes li')].map((li) => s.clean(li.innerText));
-        t.need(notes.some((text) => text.startsWith('Your text says "Tighten to 8 in-lb". The tool read: Tighten to 8 lbf·in (0.9 N·m).')), 'the list of "What we found" does not word the torque that needs a look as its question will: ' + JSON.stringify(notes.filter((text) => text.includes('8 in-lb'))));
+        const asked = notes.filter((text) => /in-lb|\bNm\b|N·m|torque/i.test(text));
+        t.need(asked.length === 0, 'the list at the end of "What we found" lists the torques the block has counted again: ' + JSON.stringify(asked));
+        // The torque that read plainly is counted too: the author sees that it was read.
+        const read = s.clean(document.getElementById('found-torque-read')?.innerText);
+        t.need(read === '1 torque was read with nothing to ask.', 'the block says of the torques that read plainly: "' + read + '"');
         // The top of the screen is what the author sees on arrival.
         t.need(u.unseen(document.getElementById('found-title')) === null, 'on arrival the heading "What we found" is ' + u.unseen(document.getElementById('found-title')));
         t.need(u.unseen(document.getElementById('found-torque-count')) === null, 'on arrival the line that counts the torques is ' + u.unseen(document.getElementById('found-torque-count')));
@@ -483,7 +511,7 @@ export function fifthRuns({ js, jw: jwBase, verdict, fresh, ready, fixtures }) {
     want(Q.other.quoted, 'step 4, "Tighten to 8 in-lb" (read, and needs a look)'),
     ...tToWanted(),
     {
-      name: 'T landed on "check this torque" of step 4: the whole sentence, what was read in the guide\'s words, the other sentence; three answers in this order: "Keep 8 lbf·in (0.9 N·m)" (with what the guide will show under it), another value with its unit and a note that starts empty, "Remove the torque". Tab to the field, 7 is typed (real keys)',
+      name: 'T landed on "check this torque" of step 4: the whole sentence, what was read in the guide\'s words, the other sentence; three answers in this order: "Keep 8 lbf·in (0.9 N·m)" (with what the guide will show under it), another value with its unit and a note that starts empty, "No torque from this sentence". Tab to the field, 7 is typed (real keys)',
       eval: jw(async () => {
         const t = await window.__setup();
         const u = await window.__walkUi();
@@ -494,19 +522,28 @@ export function fifthRuns({ js, jw: jwBase, verdict, fresh, ready, fixtures }) {
         await t.sleep(300);
         const top = s.onTop('"check this torque" of step 4, as T landed');
         const sentence = s.clean(item.sentence.innerText);
-        const want = 'Your text says "Tighten to 8 in-lb". The tool read: Tighten to 8 lbf·in (0.9 N·m). The step also says "Four nuts on each heatsink, a little at a time, in the order 1 to 4 printed on it". Does that change the torque?';
-        t.need(sentence === want, 'the card asks "' + sentence + '", not "' + want + '"');
+        // Three short lines and a quote, not one paragraph: the author's words, what was read, the other sentence set apart, the question in bold.
+        const lines = s.checkLines(item);
+        const want = { yours: 'Your text: "Tighten to 8 in-lb"', read: 'Read as: Tighten to 8 lbf·in (0.9 N·m)', also: 'The step also says:', other: 'Four nuts on each heatsink, a little at a time, in the order 1 to 4 printed on it', asks: 'Does that change the torque?' };
+        t.need(!!lines && Object.keys(want).every((key) => lines[key] === want[key]), 'the card asks ' + JSON.stringify(lines) + ', not ' + JSON.stringify(want));
+        t.need(!!lines && lines.paragraphs === 5 && lines.otherWeight <= 400 && lines.otherBar >= 3 && lines.asksWeight >= 600, 'the question is not drawn as short lines with the other sentence set apart: ' + JSON.stringify(lines));
+        t.need(s.headingOf(item) === 'Check this torque', 'the question is headed "' + s.headingOf(item) + '"');
+        // The same words, as one sentence, are what "To do" and the live region say.
+        t.need(s.asked(window.__values.q.quoted)?.message === 'Your text: "Tighten to 8 in-lb". Read as: Tighten to 8 lbf·in (0.9 N·m). The step also says: "Four nuts on each heatsink, a little at a time, in the order 1 to 4 printed on it". Does that change the torque?', 'the question\'s own sentence is "' + s.asked(window.__values.q.quoted)?.message + '"');
         const answers = s.answers(item.prefix);
-        t.need(JSON.stringify(answers.map((each) => each.label)) === JSON.stringify(['Keep 8 lbf·in (0.9 N·m)', 'Use this value instead', 'Remove the torque']), 'the answers are ' + JSON.stringify(answers.map((each) => each.label)));
+        t.need(JSON.stringify(answers.map((each) => each.label)) === JSON.stringify(['Keep 8 lbf·in (0.9 N·m)', 'Use this value instead', 'No torque from this sentence']), 'the answers are ' + JSON.stringify(answers.map((each) => each.label)));
         t.need(answers[0] && !answers[0].form && !answers[0].off && answers[0].primary && answers[0].tells === 'The guide will show: Tighten to 8 lbf·in (0.9 N·m).', 'the first answer is ' + JSON.stringify({ form: answers[0]?.form, off: answers[0]?.off, primary: answers[0]?.primary, tells: answers[0]?.tells }));
         t.need(answers[1]?.form === true && answers[2]?.form === false, 'the second answer is not a form, or the third is one');
         const form = s.form(item.prefix);
-        if (!t.need(!!form.field && !!form.list && !!form.note && !!form.button, 'the second answer has no field, list of units, note and button')) return null;
+        if (!t.need(!!form.field && !!form.list && !!form.button, 'the second answer has no field, list of units and button')) return null;
         t.need(form.fieldLabel === 'Another torque to show', 'the field is labelled "' + form.fieldLabel + '"');
+        // The note is folded behind a small button that comes after "Use this value instead": value, unit, button.
+        t.need(form.note === null && !!form.add && form.addLabel === 'Add a note (such as max)' && form.add.getBoundingClientRect().height >= 43.5, 'the note is ' + (form.note ? 'shown before it is asked for' : 'folded') + '; the button for it reads "' + form.addLabel + '", ' + Math.round(form.add?.getBoundingClientRect().height ?? 0) + ' px tall');
+        t.need(!!form.add && !!(form.button.compareDocumentPosition(form.add) & Node.DOCUMENT_POSITION_FOLLOWING), 'the button that adds a note does not come after the button that writes the torque');
+        t.need(form.fieldHint === 'Type the value first.' && !form.primary, 'under the empty field the page says "' + form.fieldHint + '"; the button has the main look: ' + form.primary);
         t.need(JSON.stringify(form.labels) === JSON.stringify(window.__values.labels), 'the list of units reads ' + JSON.stringify(form.labels));
         // The two quoted sentences together name one unit: the list starts on it, and says where it has that from.
         t.need(form.unit === 'in-lb' && form.hint === 'Chosen because it is the only unit your text names.', 'the list of units is on "' + form.chosen + '" with the line "' + form.hint + '"');
-        t.need(form.noteLabel === 'A note with it (such as max)' && form.noteValue === '', 'the note is labelled "' + form.noteLabel + '" and holds "' + form.noteValue + '": it must start empty');
         t.need(form.off && form.why === 'Type the value first.' && form.tells === '', '"Use this value instead" is ' + (form.off ? 'unavailable' : 'available') + ': "' + form.why + '" / "' + form.tells + '"');
         t.need(s.torquesOf(window.__values.q.step).length === 0, 'the step already holds ' + JSON.stringify(s.torquesOf(window.__values.q.step)));
         u.keyboard('T landed on "check this torque"');
@@ -529,6 +566,15 @@ export function fifthRuns({ js, jw: jwBase, verdict, fresh, ready, fixtures }) {
         const form = s.form(window.__fifth.prefix);
         t.need(document.activeElement === form.field && form.value === '7', 'the keyboard is on ' + s.on() + ' and the field holds "' + form.value + '"');
         t.need(!form.off && form.tells === 'The guide will show: Tighten to 7 lbf·in (0.79 N·m).', '"Use this value instead" is ' + (form.off ? 'unavailable: "' + form.why + '"' : 'available') + ' and the page says "' + form.tells + '"');
+        // What will be written is in view while it is typed: the same line straight under the value, with the field that has the keyboard.
+        t.need(form.fieldHint === form.tells, 'under the value the page says "' + form.fieldHint + '"');
+        const hint = document.getElementById(form.field.id + '-hint');
+        const card = s.card().getBoundingClientRect();
+        const box = hint?.getBoundingClientRect();
+        t.need(!!box && box.top >= card.top - 0.5 && box.bottom <= card.top + s.card().clientHeight + 0.5, 'while the value is typed the line that says what the guide will show is not whole inside the card (' + Math.round(box?.top ?? 0) + ' to ' + Math.round(box?.bottom ?? 0) + ')');
+        // "Use this value instead" has the main look once its answer is whole, and the button that keeps the reading no longer has.
+        const keep = document.getElementById(window.__fifth.prefix + '-answer-1');
+        t.need(form.primary && !keep?.classList.contains('primary'), 'with a whole answer typed the main look is on ' + JSON.stringify({ typed: form.primary, keep: keep?.classList.contains('primary') }));
         return { tells: form.tells };
       }),
       keys: jw(async () => {
@@ -564,11 +610,11 @@ export function fifthRuns({ js, jw: jwBase, verdict, fresh, ready, fixtures }) {
       shot: 'fifth-04-another-value-said-back',
     },
 
-    // ---- "check this torque", answered by "Remove the torque" ----
+    // ---- "check this torque", answered by "No torque from this sentence" (kind A's name for the answer that writes none) ----
     want(Q.remove.quoted, 'step 9, "Tighten to 0.6 Nm. No more."'),
     ...tToWanted(),
     {
-      name: 'T landed on "check this torque" of step 9, which quotes "No more". Tab to "Remove the torque", Enter (real keys)',
+      name: 'T landed on "check this torque" of step 9, which quotes "No more". Tab to "No torque from this sentence", Enter (real keys)',
       eval: jw(async () => {
         const t = await window.__setup();
         const s = await window.__fifthKit();
@@ -578,10 +624,12 @@ export function fifthRuns({ js, jw: jwBase, verdict, fresh, ready, fixtures }) {
         await t.sleep(300);
         s.onTop('"check this torque" of step 9, as T landed');
         const sentence = s.clean(item.sentence.innerText);
-        const want = 'Your text says "Tighten to 0.6 Nm". The tool read: Tighten to 0.6 N·m (5.3 lbf·in). The step also says "No more". Does that change the torque?';
-        t.need(sentence === want, 'the card asks "' + sentence + '", not "' + want + '"');
+        const lines = s.checkLines(item);
+        const want = { yours: 'Your text: "Tighten to 0.6 Nm"', read: 'Read as: Tighten to 0.6 N·m (5.3 lbf·in)', also: 'The step also says:', other: 'No more', asks: 'Does that change the torque?' };
+        t.need(!!lines && Object.keys(want).every((key) => lines[key] === want[key]), 'the card asks ' + JSON.stringify(lines) + ', not ' + JSON.stringify(want));
         const answers = s.answers(item.prefix);
-        t.need(JSON.stringify(answers.map((each) => each.label)) === JSON.stringify(['Keep 0.6 N·m (5.3 lbf·in)', 'Use this value instead', 'Remove the torque']), 'the answers are ' + JSON.stringify(answers.map((each) => each.label)));
+        t.need(answers[2]?.tells === 'The guide will show no torque from it.', 'under "No torque from this sentence" the page says "' + answers[2]?.tells + '"');
+        t.need(JSON.stringify(answers.map((each) => each.label)) === JSON.stringify(['Keep 0.6 N·m (5.3 lbf·in)', 'Use this value instead', 'No torque from this sentence']), 'the answers are ' + JSON.stringify(answers.map((each) => each.label)));
         window.__fifth.prefix = item.prefix;
         window.__fifth.open = w.questions().length;
         return { sentence };
@@ -599,7 +647,7 @@ export function fifthRuns({ js, jw: jwBase, verdict, fresh, ready, fixtures }) {
         const u = await window.__walkUi();
         const s = await window.__fifthKit();
         const w = window.__guide.write;
-        t.need(s.torquesOf(window.__values.q.step).length === 0, 'step 9 holds ' + JSON.stringify(s.torquesOf(window.__values.q.step)) + ' after "Remove the torque"');
+        t.need(s.torquesOf(window.__values.q.step).length === 0, 'step 9 holds ' + JSON.stringify(s.torquesOf(window.__values.q.step)) + ' after "No torque from this sentence"');
         const want = 'Step ' + s.stepNumber(window.__values.q.step) + ' now has no torque.';
         const said = w.said().at(-1) ?? '';
         t.need(said === want, 'after the press the page said "' + said + '", not "' + want + '"');
@@ -607,17 +655,17 @@ export function fifthRuns({ js, jw: jwBase, verdict, fresh, ready, fixtures }) {
         t.need(lines.length === 1 && lines[0].text === '✓ Done ' + want + ' Use Undo to change it.' && lines[0].unseen === null, 'the card shows ' + JSON.stringify(lines.map((each) => [each.text, each.unseen])));
         t.need(JSON.stringify(s.tightenTo()) === JSON.stringify(['none']), 'the card\'s "Tighten to" line reads ' + JSON.stringify(s.tightenTo()));
         t.need(s.asked(window.__values.q.quoted) === null && w.questions().length === window.__fifth.open - 1, 'the press settled ' + (window.__fifth.open - w.questions().length) + ' items');
-        u.keyboard('after "Remove the torque"');
+        u.keyboard('after "No torque from this sentence"');
         return { said };
       }, { q: Q.remove }),
       wait: 200,
     },
 
     // ---- a torque that could not be read, typed with a note; then "check this torque" kept by T, Tab, Enter with no pause ----
-    want(Q.unread.quoted, 'step 12, "The thread strips at 1.2 Nm." (could not be read)'),
+    want(Q.unread.quoted, 'step 12, "Tighten the nuts to 1.2 Nm for now." (could not be read)'),
     ...tToWanted(),
     {
-      name: 'T landed on the torque of step 12 that could not be read: a value, the list of units (on N·m, the one unit the sentence names), a note that starts empty. Tab to the field, 0.5 typed; Tab to the note, "max" typed (real keys)',
+      name: 'T landed on the torque of step 12 that could not be read ("A torque to type"): a value, the list of units (on N·m, the one unit the sentence names), and after the button a small one that adds a note; the last answer is "No torque from this sentence", and a line says that the sentence stays in the step\'s words. Tab to the field, 0.5 typed; Tab to "Add a note", Enter, "max" typed (real keys)',
       eval: jw(async () => {
         const t = await window.__setup();
         const s = await window.__fifthKit();
@@ -627,12 +675,16 @@ export function fifthRuns({ js, jw: jwBase, verdict, fresh, ready, fixtures }) {
         await t.sleep(300);
         s.onTop('the torque of step 12 that could not be read, as T landed');
         const answers = s.answers(item.prefix);
-        t.need(JSON.stringify(answers.map((each) => each.label)) === JSON.stringify(['Use this', 'Remove the torque']), 'the answers are ' + JSON.stringify(answers.map((each) => each.label)));
+        t.need(JSON.stringify(answers.map((each) => each.label)) === JSON.stringify(['Use this', 'No torque from this sentence']), 'the answers are ' + JSON.stringify(answers.map((each) => each.label)));
+        t.need(answers[1]?.tells === 'The guide will show no torque from it.', 'under "No torque from this sentence" the page says "' + answers[1]?.tells + '"');
+        t.need(s.headingOf(item) === 'A torque to type', 'the question is headed "' + s.headingOf(item) + '"');
+        const stays = s.clean(item.ask.querySelector('.w-stays')?.innerText);
+        t.need(stays === 'The sentence stays in the step\'s words. Use Edit the words to change it.', 'the card says of the sentence itself: "' + stays + '"');
         const form = s.form(item.prefix);
-        if (!t.need(!!form.field && !!form.list && !!form.note && !!form.button, 'the answer has no field, list of units, note and button')) return null;
+        if (!t.need(!!form.field && !!form.list && !!form.add && !!form.button, 'the answer has no field, list of units, button and button for a note')) return null;
+        t.need(form.note === null, 'the note is shown before it is asked for');
         t.need(form.fieldLabel === 'Torque to show', 'the field is labelled "' + form.fieldLabel + '"');
         t.need(form.unit === 'Nm' && form.hint === 'Chosen because it is the only unit your text names.', 'the list of units is on "' + form.chosen + '" with the line "' + form.hint + '"');
-        t.need(form.noteLabel === 'A note with it (such as max)' && form.noteValue === '', 'the note is labelled "' + form.noteLabel + '" and holds "' + form.noteValue + '": it must start empty');
         window.__fifth.prefix = item.prefix;
         window.__fifth.open = w.questions().length;
         return { answers: answers.map((each) => each.label), unit: form.unit };
@@ -641,18 +693,20 @@ export function fifthRuns({ js, jw: jwBase, verdict, fresh, ready, fixtures }) {
         const k = await window.__writeKit();
         const s = await window.__fifthKit();
         const form = s.form(window.__fifth.prefix);
-        return [...k.to(form.field.id), '0', '.', '5', ...k.tabs(form.field, form.note), 'm', 'a', 'x'];
+        return [...k.to(form.field.id), '0', '.', '5', ...k.tabs(form.field, form.add), 'Enter', 'm', 'a', 'x'];
       }),
       wait: 300,
     },
     {
-      name: '0.5 and "max" are typed: under "Use this" the page names the note with the torque. Tab to "Use this", Enter (real keys)',
+      name: '"Add a note" put the keyboard in the field for the note, which started empty; 0.5 and "max" are typed: under "Use this" the page names the note with the torque. Tab to "Use this", Enter (real keys)',
       eval: jw(async () => {
         const t = await window.__setup();
         const s = await window.__fifthKit();
         const form = s.form(window.__fifth.prefix);
-        t.need(document.activeElement === form.note && form.value === '0.5' && form.noteValue === 'max', 'the keyboard is on ' + s.on() + '; the field holds "' + form.value + '" and the note "' + form.noteValue + '"');
-        t.need(!form.off && form.tells === 'The guide will show: Tighten to 0.5 N·m (4.4 lbf·in) max.', '"Use this" is ' + (form.off ? 'unavailable: "' + form.why + '"' : 'available') + ' and the page says "' + form.tells + '"');
+        t.need(!!form.note && document.activeElement === form.note && form.value === '0.5' && form.noteValue === 'max', 'the keyboard is on ' + s.on() + '; the field holds "' + form.value + '" and the note "' + form.noteValue + '"');
+        t.need(form.noteLabel === 'A note with it (such as max)' && form.add === null, 'the note is labelled "' + form.noteLabel + '"; the button that added it is ' + (form.add ? 'still there' : 'gone'));
+        t.need(!form.off && form.tells === 'The guide will show: Tighten to 0.5 N·m (4.4 lbf·in) max.' && form.fieldHint === form.tells, '"Use this" is ' + (form.off ? 'unavailable: "' + form.why + '"' : 'available') + ' and the page says "' + form.tells + '" / "' + form.fieldHint + '"');
+        t.need(form.primary, '"Use this" has no main look although its answer is whole');
         return { tells: form.tells };
       }),
       keys: jw(async () => {
@@ -685,6 +739,11 @@ export function fifthRuns({ js, jw: jwBase, verdict, fresh, ready, fixtures }) {
         const next = s.asked(window.__values.keep.quoted);
         t.need(!!next && next.code === 'STEP_TORQUE_CHECK' && next.answers[0]?.id === 'keep' && next.answers[0].label === 'Keep 0.8 N·m (7.1 lbf·in)', 'the other question of the step is ' + JSON.stringify(next ? [next.code, next.answers.map((each) => each.label)] : null));
         window.__fifth.keepRow = next?.answers[0]?.action?.value?.row ?? null;
+        // The step will hold two torques once this reading is kept: the line under the button says which part this one is for, as
+        // the line said back and the player will (the button itself stays value and unit).
+        const keepName = w.rows().find((row) => row.key === window.__fifth.keepRow)?.text.replace(/^\d+ x /, '').replace(/ · .*$/, '') ?? '';
+        const shownKeep = s.answers('ask-1')[0];
+        t.need(keepName !== '' && shownKeep?.label === 'Keep 0.8 N·m (7.1 lbf·in)' && shownKeep.tells === 'The guide will show: Tighten to 0.8 N·m (7.1 lbf·in) for the ' + keepName + '.', 'with one torque in the step already, the button that keeps the second reads "' + shownKeep?.label + '" and the line under it "' + shownKeep?.tells + '" (the reading is for "' + keepName + '")');
         window.__fifth.open = w.questions().length;
         window.__fifth.paths = w.keyPath().length;
         // Where the keyboard is as each key goes down (for the log of a batch that did not settle its item).
@@ -718,7 +777,8 @@ export function fifthRuns({ js, jw: jwBase, verdict, fresh, ready, fixtures }) {
         t.need(said === want, 'after the batch the page said "' + said + '", not "' + want + '"');
         const lines = s.saidLines();
         t.need(lines.length === 2, 'the card keeps ' + lines.length + ' lines for two answers: ' + JSON.stringify(lines.map((each) => each.text)));
-        t.need(lines[0]?.text === '✓ Done Step ' + number + ': the torque is now 0.5 N·m (4.4 lbf·in) max. Use Undo to change it.', 'the first line reads "' + lines[0]?.text + '"');
+        // The older line is worded in the past and no longer says "Use Undo": Undo takes back the newest answer only.
+        t.need(lines[0]?.text === '✓ Done Step ' + number + ': 0.5 N·m (4.4 lbf·in) max was added.', 'the first line reads "' + lines[0]?.text + '"');
         t.need(lines[1]?.text === '✓ Done ' + want + ' Use Undo to change it.' && lines[1]?.newest, 'the second line reads "' + lines[1]?.text + '"');
         t.need(lines[1]?.unseen === null, 'the newest line is ' + lines[1]?.unseen + ', with the keyboard on ' + s.on());
         t.need(JSON.stringify(s.tightenTo()) === JSON.stringify(['0.5 N·m (4.4 lbf·in) max, the whole step', '0.8 N·m (7.1 lbf·in), ' + rowName]), 'the card\'s "Tighten to" line reads ' + JSON.stringify(s.tightenTo()));
@@ -1009,7 +1069,7 @@ export function fifthRuns({ js, jw: jwBase, verdict, fresh, ready, fixtures }) {
         const s = await window.__fifthKit();
         const g = window.__guide;
         // (By the words of the other sentence alone, so that this step can be put to a build whose questions are worded otherwise.)
-        const item = s.landed('"No more"', 'T after the row of step 9');
+        const item = s.landed('No more', 'T after the row of step 9');
         if (!item) return null;
         t.need(item.block.classList.contains('w-own'), 'the keyboard is on ' + s.on() + ', not on a question of the card itself');
         await s.rest();
@@ -1059,6 +1119,10 @@ export function fifthRuns({ js, jw: jwBase, verdict, fresh, ready, fixtures }) {
         const dashes = lines.filter((each) => each.code === 'NO_TORQUE_ROWS');
         t.need(dashes.length === 1 && dashes[0].text === '2 rows give no torque (a dash or n/a).', 'the rows that give no torque are listed as ' + JSON.stringify(dashes.map((each) => each.text)));
         t.need(!document.getElementById('found-torque-count'), 'the block counts torque questions although the file asks none: "' + s.clean(document.getElementById('found-torque-count')?.innerText) + '"');
+        // A block that holds only this plain fact is not drawn like the columns to check: the same edge on every side, no heavier one at the left.
+        const edge = getComputedStyle(block);
+        const toCheck = getComputedStyle(document.getElementById('found-tocheck'));
+        t.need(block.dataset.plain === 'true' && !block.classList.contains('w-tocheck') && edge.borderLeftWidth === edge.borderTopWidth && parseFloat(toCheck.borderLeftWidth) > parseFloat(edge.borderLeftWidth), 'the block that holds only "rows give no torque" is drawn as something to check: left edge ' + edge.borderLeftWidth + ', top edge ' + edge.borderTopWidth + ' (the columns to check: ' + toCheck.borderLeftWidth + ')');
         const again = [...document.querySelectorAll('#found-notes li')].map((li) => s.clean(li.innerText)).filter((text) => /torque/i.test(text));
         t.need(again.length === 0, 'the list at the end says it again: ' + JSON.stringify(again));
         // The column stands with the ones to check; its list has the keyboard, and "Torque" is one of its choices.
@@ -1078,7 +1142,7 @@ export function fifthRuns({ js, jw: jwBase, verdict, fresh, ready, fixtures }) {
       shot: 'fifth-09-found-column-and-dashes',
     },
     {
-      name: '"Continue": the steps with a dash or "n/a" have no torque and no question; nothing came from the column that was not used; "To do" has the column as a line that needs the author and the rows with no torque as a line worth checking',
+      name: '"Continue": the steps with a dash or "n/a" have no torque and no question; nothing came from the column that was not used; "To do" has the column as a line that needs the author and the rows with no torque as a plain fact under "Good to know", not under "Worth checking". Enter on that line (real keys)',
       eval: jw(async () => {
         const t = await window.__setup();
         const k = await window.__writeKit();
@@ -1096,11 +1160,50 @@ export function fifthRuns({ js, jw: jwBase, verdict, fresh, ready, fixtures }) {
         const rows = [...document.querySelectorAll('dialog[open] #write-todo-list button.pick-row')].map((row) => s.clean(row.querySelector('.pick-title')?.innerText));
         t.need(rows.filter((row) => row === column[0]?.message).length === 1, '"To do" does not list the column: ' + JSON.stringify(rows.filter((row) => /torque/i.test(row))));
         t.need(rows.filter((row) => row === '2 rows give no torque (a dash or n/a).').length === 1, '"To do" does not list the rows that give no torque: ' + JSON.stringify(rows.filter((row) => /torque/i.test(row))));
-        document.querySelector('dialog[open]')?.close();
-        await t.sleep(200);
-        return { torques, todo: rows.filter((row) => /torque/i.test(row)) };
+        // Filed as a plain fact: the heading over it is "Good to know (1)", and "Worth checking" does not count it.
+        const list = document.querySelector('dialog[open] #write-todo-list');
+        const fact = [...list.querySelectorAll('button.pick-row')].find((row) => s.clean(row.querySelector('.pick-title')?.innerText) === '2 rows give no torque (a dash or n/a).');
+        let heading = '';
+        for (const li of list.children) {
+          if (li.classList.contains('pick-heading')) heading = s.clean(li.innerText);
+          if (fact && li.contains(fact)) break;
+        }
+        t.need(heading === 'Good to know (1)', 'the line about the rows that give no torque stands under the heading "' + heading + '"');
+        const worthHead = [...list.querySelectorAll('.pick-heading')].map((li) => s.clean(li.innerText)).find((text) => text.startsWith('Worth checking'));
+        t.need(worthHead === undefined || worthHead.startsWith('Worth checking (' + (w.worth().length - 1) + ')'), 'the heading "' + worthHead + '" counts the plain fact (' + w.worth().length + ' lines with it)');
+        window.__fifth = { ...(window.__fifth ?? {}), factAt: Number(fact?.dataset.row ?? -1) };
+        return { torques, todo: rows.filter((row) => /torque/i.test(row)), heading };
+      }),
+      keys: jw(async () => {
+        const stop = document.querySelector('dialog[open] #write-todo-list [tabindex="0"]');
+        stop?.focus();
+        const from = Number(stop?.dataset.row ?? 0);
+        const to = window.__fifth.factAt;
+        return [...Array(Math.abs(to - from)).fill(to > from ? 'ArrowDown' : 'ArrowUp'), 'Enter'];
+      }),
+      wait: 500,
+    },
+    {
+      name: 'Enter on "2 rows give no torque (a dash or n/a)." in "To do": the last card, with the keyboard on the block "Good to know" and the line itself in view',
+      eval: jw(async () => {
+        const t = await window.__setup();
+        const u = await window.__walkUi();
+        const s = await window.__fifthKit();
+        const w = window.__guide.write;
+        t.need(!document.querySelector('dialog[open]'), '"To do" is still open');
+        t.need(w.state().card === w.state().cards - 1, 'the card is ' + w.state().card + ', not the last (' + (w.state().cards - 1) + ')');
+        const block = document.getElementById('guide-facts');
+        if (!t.need(!!block, 'the last card has no block "Good to know"')) return null;
+        t.need(document.activeElement === block, 'the keyboard is on ' + s.on() + ', not on the block "Good to know"');
+        const line = block.querySelector('li[data-code="NO_TORQUE_ROWS"]');
+        t.need(s.clean(line?.innerText) === '2 rows give no torque (a dash or n/a).', 'the block reads "' + s.clean(block.innerText) + '"');
+        t.need(!!line && u.unseen(line) === null, 'the line the author asked for is ' + (line ? u.unseen(line) : 'not on the card'));
+        t.need(s.clean(block.querySelector('h3')?.innerText) === 'Good to know', 'the block is headed "' + s.clean(block.querySelector('h3')?.innerText) + '"');
+        u.keyboard('after "To do" went to a plain fact');
+        return { on: s.on(), line: s.clean(line?.innerText) };
       }),
       wait: 200,
+      shot: 'fifth-10-good-to-know',
     },
   ];
 
@@ -1190,7 +1293,7 @@ export function fifthRuns({ js, jw: jwBase, verdict, fresh, ready, fixtures }) {
     const k = await window.__writeKit();
     const s = await window.__fifthKit();
     const form = s.form(window.__fifth.prefix);
-    return [...k.tabs(form.button, form.note), 'm', 'a', 'x'];
+    return [...k.tabs(form.button, form.add), 'Enter', 'm', 'a', 'x'];
   };
   const noteToButton = async () => {
     const k = await window.__writeKit();
@@ -1239,11 +1342,12 @@ export function fifthRuns({ js, jw: jwBase, verdict, fresh, ready, fixtures }) {
       const form = s.form(window.__fifth.prefix);
       return [...k.to(form.field.id), '0', '.', '5', ...k.tabs(form.field, form.button)];
     }, `design-${tag}-40-could-not-be-read-number-typed-keyboard-on-use-this`, { q: Q.unread }),
-    stillKeys('0.5 is typed, the unit is the one the sentence names, and the line under "Use this" is whole inside the card. Shift+Tab to the note, "max" typed, Tab back to "Use this" (real keys)', onButton, async () => {
+    stillKeys('0.5 is typed, the unit is the one the sentence names, and the line under "Use this" is whole inside the card. Tab to "Add a note", Enter, "max" typed, Tab to "Use this" (real keys)', onButton, async () => {
       const k = await window.__writeKit();
       const s = await window.__fifthKit();
       const form = s.form(window.__fifth.prefix);
-      return [...k.tabs(form.button, form.note), 'm', 'a', 'x', ...k.tabs(form.note, form.button)];
+      // ("Add a note" stands after "Use this"; Enter on it puts the keyboard in the note, and "Use this" is the next Tab stop from there.)
+      return [...k.tabs(form.button, form.add), 'Enter', 'm', 'a', 'x', 'Tab'];
     }, `design-${tag}-42-could-not-be-read-note-typed-keyboard-on-use-this`, { label: 'step 12, 0.5 typed', tells: TELLS.number, value: '0.5', unit: 'Nm' }),
     { name: 'design still at ' + width + ' x ' + height + ': "max" is typed and the keyboard is on "Use this": the line under it names the note and is whole inside the card', eval: jw(onButton, { label: 'step 12, 0.5 and "max" typed', tells: TELLS.note, value: '0.5', note: 'max', unit: 'Nm' }) },
     size(960, 540),
@@ -1290,12 +1394,13 @@ export function fifthRuns({ js, jw: jwBase, verdict, fresh, ready, fixtures }) {
       const t = await window.__setup();
       const s = await window.__fifthKit();
       const form = s.form(window.__fifth.prefix);
-      t.need(document.activeElement === form.field && form.value === '0.5' && form.noteValue === '', 'the keyboard is on ' + s.on() + '; the field holds "' + form.value + '" and the note "' + form.noteValue + '"');
+      t.need(document.activeElement === form.field && form.value === '0.5', 'the keyboard is on ' + s.on() + '; the field holds "' + form.value + '"');
+      t.need(form.note === null, 'the note is shown before it is asked for');
       t.need(form.unit === 'Nm' && form.hint === 'Chosen because it is the only unit your text names.', 'the list of units is on "' + form.chosen + '" with the line "' + form.hint + '"');
       t.need(!form.off && form.tells === window.__values.tells, '"Use this" is ' + (form.off ? 'unavailable: "' + form.why + '"' : 'available') + ' and the page says "' + form.tells + '"');
       return { tells: form.tells, unit: form.chosen, hint: form.hint };
     }, fieldToButton, 'design-40-could-not-be-read-number-typed-keyboard-on-use-this', { tells: TELLS.number }),
-    stillKeys('the keyboard is on "Use this": the line under it, in the guide\'s words with the second unit, is whole inside the card. Shift+Tab to the note, "max" typed (real keys)', onButton, buttonToNote, 'design-41-could-not-be-read-note-typed', { label: 'step 12, 0.5 typed', tells: TELLS.number, value: '0.5', unit: 'Nm' }),
+    stillKeys('the keyboard is on "Use this": the line under it, in the guide\'s words with the second unit, is whole inside the card. Tab to "Add a note", Enter, "max" typed (real keys)', onButton, buttonToNote, 'design-41-could-not-be-read-note-typed', { label: 'step 12, 0.5 typed', tells: TELLS.number, value: '0.5', unit: 'Nm' }),
     stillKeys('"max" is typed in the note. Tab to "Use this" (real keys)', async () => {
       const t = await window.__setup();
       const s = await window.__fifthKit();

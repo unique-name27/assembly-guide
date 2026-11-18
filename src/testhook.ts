@@ -117,9 +117,11 @@ export interface WriteHook {
   /**
    * The same list with each item's answers: what each button says and what pressing it does. For a run that has to find the right button.
    * A torque question also carries `unit` (the one unit its quoted text names, or null), and one that was read and needs a look
-   * carries `check`: what was read, the whole sentence it was read from, and the other sentence that raised the question.
+   * carries `check`: what was read, the whole sentence it was read from, and the other sentence that raised the question
+   * (`self`: none did, and the question is about the torque's own sentence alone). `mayNotBeTorque`: a torque that could
+   * not be read whose sentence may not be about tightening at all. `tells`: the line under an answer's button.
    */
-  answers(): { code: string; message: string; step?: string; row?: string; about?: string; unit?: string | null; check?: { reading: { value: number; unit: string; note?: string }; sentence: string; other: string }; answers: { id: string; label: string; action?: DraftAction; opens?: string }[] }[];
+  answers(): { code: string; message: string; step?: string; row?: string; about?: string; unit?: string | null; mayNotBeTorque?: true; check?: { reading: { value: number; unit: string; note?: string }; sentence: string; other: string; self?: true; heading?: string; unitHeading?: string }; answers: { id: string; label: string; tells?: string; action?: DraftAction; opens?: string }[] }[];
   worth(): { code: string; message: string }[];
   /** `parts`: the parts of the model the row holds; `pieces`: how many the row counts (a ready-built piece is one). */
   rows(): { key: string; step: string | 'fitted' | null; text: string; band: string; how: string | null; score: number | null; parts: number; pieces: number; numbered: boolean; done: boolean }[];
@@ -417,7 +419,7 @@ export function installTestHook(engine: Engine | null, startError: unknown, guid
     screen: () => writing.peek()?.screen.peek() ?? 'off',
     state: () => writing.peek()?.hook.state() ?? { card: 0, cards: 0, rows: 0, open: 0, ready: false, kept: 'browser', rev: 0 },
     questions: () => (writing.peek()?.questions.peek() ?? []).map(({ code, message, step, row }) => ({ code, message, ...(step === undefined ? {} : { step }), ...(row === undefined ? {} : { row }) })),
-    answers: () => (writing.peek()?.questions.peek() ?? []).map((question) => ({ ...question, answers: question.answers.map(({ id, label, action, opens }) => ({ id, label, ...(action ? { action } : {}), ...(opens ? { opens } : {}) })) })),
+    answers: () => (writing.peek()?.questions.peek() ?? []).map((question) => ({ ...question, answers: question.answers.map(({ id, label, tells, action, opens }) => ({ id, label, ...(tells !== undefined ? { tells } : {}), ...(action ? { action } : {}), ...(opens ? { opens } : {}) })) })),
     worth: () => writing.peek()?.hook.worth() ?? [],
     rows: () => writing.peek()?.hook.rows() ?? [],
     act: (action) => writing.peek()?.act(action) ?? '',

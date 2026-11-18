@@ -20,7 +20,7 @@ import { buildGuide } from './build';
 import type { DraftFile, DraftRow, DraftStep } from './draft';
 import type { DraftAction } from './reduce';
 import { fittedBefore, freePieces, viewOf, type View } from './view';
-import { words } from './words';
+import { sourceWord, words } from './words';
 
 export interface Answer {
   id: string;
@@ -54,8 +54,18 @@ export interface Question {
    * On a torque question of kind B (STEP_TORQUE_CHECK, "check this torque"): what was read, the whole sentence or cell it was read
    * from, and the sentence, line or cell that raised the question. The torque is not in the step until the author answers: the
    * first answer ("keep") writes exactly this reading.
+   * `self` (the self check): nothing else in the step raised the question. The torque's own sentence is not one of the forms the
+   * reader reads without asking; the question is about that sentence alone ("Is that right?"), and `other` is ''.
+   * `heading` (a cell of a step sheet with no unit of its own): the heading of its column; `sentence` is the cell as written, and
+   * the unit is the heading's, or the one in the row's cell of the column `unitHeading`.
    */
-  check?: { reading: { value: number; unit: Torque['unit']; note?: string }; sentence: string; other: string };
+  check?: { reading: { value: number; unit: Torque['unit']; note?: string }; sentence: string; other: string; self?: true; heading?: string; unitHeading?: string };
+  /**
+   * On a torque question of kind A (STEP_TORQUE): the sentence it quotes holds no tightening verb and no torque label, so the
+   * value in it may not be the torque to tighten to ("The thread strips at 1.2 Nm"). Its first answer is then the safe one, no
+   * torque from this sentence (id "remove"); the typed value comes second, and `unit` is null: no unit is chosen for the author.
+   */
+  mayNotBeTorque?: true;
   answers: Answer[];
 }
 
@@ -67,6 +77,8 @@ export const STEP_TORQUE_CHECK = 'STEP_TORQUE_CHECK';
 export const torqueCodeOf = (note: IntakeNote): string => (note.code === 'TORQUE_CHECK' ? STEP_TORQUE_CHECK : STEP_TORQUE);
 
 const A = words.answer;
+/** A note of a torque longer than this many characters is not written on the button that keeps the torque (it is in the line under it). */
+const LONG_NOTE = 16;
 const cadOf = (kind: Kind | undefined): string => kind?.cad ?? 'a part with no name in the CAD file';
 const isQtyNote = (note: IntakeNote): boolean => note.code.startsWith('QTY_');
 const isTorqueNote = (note: IntakeNote): boolean => note.code.startsWith('TORQUE_');
@@ -379,17 +391,34 @@ export function stepQuestions(step: DraftStep, index: number, view: View): Quest
       const code = torqueCodeOf(note);
       if (draft.answered[`${code}|${id}`] !== undefined) continue;
       const typed: Answer = { id: 'value', label: A.useThis, opens: 'field' };
-      const removed: Answer = { id: 'remove', label: A.removeTorque, action: { type: 'answer', code, about: id } };
+      // The answer that writes no torque says under itself that the guide will show none. It is called by what it does, "No torque
+      // from this sentence" (in a spreadsheet: "this cell"): the step never held one from it. So for both kinds: a torque that could
+      // not be read, and one that was read and is held back until it is checked (that one was called "Remove the torque").
+      const from = sourceWord(draft.intake);
+      const removed: Answer = { id: 'remove', label: A.noTorqueFrom(draft.intake?.input !== 'procedure'), tells: words.tells.noTorque, action: { type: 'answer', code, about: id } };
       if (note.check) {
         // Kind B, "check this torque": the first answer keeps the reading, exactly as it was read; then: type another, or remove it.
         const { reading, sentence, other } = note.check;
+        const where = { ...(note.check.heading !== undefined ? { heading: note.check.heading } : {}), ...(note.check.unitHeading !== undefined ? { unitHeading: note.check.unitHeading } : {}) };
         const row = note.line !== undefined && step.rows.includes(note.line) ? note.line : null;
         // The button names the value and the unit it keeps, as the guide's own player will print them; so does the question, which is
         // worded here (not by the reader's note) so that the torque reads the same in every line of the card.
-        const shown = words.torqueShown(reading.value, reading.unit, reading.note);
-        const kept: Answer = { id: 'keep', label: A.keepTorque(shown), tells: words.tells.torqueWill(shown), action: { type: 'torque', step: step.id, index: step.torque.length, value: { ...reading, row }, about: id } };
+        // (A note that ends in a stop, "max.", "... printed on it.", is handed to the sentences without that stop: each sentence ends
+        // in its own, and none ends in two. What "keep" writes is the reading as it was read, stop and all.)
+        const said = { ...reading, ...(reading.note !== undefined ? { note: reading.note.replace(/\.+$/, '') } : {}) };
+        const shown = words.torqueShown(said.value, said.unit, said.note);
+        // (The button stays value and unit, with a short note such as "max"; a long note, a whole sentence of a sheet's Torque
+        // note column, stands in the line under the button only.)
+        const onButton = said.note !== undefined && said.note.length > LONG_NOTE ? words.torqueShown(said.value, said.unit) : shown;
+        const kept: Answer = { id: 'keep', label: A.keepTorque(onButton), tells: words.tells.torqueWill(shown), action: { type: 'torque', step: step.id, index: step.torque.length, value: { ...reading, row }, about: id } };
         const another: Answer = { ...typed, label: A.useOtherTorque };
-        ask(STEP_TORQUE_CHECK, words.torqueCheck(note.check, draft.intake?.input === 'procedure' ? 'text' : 'file'), [kept, another, removed], id, { unit: reading.unit, check: { reading, sentence, other } });
+        const self = note.check.self === true;
+        // (The self check has no other sentence to quote: its question is about the torque's own sentence, and asks "Is that right?".)
+        const message = words.torqueCheck({ reading: said, sentence, other, ...(self ? { self: true as const } : {}), ...where }, from);
+        ask(STEP_TORQUE_CHECK, message, [kept, another, removed], id, { unit: reading.unit, check: { reading, sentence, other, ...(self ? { self: true as const } : {}), ...where } });
+      } else if (note.mayNotBeTorque) {
+        // The sentence may not be about tightening at all: the safe answer comes first, and no unit is chosen from it.
+        ask(STEP_TORQUE, note.message, [removed, typed], id, { unit: null, mayNotBeTorque: true });
       } else ask(STEP_TORQUE, note.message, [typed, removed], id, { unit: note.unit ?? null });
     } else if (note.line === undefined || !view.rows.has(note.line)) {
       if (draft.answered[`NOTE_CHECK|${id}`] !== undefined) continue;

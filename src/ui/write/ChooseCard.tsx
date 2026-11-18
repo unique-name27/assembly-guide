@@ -6,7 +6,7 @@
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { rowsOfCard, type Writer } from '../../author/controller';
-import { words } from '../../author/words';
+import { sourceWord, words } from '../../author/words';
 import type { Kind } from '../../ingest/kinds';
 import { partWhere } from '../labels';
 import { stepSide } from '../state';
@@ -215,7 +215,7 @@ export function ChooseCard({ writer, rowKey, back }: { writer: Writer; rowKey: s
       </h2>
       {line && (
         <p class="w-from">
-          From your file: {line.at.place}: <q>{ownWords(line)}</q>
+          {words.heading.from(sourceWord(draft?.intake))}: {line.at.place}: <q>{ownWords(line)}</q>
         </p>
       )}
       <div class="w-field w-wide">

@@ -17,7 +17,7 @@ import { describe, expect, it } from 'vitest';
 import { gridFromRows } from './grid';
 import { findHeader, mapColumns } from './headers';
 import { readStepSheet } from './stepSheet';
-import { ACCEPTED, ALL_ODD, besideAQuestion, mutations, notedOf, ODD, ODD_CHECK, ODD_LONG, verdictOf, type Form, type Verdict, type Want } from './torqueForms';
+import { ACCEPTED, ACCEPTED_WIDER, ALL_ODD, besideAQuestion, mutations, notedOf, ODD, ODD_CHECK, ODD_LONG, verdictOf, type Form, type Verdict, type Want } from './torqueForms';
 import { looksLikeTorqueUnit, parseTorque, parseTorqueCell } from './values';
 
 const wantsOf = (list: ReturnType<typeof parseTorque>): { reads: Want[]; asked: boolean } => ({
@@ -112,7 +112,8 @@ describe('nothing odd that is put into a torque makes another torque of it', () 
       ['ODD_LONG', count()],
     ]);
     const CHECK = new Set(ODD_CHECK);
-    for (const form of ACCEPTED) {
+    // (Sixth round: and every wider closed form of that round, ACCEPTED_WIDER, at every place too.)
+    for (const form of [...ACCEPTED, ...ACCEPTED_WIDER]) {
       if (!form.sentence) continue;
       for (const { text, odd } of mutations(form)) {
         const got = wantsOf(parseTorque(text));

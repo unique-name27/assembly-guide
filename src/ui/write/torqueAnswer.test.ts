@@ -1,6 +1,6 @@
 // The answer to a torque question: the tool never chooses a unit it has no ground for, and says what will be written before the press.
 import { describe, expect, it } from 'vitest';
-import { torquesShown, words } from '../../author/words';
+import { sourceWord, torquesShown, words } from '../../author/words';
 import { torqueWords } from '../../guide/words';
 import { questionUnit, startUnit, torqueAnswer, typedTorque, UNIT_CHOICES } from './torqueAnswer';
 
@@ -111,6 +111,28 @@ describe('the answer an author types for a torque', () => {
     expect(words.foundTorquesNext(4)).toBe('None of them is in the guide until you have answered: you are asked about each one after "Continue".');
     expect(words.foundTorquesNext(1)).toBe('It is not in the guide until you have answered: you are asked about it after "Continue".');
     expect(words.openInAll(21)).toBe('21 open in all');
-    expect(words.torqueCheck({ reading: { value: 6, unit: 'in-lb' }, sentence: 'Tighten to 6 in-lb', other: 'No more' }, 'text')).toBe('Your text says "Tighten to 6 in-lb". The tool read: Tighten to 6 lbf·in (0.68 N·m). The step also says "No more". Does that change the torque?');
+    expect(words.torqueCheck({ reading: { value: 6, unit: 'in-lb' }, sentence: 'Tighten to 6 in-lb', other: 'No more' }, 'text')).toBe('Your text: "Tighten to 6 in-lb". Read as: Tighten to 6 lbf·in (0.68 N·m). The step also says: "No more". Does that change the torque?');
+    // The self check: the question is about the torque's own sentence alone, and has no third line.
+    expect(words.torqueCheck({ reading: { value: 0.6, unit: 'Nm' }, sentence: 'Tighten the screws finger-tight, then to 0.6 Nm', other: '', self: true }, 'document')).toBe('Your document: "Tighten the screws finger-tight, then to 0.6 Nm". Read as: Tighten to 0.6 N·m (5.3 lbf·in). Is that right?');
+    expect(words.torqueCheckLines({ reading: { value: 0.6, unit: 'Nm' }, other: '', self: true }, 'file')).toEqual({ yours: 'Your file:', read: 'Read as:', shown: 'Tighten to 0.6 N·m (5.3 lbf·in)', also: null, asks: 'Is that right?' });
+    // A note that ends in a stop ("max.") gives one stop at the end of a sentence, never two.
+    expect(words.tells.torqueWill(words.torqueShown(0.8, 'Nm', 'max.'))).toBe('The guide will show: Tighten to 0.8 N·m (7.1 lbf·in) max.');
+    expect(words.say.torquesNow(4, [words.torqueShown(0.8, 'Nm', 'max.')])).toBe('Step 4: the torque is now 0.8 N·m (7.1 lbf·in) max.');
+    expect(words.say.torquesNow(4, [words.torqueShown(0.5, 'Nm', 'max.'), words.torqueShown(0.8, 'Nm', 'printed on it.')])).toBe('Step 4 now has 2 torques: 0.5 N·m (4.4 lbf·in) max and 0.8 N·m (7.1 lbf·in) printed on it.');
+    expect(words.torqueCheck({ reading: { value: 0.8, unit: 'Nm', note: 'max.' }, sentence: 'Tighten to max. 0.8 Nm', other: 'No more' }, 'text')).not.toContain('..');
+    // An older line on the card is worded in the past; only the newest says how to change it.
+    expect(words.say.torqueWas(12, '0.5 N·m (4.4 lbf·in) max')).toBe('Step 12: 0.5 N·m (4.4 lbf·in) max was added.');
+    expect(words.say.torqueWas(9, null)).toBe('Step 9: no torque was added.');
+    // Where the words stood, by what the author brought.
+    expect([sourceWord({ input: 'procedure', file: { type: 'text' } }), sourceWord({ input: 'procedure', file: { type: 'docx' } }), sourceWord({ input: 'steps', file: { type: 'xlsx' } }), sourceWord({ input: 'steps', file: { type: 'csv' } })]).toEqual(['text', 'document', 'file', 'file']);
+    expect([words.heading.from('text'), words.heading.from('document'), words.heading.from('file')]).toEqual(['From your text', 'From your document', 'From your file']);
+    expect([words.putBack('text'), words.putBack('document'), words.putBack('file')]).toEqual(['Put back what the text said', 'Put back what the document said', 'Put back what the file said']);
+    expect([words.unitFromText('text'), words.unitFromText('document'), words.unitFromText('file')]).toEqual(['Chosen because it is the only unit your text names.', 'Chosen because it is the only unit your document names.', 'Chosen because it is the only unit this cell names.']);
+    expect([words.answer.noTorqueFrom(false), words.answer.noTorqueFrom(true)]).toEqual(['No torque from this sentence', 'No torque from this cell']);
+    // (After the sixth round's check: a cell with no unit of its own, whose unit is the column heading's or the unit column's; and the heading
+    // of a torque to type whose first answer writes none.)
+    expect([words.unitFromHeading(), words.unitFromHeading('Unit')]).toEqual(['Chosen because it is the unit in the column heading.', 'Chosen because it is the unit in the column "Unit".']);
+    expect(words.torqueCheckLines({ reading: { value: 0.6, unit: 'Nm' }, other: 'Angle: 90', heading: 'Torque (Nm)' }, 'file').yours).toBe('Your file, column "Torque (Nm)":');
+    expect([words.heading.torqueType, words.heading.torqueOrNot]).toEqual(['A torque to type', 'A torque, or not?']);
   });
 });

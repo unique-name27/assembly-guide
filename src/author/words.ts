@@ -37,6 +37,31 @@ export function torquesShown(torques: readonly { value: number; unit: Torque['un
   return torques.map((torque) => torqueShown(torque.value, torque.unit, torque.note, torques.length > 1 && torque.row !== null ? nameOf(torque.row) : undefined));
 }
 
+/**
+ * What the author brought, as the page calls it: text that was pasted is "your text", a Word document "your document", a
+ * spreadsheet "your file". Every line that says where words stood says it by this ("From your text", "Your document: ...",
+ * "Put back what the file said").
+ */
+export type SourceWord = 'text' | 'document' | 'file';
+export function sourceWord(intake: { input: string; file: { type: string } } | null | undefined): SourceWord {
+  return intake?.file.type === 'text' ? 'text' : intake?.file.type === 'docx' ? 'document' : 'file';
+}
+
+/** A sentence that ends after a torque: the torque's own note may end in a stop ("max."), and the sentence then ends in that one, not in two. */
+const noStop = (shown: string): string => shown.replace(/\.+$/, '');
+
+/** `heading`: the torque stood in a cell with no unit of its own; the cell is quoted as written, and its column is named beside it. */
+function torqueCheckLines(check: { reading: { value: number; unit: Torque['unit']; note?: string }; other: string; self?: true; heading?: string }, from: SourceWord): { yours: string; read: string; shown: string; also: string | null; asks: string } {
+  const self = check.self === true || check.other === '';
+  return {
+    yours: check.heading !== undefined ? `Your ${from}, column "${check.heading}":` : `Your ${from}:`,
+    read: 'Read as:',
+    shown: `Tighten to ${noStop(torqueShown(check.reading.value, check.reading.unit, check.reading.note))}`,
+    also: self ? null : 'The step also says:',
+    asks: self ? 'Is that right?' : 'Does that change the torque?',
+  };
+}
+
 export const words = {
   // ---- what a row is ----
   rowNoMatch: (name: string) => (name === '' ? 'Nothing in the model matches this row.' : `Nothing in the model matches "${name}".`),
@@ -227,9 +252,16 @@ export const words = {
     lookAt: 'Look at this',
     editWords: 'Edit the words',
     keepWritten: 'Keep it as written',
-    removeTorque: 'Remove the torque',
+    /**
+     * The answer of a torque question that writes nothing, of both kinds ("a torque to type", and "check this torque", which holds
+     * its reading back): the step never held a torque from that sentence, so the button does not speak of removing one. One name
+     * for one thing. `cell`: the words stood in a cell of a spreadsheet. (Kind B's was "Remove the torque".)
+     */
+    noTorqueFrom: (cell: boolean) => (cell ? 'No torque from this cell' : 'No torque from this sentence'),
     /** The first answer of "check this torque": it names the value and the unit it keeps, as the guide will print them ("Keep 0.6 N·m (5.3 lbf·in)"). */
     keepTorque: (shown: string) => `Keep ${shown}`,
+    /** In a torque answer that is typed: the small button that shows the field for a note. The common answer is value, unit, button. */
+    addTorqueNote: 'Add a note (such as max)',
     /** The second answer of "check this torque": another value, typed. */
     useOtherTorque: 'Use this value instead',
     yesAtStep: (n: number) => `Yes, at step ${n}`,
@@ -251,7 +283,9 @@ export const words = {
     noShape: 'The guide will list it with no picture.',
     out: 'The guide will not mention it.',
     /** Under the button that sets a torque, before it is pressed: what the guide will print ("The guide will show: Tighten to 6 lbf·in (0.68 N·m)."). */
-    torqueWill: (shown: string) => `The guide will show: Tighten to ${shown}.`,
+    torqueWill: (shown: string) => `The guide will show: Tighten to ${noStop(shown)}.`,
+    /** Under the answer of a torque question that writes no torque. */
+    noTorque: 'The guide will show no torque from it.',
   },
 
   // ---- a torque the author types ----
@@ -278,8 +312,10 @@ export const words = {
   torqueNoValue: 'Type the value first.',
   torqueNotPlain: 'Type the value as a plain number, such as 0.6.',
   torqueNoUnit: 'Choose the unit first.',
-  /** Under the list of units, when the tool chose one: where it has that from. */
-  unitFromText: 'Chosen because it is the only unit your text names.',
+  /** Under the list of units, when the tool chose one: where it has that from. A cell of a spreadsheet is called a cell. */
+  unitFromText: (from: SourceWord = 'text') => (from === 'file' ? 'Chosen because it is the only unit this cell names.' : `Chosen because it is the only unit your ${from} names.`),
+  /** The same, for a cell that holds no unit of its own: the unit is the one of its column heading, or of the row's cell in a unit column. */
+  unitFromHeading: (unitHeading?: string) => (unitHeading === undefined ? 'Chosen because it is the unit in the column heading.' : `Chosen because it is the unit in the column "${unitHeading}".`),
   /** In "Edit the words", where a step may have several torques: why "Done editing" has nothing to do yet, and what happens to a line with no value. */
   torqueLineNoUnit: (n: number) => `Choose the unit of torque ${n} first.`,
   torqueLineNotPlain: (n: number) => `Type torque ${n} as a plain number, such as 0.6.`,
@@ -294,13 +330,40 @@ export const words = {
    * the guide's own words, and the other sentence, line or cell of the step that may bear on it. `from`: where the words
    * stood ("text" for a procedure, "file" for a spreadsheet).
    */
-  torqueCheck: (check: { reading: { value: number; unit: Torque['unit']; note?: string }; sentence: string; other: string }, from: 'text' | 'file') =>
-    `Your ${from} says "${check.sentence}". The tool read: Tighten to ${torqueShown(check.reading.value, check.reading.unit, check.reading.note)}. The step also says "${check.other}". Does that change the torque?`,
+  torqueCheck: (check: { reading: { value: number; unit: Torque['unit']; note?: string }; sentence: string; other: string; self?: true; heading?: string }, from: SourceWord) => {
+    const lines = torqueCheckLines(check, from);
+    return `${lines.yours} "${check.sentence}". ${lines.read} ${lines.shown}. ${lines.also === null ? '' : `${lines.also} "${check.other}". `}${lines.asks}`;
+  },
+  /**
+   * The same question as the card draws it: short lines, the other sentence set apart, and the question itself last.
+   * `also` is null for the self check (the question is about the torque's own sentence alone, and asks "Is that right?").
+   */
+  torqueCheckLines,
+  /** On every torque that could not be read in a text: the sentence is not taken out of the step by any answer. */
+  sentenceStays: `The sentence stays in the step's words. Use Edit the words to change it.`,
+  /** The headings of a card's own questions about torque, by their kind, and of the text that names a torque outside every step. */
+  heading: {
+    torqueCheck: 'Check this torque',
+    torqueType: 'A torque to type',
+    /** A torque to type whose sentence may not be about tightening at all: its first answer writes no torque. */
+    torqueOrNot: 'A torque, or not?',
+    textOutside: 'Text outside the steps',
+    wholeGuide: 'About the whole guide',
+    step: 'About this step',
+    /** Above the author's own words on a card. */
+    from: (from: SourceWord) => `From your ${from}`,
+    /** Lines of the last card that say something about the file and ask nothing. */
+    facts: 'Good to know',
+  },
+  /** The button that puts back what was read, after the author changed it. */
+  putBack: (from: SourceWord) => `Put back what the ${from} said`,
   /** On "What we found": how many torques the author will be asked about, the two sorts apart. '' when there are none. */
   foundTorques: (unread: number, toCheck: number) =>
     [unread > 0 ? `${unread} ${many(unread, 'torque', 'torques')} could not be read.` : '', toCheck > 0 ? `${toCheck} ${many(toCheck, 'torque was read and needs', 'torques were read and need')} a look.` : ''].filter((each) => each !== '').join(' '),
   /** (Said of the torques that are asked about only: one that read plainly is in its step already.) */
   foundTorquesNext: (n: number) => `${many(n, 'It is not', 'None of them is')} in the guide until you have answered: you are asked about ${many(n, 'it', 'each one')} after "Continue".`,
+  /** On "What we found", beside the torques that are asked about: how many read plainly and are in their steps. '' when none. */
+  foundTorquesRead: (n: number) => (n === 0 ? '' : `${n} ${many(n, 'torque was', 'torques were')} read with nothing to ask.`),
   /** The head of the review counts what is open in the whole draft, and says so: "21 open in all". (The card's own tag counts the card.) */
   openInAll: (n: number) => `${n} open in all`,
 
@@ -421,7 +484,15 @@ export const words = {
      * What a step holds after a torque was typed or kept, or after "Edit the words" changed its torques: every one of them
      * as it now stands. A step that holds more than one says how many ("Step 2 now has 2 torques: ... and ...").
      */
-    torquesNow: (n: number, shown: readonly string[]) => (shown.length === 0 ? `Step ${n} now has no torque.` : shown.length === 1 ? `Step ${n}: the torque is now ${shown[0] ?? ''}.` : `Step ${n} now has ${shown.length} torques: ${shown.slice(0, -1).join(', ')} and ${shown[shown.length - 1] ?? ''}.`),
+    torquesNow: (n: number, shown: readonly string[]) =>
+      shown.length === 0 ? `Step ${n} now has no torque.` : shown.length === 1 ? `Step ${n}: the torque is now ${noStop(shown[0] ?? '')}.` : `Step ${n} now has ${shown.length} torques: ${shown.slice(0, -1).map(noStop).join(', ')} and ${noStop(shown[shown.length - 1] ?? '')}.`,
+    /**
+     * The same answer once a newer one stands under it on the card: what that answer did, in the past ("Step 12: 0.5 N·m
+     * (4.4 lbf·in) max was added."). `shown` null: the answer wrote no torque.
+     */
+    torqueWas: (n: number, shown: string | null) => (shown === null ? `Step ${n}: no torque was added.` : `Step ${n}: ${noStop(shown)} was added.`),
+    /** Behind the newest line that says an answer back, and only there: Undo takes back the newest. */
+    undoIt: 'Use Undo to change it.',
     callout: () => 'The words were changed.',
     calloutPlaced: (n: number) => `It is shown at step ${n}.`,
     toolNote: (name: string) => `The extra line for "${name}" was changed.`,

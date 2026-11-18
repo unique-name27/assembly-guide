@@ -36,8 +36,35 @@ describe('kind A, "could not be read": the step holds no torque, a question is o
     const asked = torqueQuestions(draft);
     expect(asked.length).toBeGreaterThan(0);
     expect(asked.every((question) => question.code === STEP_TORQUE), asked.map((question) => question.code).join(' ')).toBe(true);
-    expect(asked[0]?.answers.map((answer) => answer.id)).toEqual(['value', 'remove']);
+    // (Sixth round, N4: a sentence that holds no tightening verb and no torque label may not be about tightening at all. Its question
+    // is marked, its first answer is the safe one, and no unit is chosen from it. Before, every question began with the typed value.)
+    const first = asked[0];
+    expect(first?.answers.map((answer) => answer.id)).toEqual(first?.mayNotBeTorque ? ['remove', 'value'] : ['value', 'remove']);
+    if (first?.mayNotBeTorque) expect(first.unit).toBeNull();
     expect(built(draft)).toEqual([[], []]);
+  });
+
+  it('which of them are marked "may not be the torque to tighten to": those with no tightening verb, no participle of one and no torque label', () => {
+    const marked = ASKED_A.filter((text) => torqueQuestions(pasted(`Close the lid. ${text}`, 'Fit the fan.'))[0]?.mayNotBeTorque === true);
+    expect(marked).toEqual([
+      'Remove the old screws (0.8 Nm).',
+      'Remove the three M5 screws (2.5 Nm).',
+      'Fit the lid with no screws (0.6 Nm).',
+      'Keep the old setting (0.8 Nm).',
+      'Fit the servo (1.2 Nm).',
+      'Connect the motor (12 Nm).',
+      'Use the blue driver (0.6 Nm).',
+      'Open the lid (0.6 Nm).',
+      'Replace the clutch (0.9 Nm).',
+      'The thread fails at 1.2 Nm.',
+      'The thread strips at 1.2 Nm.',
+      'The insert pulls out at 1.2 Nm.',
+      'The clutch slips at 0.9 Nm, which is too high.',
+      '0.8 Nm is too much.',
+      'Thread damage starts at around 0.8 Nm.',
+      '0.6 Nm on the board',
+      '2 Nm then 90°C',
+    ]);
   });
 });
 
@@ -69,9 +96,11 @@ describe('kind B, "check this torque": the reading is kept back, and one press k
       unit: 'Nm',
       check: { reading: { value: 0.8, unit: 'Nm', note: 'max' }, sentence: 'Tighten the 4 screws to 0.8 Nm max', other: 'No more' },
       // (Fifth round, screens: the question says the reading as the guide's own player will print it, and the first button names it.)
-      message: 'Your text says "Tighten the 4 screws to 0.8 Nm max". The tool read: Tighten to 0.8 N·m (7.1 lbf·in) max. The step also says "No more". Does that change the torque?',
+      // (Sixth round, screens: the same question in short lines, 'Your text: ... Read as: ... The step also says: ...'; it was 'Your text says "...". The tool read: ...'.)
+      message: 'Your text: "Tighten the 4 screws to 0.8 Nm max". Read as: Tighten to 0.8 N·m (7.1 lbf·in) max. The step also says: "No more". Does that change the torque?',
     });
-    expect(question?.answers.map((answer) => answer.label)).toEqual(['Keep 0.8 N·m (7.1 lbf·in) max', 'Use this value instead', 'Remove the torque']);
+    // (After the sixth round's check, c: the answer that writes no torque has kind A's name. It was 'Remove the torque'.)
+    expect(question?.answers.map((answer) => answer.label)).toEqual(['Keep 0.8 N·m (7.1 lbf·in) max', 'Use this value instead', 'No torque from this sentence']);
     // Kept: the torque is as if it had been read, with the place it stood at and the rule that read it.
     const kept = press(draft, question?.answers[0]?.action);
     expect(kept.steps[0]?.torque).toMatchObject([{ value: 0.8, unit: 'Nm', note: 'max', rule: 'torque.value-unit' }]);
@@ -79,7 +108,7 @@ describe('kind B, "check this torque": the reading is kept back, and one press k
     expect(at?.text.slice(at.from, at.to)).toBe('0.8 Nm');
   });
 
-  it('"Remove the torque" and "type another value" answer it too', () => {
+  it('"No torque from this sentence" and "type another value" answer it too', () => {
     const draft = pasted('Close the lid. Tighten to 0.8 Nm. No more.');
     const question = torqueQuestions(draft)[0];
     const removed = press(draft, question?.answers[2]?.action);
@@ -96,7 +125,9 @@ describe('kind B, "check this torque": the reading is kept back, and one press k
   });
 
   it('a step with a sentence that could not be read and a torque that could: two questions, each answered by itself', () => {
-    const draft = pasted('Close the lid. The thread strips at 1.2 Nm. Tighten the screws to 0.8 Nm.');
+    // (Sixth round, N4: the sentence here holds a tightening verb, so it may itself say the torque and is asked about by itself. The
+    // sentence this test had before, "The thread strips at 1.2 Nm.", holds none: see the next test.)
+    const draft = pasted('Close the lid. Tighten the nuts to 1.2 Nm for now. Tighten the screws to 0.8 Nm.');
     expect(torques(draft)).toEqual([[]]);
     const asked = torqueQuestions(draft);
     expect(asked.map((question) => question.code)).toEqual([STEP_TORQUE, STEP_TORQUE_CHECK]);
@@ -106,6 +137,21 @@ describe('kind B, "check this torque": the reading is kept back, and one press k
     const done = press(kept, torqueQuestions(kept)[0]?.answers[1]?.action);
     expect(torqueQuestions(done)).toEqual([]);
     expect(torques(done)).toEqual([[[0.8, 'Nm', null]]]);
+  });
+
+  it('(N4) one odd sentence that may not be about tightening, beside one understood torque: ONE question, "check this torque", that quotes it', () => {
+    for (const odd of ['The thread strips at 1.2 Nm.', 'The Nm figure is on the label.', 'Over 0.8 Nm cracks the board.']) {
+      const draft = pasted(`Close the lid. ${odd} Tighten the screws to 0.8 Nm.`);
+      expect(torques(draft), odd).toEqual([[]]);
+      const asked = torqueQuestions(draft);
+      // (Before: [STEP_TORQUE, STEP_TORQUE_CHECK], the same words asked about twice.)
+      expect(asked.map((question) => question.code), odd).toEqual([STEP_TORQUE_CHECK]);
+      expect(asked[0]?.check, odd).toMatchObject({ reading: { value: 0.8, unit: 'Nm' }, sentence: 'Tighten the screws to 0.8 Nm', other: odd.replace(/\.$/, '') });
+      const kept = press(draft, asked[0]?.answers[0]?.action);
+      expect(torques(kept), odd).toEqual([[[0.8, 'Nm', null]]]);
+      expect(torqueQuestions(kept), odd).toEqual([]);
+      expect(built(kept), odd).toEqual([[[0.8, 'Nm', null]]]);
+    }
   });
 
   it('a saved draft keeps the question with its reading, and a reading that is no whole torque is not let in', () => {
@@ -172,8 +218,8 @@ describe('the sheet rules, through a typed sheet to the draft and the built guid
     const draft = sheetDraft([row(1, '0.8 Nm'), row(2, '0.6')], [...HEAD, heading]);
     expect(torques(draft)).toEqual([[], []]);
     expect(torqueQuestions(draft).map((question) => [question.code, question.message])).toEqual([
-      [STEP_TORQUE, `"${heading}: 0.8 Nm" could not be read as a torque. Type the value and its unit, or remove the torque.`],
-      [STEP_TORQUE, `"${heading}: 0.6" could not be read as a torque. Type the value and its unit, or remove the torque.`],
+      [STEP_TORQUE, `"${heading}: 0.8 Nm" could not be read as a torque. Type the value and its unit, or choose no torque.`],
+      [STEP_TORQUE, `"${heading}: 0.6" could not be read as a torque. Type the value and its unit, or choose no torque.`],
     ]);
     expect(built(draft)).toEqual([[], []]);
   });
@@ -202,7 +248,8 @@ describe('the sheet rules, through a typed sheet to the draft and the built guid
     expect(torques(draft)).toEqual([[], [[0.6, 'Nm', null]]]);
     const asked = torqueQuestions(draft);
     // (Fifth round, screens: the question is worded with the torque as the guide's own player prints it; of a spreadsheet it says "Your file".)
-    expect(asked.map((question) => [question.code, question.message])).toEqual([[STEP_TORQUE_CHECK, `Your file says "2 Nm". The tool read: Tighten to 2 N·m (18 lbf·in). The step also says "${heading}: ${cell}". Does that change the torque?`]]);
+    // (After the sixth round's check, a: the cell is quoted as written, with its column named; it was 'Your file: "2 Nm"', words the file does not hold.)
+    expect(asked.map((question) => [question.code, question.message])).toEqual([[STEP_TORQUE_CHECK, `Your file, column "Torque (Nm)": "2". Read as: Tighten to 2 N·m (18 lbf·in). The step also says: "${heading}: ${cell}". Does that change the torque?`]]);
     expect(built(draft)).toEqual([[], [[0.6, 'Nm', null]]]);
     const kept = press(draft, asked[0]?.answers[0]?.action);
     expect(torques(kept)).toEqual([[[2, 'Nm', null]], [[0.6, 'Nm', null]]]);
@@ -215,7 +262,7 @@ describe('the sheet rules, through a typed sheet to the draft and the built guid
   it('S4: a dash or "n/a" in the Torque column gives no torque and no question, and "What we found" counts them once', () => {
     const draft = sheetDraft([row(1, '-'), row(2, '—'), row(3, 'n/a'), row(4, 'none'), row(5, '0.6 Nm'), row(6, 'TBD')], [...HEAD, 'Torque']);
     expect(torques(draft)).toEqual([[], [], [], [], [[0.6, 'Nm', null]], []]);
-    expect(torqueQuestions(draft).map((question) => question.message)).toEqual(['"TBD" could not be read as a torque. Type the value and its unit, or remove the torque.']);
+    expect(torqueQuestions(draft).map((question) => question.message)).toEqual(['"TBD" could not be read as a torque. Type the value and its unit, or choose no torque.']);
     expect(worthChecking(draft, parts, kinds).filter((line) => line.code === 'NO_TORQUE_ROWS').map((line) => line.message)).toEqual(['4 rows give no torque (a dash or n/a).']);
     expect(built(draft)).toEqual([[], [], [], [], [[0.6, 'Nm', null]], []]);
   });
@@ -224,8 +271,8 @@ describe('the sheet rules, through a typed sheet to the draft and the built guid
     const draft = sheetDraft([row(1, '0.6', '0.8'), row(2, '0.7 Nm', '0.7 Nm'), row(3, '0.6 Nm', '0.8 Nm')], [...HEAD, 'Torque min', 'Torque max']);
     expect(torques(draft)).toEqual([[], [[0.7, 'Nm', null]], []]);
     expect(torqueQuestions(draft).map((question) => [question.code, question.message, question.unit])).toEqual([
-      [STEP_TORQUE, '"min 0.6, max 0.8" is a range. Type the one value to show, or remove the torque.', null],
-      [STEP_TORQUE, '"min 0.6 Nm, max 0.8 Nm" is a range. Type the one value to show, or remove the torque.', 'Nm'],
+      [STEP_TORQUE, '"min 0.6, max 0.8" is a range. Type the one value to show, or choose no torque.', null],
+      [STEP_TORQUE, '"min 0.6 Nm, max 0.8 Nm" is a range. Type the one value to show, or choose no torque.', 'Nm'],
     ]);
     expect(built(draft)).toEqual([[], [[0.7, 'Nm', null]], []]);
   });

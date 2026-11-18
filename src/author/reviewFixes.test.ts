@@ -149,7 +149,7 @@ describe('torques that are never guessed', () => {
     const draft = sheetDraft([[1, 'Fit the fans', 'FAN-0218L4', 'Fan', 6, 35, 'oz-in']], ['Step', 'Instruction', 'Part number', 'Part name', 'Quantity', 'Torque (Nm)', 'Torque unit']);
     expect(draft.steps[0]?.torque).toEqual([]);
     const asked = openQuestions(draft, parts, kinds).filter((question) => question.code === 'STEP_TORQUE');
-    expect(asked.map((question) => question.message)).toEqual(['"35 oz-in" is in a unit this tool cannot show. Type the value in N·m, cN·m, in-lb, ft-lb or kgf·cm, or remove the torque.']);
+    expect(asked.map((question) => question.message)).toEqual(['"35 oz-in" is in a unit this tool cannot show. Type the value in N·m, cN·m, in-lb, ft-lb or kgf·cm, or choose no torque.']);
   });
 });
 

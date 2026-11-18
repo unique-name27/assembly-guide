@@ -116,6 +116,8 @@ function roleOfWords(words: string, input: 'steps' | 'bom'): { role: Role | null
   // other words say is looked at by torqueHeading, and when they are not understood every filled cell of the column is asked about.
   if (input === 'steps' && hasWords(words, 'torque')) return { role: 'torque', unsure: true };
   if (words === '' || notUsed(words, input)) return { role: null, unsure: false };
+  // "Stage 2", "Pass 1": a further stage of the torque. It goes with the torque (where the sheet has a Torque column: see mapColumns).
+  if (input === 'steps' && /^(?:stage|pass) \d{1,2}$/.test(words)) return { role: 'torqueWith', unsure: true };
   for (const [prefix, role] of PREFIXES) {
     if (words.startsWith(`${prefix} `) && (input === 'steps' || role !== 'torque')) return { role, unsure: true };
   }
@@ -235,7 +237,9 @@ export function mapColumns(grid: Grid, header: { row: number; rows: 1 | 2 }, inp
   headings.forEach((heading, c) => {
     if (heading === '') return;
     const { words, unit } = normHeading(heading);
-    const found = grid.hiddenCols.includes(c) ? { role: null, unsure: false } : roleOfWords(words, input);
+    // (A heading that is only "+/-" or "±" has no words: it is the tolerance, and goes with the torque.)
+    const plusMinus = input === 'steps' && /^(?:\+\s*\/\s*-|±)$/.test(heading.normalize('NFKC').trim());
+    const found: { role: Role | null; unsure: boolean } = grid.hiddenCols.includes(c) ? { role: null, unsure: false } : plusMinus ? { role: 'torqueWith', unsure: true } : roleOfWords(words, input);
     const column: MappedColumn = { c, heading, role: found.role, by: 'synonym', unsure: found.unsure };
     // A heading that is only a unit ("Nm", "in-lb") is the torque, in that unit.
     const bare = foldTorqueUnit(heading);
@@ -302,22 +306,28 @@ export function mapColumns(grid: Grid, header: { row: number; rows: 1 | 2 }, inp
     }
   }
 
-  // A column headed Angle, Turn, Then, Tolerance, Limit or Min/Max goes with the torque only where it stands beside the torque's
-  // columns (the Torque column, its unit, its note, or another such column that does). Anywhere else the heading says something else.
-  const family = new Set<Role>(['torque', 'torqueUnit', 'torqueNote']);
-  const beside = new Set<number>(columns.filter((column) => column.role !== null && family.has(column.role)).map((column) => column.c));
-  for (let grew = true; grew; ) {
-    grew = false;
-    for (const column of columns) {
-      if (column.role !== 'torqueWith' || beside.has(column.c) || !(beside.has(column.c - 1) || beside.has(column.c + 1))) continue;
-      beside.add(column.c);
-      grew = true;
+  // A column headed Angle, Final angle, Angle of turn, Degrees, Deg, Turn, Then, Tolerance, Tol, +/-, Limit, Min, Max, Min/Max,
+  // Passes, Stage N or Pass N goes with the torque wherever it stands in a sheet that has exactly ONE torque column: a row with
+  // a torque and something in such a column is asked about. In a sheet with two torque columns or more it goes with the torque
+  // only where it stands beside the torque's columns (the Torque column, its unit, its note, or another such column that does);
+  // and in a sheet with no torque column the heading says something else.
+  const torqueColumns = columns.filter((column) => column.role === 'torque').length;
+  if (torqueColumns !== 1) {
+    const family = new Set<Role>(['torque', 'torqueUnit', 'torqueNote']);
+    const beside = new Set<number>(columns.filter((column) => column.role !== null && family.has(column.role)).map((column) => column.c));
+    for (let grew = true; grew; ) {
+      grew = false;
+      for (const column of columns) {
+        if (column.role !== 'torqueWith' || beside.has(column.c) || !(beside.has(column.c - 1) || beside.has(column.c + 1))) continue;
+        beside.add(column.c);
+        grew = true;
+      }
     }
-  }
-  for (const column of columns) {
-    if (column.role === 'torqueWith' && !beside.has(column.c)) {
-      column.role = null;
-      column.unsure = false;
+    for (const column of columns) {
+      if (column.role === 'torqueWith' && !beside.has(column.c)) {
+        column.role = null;
+        column.unsure = false;
+      }
     }
   }
 

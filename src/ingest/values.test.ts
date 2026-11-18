@@ -153,7 +153,7 @@ describe('parseTorque', () => {
 
   it('refuses two units that disagree, and says what the first one comes to', () => {
     expect(parseTorque('0.6 N·m (6.3 in-lb)')).toEqual([{ ok: false, code: 'TORQUE_UNITS_DISAGREE', seen: '0.6 N·m (6.3 in-lb)' }]);
-    expect(torqueRefused('TORQUE_UNITS_DISAGREE', '0.6 N·m (6.3 in-lb)')).toBe('Your file says 0.6 N·m and 6.3 in-lb. Those are not the same: 0.6 N·m is 5.3 in-lb. Type the one value to show and choose its unit, or remove the torque.');
+    expect(torqueRefused('TORQUE_UNITS_DISAGREE', '0.6 N·m (6.3 in-lb)')).toBe('Your file says 0.6 N·m and 6.3 in-lb. Those are not the same: 0.6 N·m is 5.3 in-lb. Type the one value to show and choose its unit, or choose no torque.');
   });
 
   const refused: [string, string][] = [
@@ -173,9 +173,9 @@ describe('parseTorque', () => {
   }
 
   it('says each refusal in a plain sentence', () => {
-    expect(torqueRefused('TORQUE_RANGE', '0.5 to 0.7 Nm')).toBe('"0.5 to 0.7 Nm" is a range. Type the one value to show, or remove the torque.');
-    expect(torqueRefused('TORQUE_NO_UNIT', '0.6')).toBe('The torque "0.6" has no unit. Type the value and choose its unit, or remove the torque.');
-    expect(torqueRefused('TORQUE_UNIT_UNKNOWN', '35 oz-in')).toBe('"35 oz-in" is in a unit this tool cannot show. Type the value in N·m, cN·m, in-lb, ft-lb or kgf·cm, or remove the torque.');
+    expect(torqueRefused('TORQUE_RANGE', '0.5 to 0.7 Nm')).toBe('"0.5 to 0.7 Nm" is a range. Type the one value to show, or choose no torque.');
+    expect(torqueRefused('TORQUE_NO_UNIT', '0.6')).toBe('The torque "0.6" has no unit. Type the value and choose its unit, or choose no torque.');
+    expect(torqueRefused('TORQUE_UNIT_UNKNOWN', '35 oz-in')).toBe('"35 oz-in" is in a unit this tool cannot show. Type the value in N·m, cN·m, in-lb, ft-lb or kgf·cm, or choose no torque.');
   });
 
   const nothing = ['hand tight', 'Tighten the nine screws.', 'Fit the M3 x 4 mm screws.', 'Wait 5 minutes.', 'Use the 2.5 mm hex key.', 'Push in the 16 memory modules.', 'See step 3 to 5.'];

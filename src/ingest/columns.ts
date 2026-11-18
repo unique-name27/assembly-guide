@@ -120,8 +120,10 @@ export const COLUMNS: readonly ColumnDef[] = [
     'The unit of the Torque column, when that column holds numbers only.'),
   more('torqueNote', 'Torque note', 'row', ['torque remark', 'torque sequence'],
     'A short remark shown beside the torque.'),
-  // (Read only beside the Torque column: see mapColumns. Its headings are never written with the word "torque": such a heading is a torque column that is asked about.)
-  more('torqueWith', 'Goes with the torque', 'row', ['angle', 'turn', 'turns', 'rotation', 'then', 'tolerance', 'tol', 'limit', 'limits', 'min max', 'max min'],
+  // CLOSED. (Read wherever it stands in a sheet with one Torque column, and beside the torque's columns in a sheet with more: see
+  // mapColumns, which also knows "+/-", "Stage N" and "Pass N". Its headings are never written with the word "torque": such a
+  // heading is a torque column that is asked about.)
+  more('torqueWith', 'Goes with the torque', 'row', ['angle', 'final angle', 'angle of turn', 'degrees', 'deg', 'turn', 'turns', 'rotation', 'then', 'tolerance', 'tol', 'limit', 'limits', 'min', 'max', 'min max', 'max min', 'passes'],
     'Something that changes the torque of its row: an angle to turn further, a tolerance, a limit. The tool asks about the torque of every row that has one.'),
   more('cadName', 'Name in the CAD file', 'row', ['cad name', 'model name', 'also called'],
     'For people who know the CAD file: the exact name of the part or sub-assembly in it.', true),

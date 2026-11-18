@@ -82,7 +82,7 @@ export function parseQty(text: string): Read<{ n: number; unit: string | null }>
 
 // ---- torque ----
 
-export { foldTorqueUnit, foldWidth, goesOnFromAbove, judgeStep, limitOfNote, looksLikeTorqueUnit, namesTorqueUnit, oneUnitOf, parseTorqueCell, parseTorqueSentence, parseUnitCell, readPiece, sentences, shownOf, stepReads, TORQUE_CHECK, torquesAgree, unitValues, unitsNamed, withoutUnits } from './torque';
+export { foldTorqueUnit, foldWidth, goesOnFromAbove, instructionWord, judgeStep, torqueLabelIn, torqueValuesIn, limitOfNote, looksLikeTorqueUnit, namesTorqueUnit, oneUnitOf, parseTorqueCell, parseTorqueSentence, parseUnitCell, readPiece, sentences, shownOf, stepReads, TORQUE_CHECK, torquesAgree, unitValues, unitsNamed, withoutUnits } from './torque';
 export type { PieceKind, StepAsk, StepPiece, StepTorque, TorqueCheck, TorqueRead } from './torque';
 
 /**

@@ -5,11 +5,11 @@
  * what can be done with the step.
  */
 import { useLayoutEffect, useState } from 'preact/hooks';
-import { itemsOfCard, rowsOfCard, type Writer } from '../../author/controller';
+import { itemsOfCard, PLAIN_FACTS, rowsOfCard, type Writer } from '../../author/controller';
 import type { DraftFile, DraftStep } from '../../author/draft';
-import { partsNotMentioned, stepName, type Question } from '../../author/questions';
+import { partsNotMentioned, STEP_TORQUE, STEP_TORQUE_CHECK, stepName, type Question } from '../../author/questions';
 import type { View } from '../../author/view';
-import { words } from '../../author/words';
+import { sourceWord, words } from '../../author/words';
 import type { Where } from '../../ingest/intake';
 import { Ask } from './Ask';
 import { alsoShow, Btn, Choice, Field, focusOn, keepInView, PickList, setFallback, Tag } from './bits';
@@ -104,7 +104,7 @@ function WhatItSays({ writer, draft, step, view }: { writer: Writer; draft: Draf
         {' '}
         <Tag kind="Changed" text="Changed by you" />{' '}
         <Btn id={`step-put-back-${field}`} cls="w-inline" onPress={() => writer.act({ type: 'put-back-file', about: step.id, field })}>
-          Put back what the file said
+          {words.putBack(sourceWord(draft.intake))}
         </Btn>
       </>
     ) : null;
@@ -186,35 +186,71 @@ function WhatItSays({ writer, draft, step, view }: { writer: Writer; draft: Draf
   );
 }
 
-function OwnQuestions({ writer, own }: { writer: Writer; own: readonly Question[] }) {
+/**
+ * What the answers to the card's own questions came to, one line each, in the order they were given. A question of the card
+ * itself leaves the card once it is answered: what a typed or kept torque came to is then shown, with its value and its unit,
+ * until the card is left (the live region says the same sentence).
+ *
+ * Where the lines stand: straight above the card's next question while one is open (its heading gets the keyboard), and
+ * straight under the card's title once none is (the title gets it). Either way the newest line and what has the keyboard
+ * are seen together, also on a card that is a few lines tall.
+ */
+function SaidLines({ writer, own }: { writer: Writer; own: readonly Question[] }) {
   const settled = writer.settled.value;
-  // A question of the card itself leaves the card once it is answered. What a typed torque came to is then shown where the
-  // question stood, with its value and its unit, until the card is left (the live region says the same sentence).
   const said = settled.filter((each) => each.said !== undefined && each.question.row === undefined && !own.includes(each.question));
-  // The newest of these lines is seen together with whatever gets the keyboard after the answer (the heading of the card's next
-  // question stands right under it): the author reads what was written without scrolling back for it.
   const newest = said.length === 0 ? null : said.length === 1 ? 'step-said' : `step-said-${said.length}`;
   const newestSaid = said[said.length - 1]?.said ?? '';
   useLayoutEffect(() => {
     alsoShow(newest);
     if (newest !== null) keepInView();
+    // (The card is left, or a newer line takes this one's place: nothing is held for this line any more.)
+    return () => alsoShow(null);
   }, [newest, newestSaid]);
   return (
     <>
-      {/* One line for each question that was answered, in the order they were answered: the last is the newest, and is kept in view (see alsoShow in bits.tsx). */}
-      {said.map((each, index) => (
-        <p class="w-said" id={index === 0 ? 'step-said' : `step-said-${index + 1}`} data-newest={index === said.length - 1 ? 'true' : undefined} key={`said-${each.question.code}-${each.question.about ?? index}`}>
-          <Tag kind="Done" text="Done" /> {each.said} Use Undo to change it.
-        </p>
-      ))}
-      {own.map((question, index) => (
-        <section class="w-own" key={`${question.code}|${question.about ?? ''}`} aria-labelledby={`ask-${index + 1}-title`}>
-          <h3 id={`ask-${index + 1}-title`} tabIndex={-1}>
-            <Tag kind="Needs you" /> {question.code === 'PARTS_NOT_MENTIONED' ? 'Parts not in your file' : question.code === 'GUIDE_NO_TITLE' ? 'The name of the guide' : question.code === 'FITTED_SUGGESTED' ? 'What arrives fitted' : 'About this step'}
-          </h3>
-          <Ask key={`${question.code}|${question.about ?? ''}`} writer={writer} question={question} prefix={`ask-${index + 1}`} headingId={`ask-${index + 1}-title`} settled={settled.find((each) => each.question === question)} />
-        </section>
-      ))}
+      {/* The last line is the newest, and is kept in view (see alsoShow in bits.tsx). Undo takes back the newest answer only: only that line says so, and the older ones are worded in the past. */}
+      {said.map((each, index) => {
+        const last = index === said.length - 1;
+        return (
+          <p class="w-said" id={index === 0 ? 'step-said' : `step-said-${index + 1}`} data-newest={last ? 'true' : undefined} key={`said-${each.question.code}-${each.question.about ?? index}`}>
+            <Tag kind="Done" text="Done" /> {last ? `${each.said} ${words.say.undoIt}` : (each.was ?? each.said)}
+          </p>
+        );
+      })}
+    </>
+  );
+}
+
+/** What a question of the card itself is headed: by what it is. The two sorts of torque question differ at a glance. */
+function headingOf(question: Question, outside: boolean): string {
+  if (question.code === 'PARTS_NOT_MENTIONED') return 'Parts not in your file';
+  if (question.code === 'GUIDE_NO_TITLE') return 'The name of the guide';
+  if (question.code === 'FITTED_SUGGESTED') return 'What arrives fitted';
+  if (question.code === STEP_TORQUE_CHECK) return words.heading.torqueCheck;
+  // (A sentence that may not be about tightening: its first answer writes no torque, so the heading does not say there is one to type.)
+  if (question.code === STEP_TORQUE) return question.mayNotBeTorque === true ? words.heading.torqueOrNot : words.heading.torqueType;
+  if (outside) return words.heading.textOutside;
+  return question.step === undefined ? words.heading.wholeGuide : words.heading.step;
+}
+
+function OwnQuestions({ writer, own, view }: { writer: Writer; own: readonly Question[]; view: View }) {
+  const settled = writer.settled.value;
+  // (A question about a note of the reader: the note itself says what it is about and where it stands in the document.)
+  const noteOf = (question: Question) => (question.code === 'NOTE_CHECK' && question.about !== undefined ? view.notes.find((each) => each.id === question.about)?.note : undefined);
+  return (
+    <>
+      {own.map((question, index) => {
+        const note = noteOf(question);
+        return (
+          <section class="w-own" key={`${question.code}|${question.about ?? ''}`} data-code={question.code} aria-labelledby={`ask-${index + 1}-title`}>
+            <h3 id={`ask-${index + 1}-title`} tabIndex={-1}>
+              <Tag kind="Needs you" /> {headingOf(question, note?.code === 'TEXT_NAMES_TORQUE')}
+            </h3>
+            {/* (Text outside every step: the card says where it stands, so that the author can find it in the document.) */}
+            <Ask key={`${question.code}|${question.about ?? ''}`} writer={writer} question={question} prefix={`ask-${index + 1}`} headingId={`ask-${index + 1}-title`} settled={settled.find((each) => each.question === question)} place={question.step === undefined ? (note?.at?.place ?? null) : null} />
+          </section>
+        );
+      })}
     </>
   );
 }
@@ -233,6 +269,7 @@ function WholeGuide({ writer, draft }: { writer: Writer; draft: DraftFile }) {
   const stepTo = to !== '' && stepChoices.some((each) => each.value === to) ? to : (stepChoices[0]?.value ?? '');
   const none = chosen ? null : 'Every part of the model is accounted for.';
   const typed = name.trim();
+  const facts = (draft.intake?.notes ?? []).filter((note) => PLAIN_FACTS.includes(note.code));
   return (
     <>
       <dl class="w-says" id="guide-about">
@@ -249,6 +286,20 @@ function WholeGuide({ writer, draft }: { writer: Writer; draft: DraftFile }) {
         </div>
       </dl>
       <p class="w-soft">Change these in More, under "About this guide".</p>
+
+      {/* What the reader says about the file that asks nothing ("2 rows give no torque"): a plain line, here where "To do" leads to it. */}
+      {facts.length > 0 && (
+        <section class="w-facts" id="guide-facts" tabIndex={-1} aria-labelledby="guide-facts-title">
+          <h3 id="guide-facts-title">{words.heading.facts}</h3>
+          <ul class="w-notes" id="guide-facts-list">
+            {facts.map((note, index) => (
+              <li key={index} data-code={note.code}>
+                {note.message}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <h3 id="rest-title">Parts not in your file</h3>
       {draft.restFitted ? (
@@ -379,6 +430,8 @@ export function StepReview({ writer }: { writer: Writer }) {
         )}
         {open > 0 ? <Tag kind="Needs you" text={words.card.needsHere(open)} /> : tags.origin === null ? <Tag kind="Done" text={words.card.done} /> : null}
       </h2>
+      {/* (With no question left on the card the keyboard goes to the title: the line that says the last answer back stands straight under it.) */}
+      {items.own.length === 0 && <SaidLines writer={writer} own={items.own} />}
       {step && (step.origin === 'suggested' || step.origin === 'read') && (
         <Btn
           id="step-confirm"
@@ -389,11 +442,12 @@ export function StepReview({ writer }: { writer: Writer }) {
           {confirmed ? 'Confirmed' : 'This step is right'}
         </Btn>
       )}
-      <OwnQuestions writer={writer} own={items.own} />
+      {items.own.length > 0 && <SaidLines writer={writer} own={items.own} />}
+      <OwnQuestions writer={writer} own={items.own} view={view} />
 
       {step && (
         <>
-          <h3 class="w-part">From your file</h3>
+          <h3 class="w-part">{words.heading.from(sourceWord(draft.intake))}</h3>
           <FileWords view={view} step={step} />
         </>
       )}

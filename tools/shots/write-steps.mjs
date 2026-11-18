@@ -24,6 +24,8 @@
 //                  what the fourth check of the mode still found, promise by promise (tools/shots/write-fourth.mjs)
 //   write-fifth, write-fifth-small
 //                  what the fifth check of the mode still found, promise by promise (tools/shots/write-fifth.mjs)
+//   write-sixth, write-sixth-small, write-sixth-stills
+//                  what the fifth check found on the screens, promise by promise, and the stills of that round (tools/shots/write-sixth.mjs)
 //   write-stills-torque
 //                  the stills of the torque questions, for the design check: those of the fourth round (the end of
 //                  tools/shots/write-fourth.mjs), then those of the fifth (the end of tools/shots/write-fifth.mjs)
@@ -46,6 +48,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fifthRuns } from './write-fifth.mjs';
+import { sixthRuns } from './write-sixth.mjs';
 import { fixRuns } from './write-fixes.mjs';
 import { fourthRuns } from './write-fourth.mjs';
 import { moreRuns } from './write-more.mjs';
@@ -366,7 +369,7 @@ export function writeRuns({ js, verdict, walkKit, walkUi, projectDir, outDir, bi
   const file = (name) => join(fixtures, name).replace(/\\/g, '/');
   const noFixtures = [{ name: 'the instruction fixtures are missing', eval: js(async () => { throw new Error('fixtures/standin-4u/instructions has no steps-messy.xlsx and its expected files: run "npm run fixtures:instructions" and "npm run fixtures:expected"'); }) }];
   const needed = ['steps-messy.xlsx', 'expected/steps-messy.decisions.json', 'expected/steps-messy.guide.json'];
-  if (!needed.every((name) => existsSync(join(fixtures, name)))) return { 'write-keys': noFixtures, 'write-wide': noFixtures, 'write-draft': noFixtures, 'write-preview': noFixtures, 'write-fixes': noFixtures, 'write-second': noFixtures, 'write-third': noFixtures, 'write-fourth': noFixtures, 'write-fourth-picture': noFixtures, 'write-fifth': noFixtures, 'write-fifth-small': noFixtures, 'write-stills-torque': noFixtures };
+  if (!needed.every((name) => existsSync(join(fixtures, name)))) return { 'write-keys': noFixtures, 'write-wide': noFixtures, 'write-draft': noFixtures, 'write-preview': noFixtures, 'write-fixes': noFixtures, 'write-second': noFixtures, 'write-third': noFixtures, 'write-fourth': noFixtures, 'write-fourth-picture': noFixtures, 'write-fifth': noFixtures, 'write-fifth-small': noFixtures, 'write-sixth': noFixtures, 'write-sixth-small': noFixtures, 'write-sixth-stills': noFixtures, 'write-stills-torque': noFixtures };
   const decisions = JSON.parse(readFileSync(join(fixtures, 'expected', 'steps-messy.decisions.json'), 'utf8'));
   const expected = readFileSync(join(fixtures, 'expected', 'steps-messy.guide.json'), 'utf8');
   const MESSY = file('steps-messy.xlsx');
@@ -1640,5 +1643,7 @@ export function writeRuns({ js, verdict, walkKit, walkUi, projectDir, outDir, bi
   const fifth = fixable && existsSync(join(fixtures, 'sources', 'procedure-clean.txt')) && existsSync(join(fixtures, 'expected', 'procedure-clean.decisions.json')) ? fifthRuns({ js, jw, verdict, fresh, ready, file, fixtures }) : { 'write-fifth': noFixtures, 'write-fifth-small': noFixtures };
   const { designStills: fifthStills = [], ...fifthNamed } = fifth;
   const torqueRun = torqueStills.length + fifthStills.length > 0 ? [...torqueStills, ...fifthStills, { name: 'verdict', eval: js(verdict) }] : noFixtures;
-  return { 'write-keys': keysRun, 'write-wide': wideRun, 'write-draft': draftRun, 'write-preview': previewRun, 'write-fixes': fixes['write-fixes'], ...second, ...third, ...fourthNamed, ...fifthNamed, 'write-stills-torque': torqueRun, ...more };
+  // What the fifth check found on the screens: two runs, and the stills of the round (write-sixth.mjs).
+  const sixth = fixable && existsSync(join(fixtures, 'sources', 'procedure-clean.txt')) && existsSync(join(fixtures, 'expected', 'procedure-clean.decisions.json')) ? sixthRuns({ js, jw, verdict, fresh, ready, file, fixtures }) : { 'write-sixth': noFixtures, 'write-sixth-small': noFixtures, 'write-sixth-stills': noFixtures };
+  return { 'write-keys': keysRun, 'write-wide': wideRun, 'write-draft': draftRun, 'write-preview': previewRun, 'write-fixes': fixes['write-fixes'], ...second, ...third, ...fourthNamed, ...fifthNamed, ...sixth, 'write-stills-torque': torqueRun, ...more };
 }

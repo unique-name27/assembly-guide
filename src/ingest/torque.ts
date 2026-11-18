@@ -25,6 +25,29 @@
  *    torque" (TORQUE_CHECK): the torque's own sentence was understood in full and something else
  *    in the step may bear on it (R4); it carries the reading, and the torque is not written until
  *    the author answers.
+ *    The sixth round, so that the rules cost the author less typing and never a wrong torque:
+ *      N1  the closed forms are wider (a place that runs on, one relative clause, names behind a
+ *          fastener noun, inch thread sizes, more tails and lead-ins, the passive behind the words
+ *          of a check, "Use the driver to tighten", "... screws tightened to"); each list is
+ *          still closed and written once;
+ *      N2  the self check: a sentence that is no closed form (R1 or R2 failed) but holds exactly
+ *          one value, straight behind a lead-in, behind a tightening verb, with nothing behind it
+ *          that R3 does not know and no word that says "no", doubts, limits or undoes, is kind B
+ *          with its own sentence alone (see selfCheck in readSentence);
+ *      N3  a label, and a whole tightening clause, read behind any finished sentence that holds
+ *          nothing which may bear on a torque; a value alone behind a finished sentence that is
+ *          no instruction is kind B with that sentence;
+ *      N4  one understood torque beside one refused sentence that may not be about tightening
+ *          at all is ONE question (kind B with that sentence); and a kind A about such a
+ *          sentence is marked `mayNotBeTorque`.
+ *    The seventh round put the principle back where the sixth had refused listed words and let
+ *    every other word pass: the fasteners of N1's participle form are a closed thing
+ *    (closedFasteners); the self check of N2 has one closed shape (selfShape) and no passive;
+ *    what is tightened holds no second clause and a tool ends in a tool noun (readThing,
+ *    toolWords); the thing of a passive has one head (passiveThing); and N3 no longer reads a
+ *    label behind a sentence that is no instruction. Undoing is also said by a particle
+ *    (undoesLine), and the words of the closed lists of scale, doubt and comparison are looked
+ *    for in the sentences before and behind a torque (bearsBefore, bearsBehind).
  *
  * Nothing is repaired and nothing is converted. A wrong torque is the worst thing this tool can
  * do; a question too many costs the author one key press.
@@ -32,11 +55,20 @@
 import type { Torque } from '../schema/guide';
 import { ABBREVIATIONS, COUNT_UNITS, FASTENER_WORDS, MEASURE_UNITS, NON_PART_NOUNS, NUMBER_WORDS, PACK_WORDS, SIGNAL_WORDS, TOOL_NOUNS } from './lexicon';
 
-/** What a question of kind B carries: what was read, the whole sentence it was read from, and the sentence or line that raised the question. */
+/**
+ * What a question of kind B carries: what was read, the whole sentence it was read from, and the sentence or line that raised
+ * the question. `self` (N2, the self check): nothing else in the step raised it; the torque's own sentence is not one of the
+ * closed forms, and the question is about that sentence alone. `other` is then ''.
+ * `heading` (a cell of a step sheet that holds no unit of its own): the heading of the cell's column. `sentence` is then the
+ * cell as written ("0.6"), and the unit is the one of that heading ("Torque (Nm)"), or of the cell of the column `unitHeading`.
+ */
 export interface TorqueCheck {
   reading: { value: number; unit: Torque['unit']; note?: string };
   sentence: string;
   other: string;
+  self?: true;
+  heading?: string;
+  unitHeading?: string;
 }
 
 /**
@@ -65,6 +97,8 @@ const UNIT_FORMS: readonly [string, Torque['unit'] | null][] = [
   ['N[\\s.·•-]?cm', 'cNm'],
   ['mN[\\s.·•-]?m', null],
   ['kN[\\s.·•-]?m', null],
+  // (Newton millimetres: known to be a torque, and not shown. "600 Nmm" is asked about, never passed over.)
+  ['N[\\s.·•-]?mm', null],
   ['kgf?[\\s.·•-]?cm', 'kgf-cm'],
   ['kgf?[\\s.·•-]?m', null],
   ['ozf?\\.?[\\s.·•-]?in(?:ch(?:es)?)?\\.?', null],
@@ -348,6 +382,8 @@ const LIMIT_WORDS =
   'approx\\.?|approximately|about|around|roughly|circa|ca\\.?|nominal(?:ly)?|nom\\.?|typ\\.?|typical(?:ly)?';
 /** A limit word and what may stand between it and its value: "max 0.8", "Max: 0.8", "max. torque 0.8", "Maximum torque: 0.8", "Torque (max): 0.8". */
 const LIMIT_FRONT = new RegExp(`(?:(${LIMIT_WORDS})(?![\\p{L}\\p{N}])(?:\\s+torque(?![\\p{L}\\p{N}]))?|torque\\s*\\(\\s*(${LIMIT_WORDS})\\s*\\))\\s*[:=]?\\s*`, 'iuy');
+/** A limit word at the end of a text, with the colon or the space behind it: what may stand between a lead-in and its number. */
+const LIMIT_BEFORE = new RegExp(`(?<![\\p{L}\\p{N}])(?:${LIMIT_WORDS})\\s*[:=]?\\s*$`, 'iu');
 const limitOf = (word: string): 'min' | 'max' | null =>
   /^(?:min|at\s+least|no\s+less|not\s+less|more\s+than|greater|over|above|(?:or|and)\s+(?:more|above|over|higher|greater|up)|lower|lsl)/i.test(word)
     ? 'min'
@@ -392,6 +428,15 @@ const BETWEEN_SIGNS = /[<>≤≥]=?\s*(?:\p{L}{1,3}\s*[<>≤≥]=?\s*)?/uy;
 
 /** A thread size: "M3", "M2.5", "M3x8". The name of the thing a torque is for; the grammar knows it and passes over it. */
 const SIZE = /^m\d{1,2}(?:[.,]\d)?(?:[x×]\d{1,3}(?:[.,]\d+)?)?$/;
+/**
+ * CLOSED (R1a). The inch thread sizes the sentence reader knows as sizes beside the M sizes: the unified coarse and fine threads
+ * from number 0 to half an inch, written "6-32", "#6-32", "1/4-20" or "1/4"-20". Two numbers with a dash that are not in this
+ * list ("5-7") are never a size.
+ */
+const INCH_SIZES = new Set([
+  '0-80', '1-64', '1-72', '2-56', '2-64', '3-48', '3-56', '4-40', '4-48', '5-40', '5-44', '6-32', '6-40', '8-32', '8-36', '10-24', '10-32', '12-24', '12-28',
+  '1/4-20', '1/4-28', '5/16-18', '5/16-24', '3/8-16', '3/8-24', '7/16-14', '7/16-20', '1/2-13', '1/2-20',
+]);
 /** Words that make the number after them a name, not a value: "step 3", "table 2", "P/N 1234". */
 const LABELS = new Set(['step', 'steps', 'fig', 'figure', 'table', 'page', 'item', 'items', 'pos', 'position', 'rev', 'revision', 'section', 'note', 'size', 'kit', 'bag', 'slot', 'bay', 'hole', 'holes', 'no', 'nr', 'number', 'qty', 'quantity', 'pn', 'p/n', 'part', 'ref', 'stage']);
 /** Words after a number that are not the noun it counts: they join it to the next number, or to the rest of the sentence ("5 for steel"). */
@@ -914,7 +959,13 @@ function classify(s: Scan, group: Group, context: Context): Outcome {
   // The least and the most in one group are a range, whatever stands between them.
   const limits = new Set(atoms.map((atom) => atom.limit).filter((limit) => limit !== null));
   if (group.tail.limit) limits.add(group.tail.limit);
-  if (limits.size > 1 || group.tail.clash || relations.includes('range')) return out(refuse('TORQUE_RANGE', whole));
+  if (limits.size > 1 || group.tail.clash) return out(refuse('TORQUE_RANGE', whole));
+  if (relations.includes('range')) {
+    // It is called a range only when it is written as one: two values ("5-7 in-lb", "0.5 to 0.7"), every value with its unit, or a
+    // range said again in a second unit. "2 Nm and 1/4" (of a turn) and "1 to 4 to 0.6" are something this reader could not read.
+    const again = atoms.length === 4 && relations[0] === 'range' && relations[2] === 'range' && atoms[1]?.unit !== undefined && atoms[3]?.unit !== undefined;
+    return out(refuse(atoms.length === 2 || again || atoms.every((atom) => atom.unit !== undefined) ? 'TORQUE_RANGE' : 'TORQUE_UNREADABLE', whole));
+  }
   // Two numbers with nothing between them that parts them: "1 500 Nm", "0.6, 0.8 Nm", "0;6 Nm". Read as neither.
   if (relations.includes('unclear')) return out(refuse(hasUnit ? 'TORQUE_UNCLEAR' : 'TORQUE_UNREADABLE', whole));
   // Two values of which one has no unit, with nothing known that makes them one.
@@ -1094,6 +1145,8 @@ export function parseTorqueCell(text: string, unitHint?: Torque['unit']): Torque
   // Two torques or more in one cell: each keeps the size it is for as the head of its note ("M3: 0.6 Nm; M4: 1.2 Nm" is 0.6 N·m "M3"
   // and 1.2 N·m "M4"). Without its size a torque would no longer say which screws it is for; one with no size is asked about.
   if (outcomes.some((_, n) => !sizes[n])) return notUnderstood();
+  // And two torques for one size ("M3: 0.6 Nm; M3: 0.8 Nm") do not say which screws each is for either: asked about, as one question.
+  if (new Set(sizes.map((size) => (size ?? '').toLowerCase())).size < sizes.length) return [refuse(TORQUE_TWO, whole)];
   return outcomes.map((each, n): TorqueRead => {
     const read = each.read;
     if (!read.ok) return read;
@@ -1175,6 +1228,13 @@ export function sentences(text: string, fine = false): { text: string; from: num
       const unit = sticky(UNIT_AT, text, i - word.length);
       if (fine && word !== '' && unit !== null && unit[0].length > word.length + 1) continue;
     }
+    // (A "!" or "?" inside brackets that were opened in the middle of a sentence does not end it when the sentence goes on in small
+    // letters: "Tighten (carefully!) to 0.6 Nm" is one sentence. Brackets round a whole sentence, "(Do this first!)", are that sentence.)
+    if (char !== '.' && end > i + 1) {
+      const before = text.slice(start, i);
+      const open = Math.max(before.lastIndexOf('('), before.lastIndexOf('['));
+      if (open > Math.max(before.lastIndexOf(')'), before.lastIndexOf(']')) && before.slice(0, open).trim() !== '' && /^\p{Ll}/u.test(text.slice(next))) continue;
+    }
     push(end);
   }
   push(text.length);
@@ -1197,7 +1257,8 @@ const after = (s: Scan, i: number): { tok: Tok | undefined; index: number } => {
 /** True when the number at piece `i` is named by the word in front of it: "step 3", "table 2", "No. 6", "P/N 1234", "#4". */
 function labelled(s: Scan, i: number): boolean {
   let prev = before(s, i);
-  if (isMark(prev.tok, '#')) return true;
+  // ("#4": the sign is written against its number. "# 3" with a space between them is a sign and a number.)
+  if (isMark(prev.tok, '#')) return prev.index === i - 1;
   if (isMark(prev.tok, '.:')) prev = before(s, prev.index);
   const tok = prev.tok;
   return tok !== undefined && (tok.k === 'word' || tok.k === 'name') && LABELS.has(tok.low);
@@ -1243,7 +1304,7 @@ function accounted(s: Scan, i: number): boolean {
 const UNIT_HEAD = /^(?:[ckm]?n|newtons?|in|inch|inches|ft|foot|feet|lbf?s?|pounds?|ozf?|kgf?|kp|kpm|g)$/;
 
 /** What a bracket behind a value may point to: "(see table 2)", "(page 12)", "(fig. 3)". */
-const REFERENCE = new Set(['fig', 'figure', 'table', 'page', 'step', 'steps', 'section', 'item', 'pos', 'position', 'drawing', 'sheet', 'ref', 'stage']);
+const REFERENCE = new Set(['fig', 'figure', 'table', 'page', 'step', 'steps', 'section', 'item', 'pos', 'position', 'drawing', 'sheet', 'ref', 'stage', 'eco']);
 /** What a count behind a value may count: "(4 places)", "to 4 corners". */
 const COUNT_NOUNS = new Set<string>([...NON_PART_NOUNS, ...FASTENER_WORDS, ...COUNT_UNITS, ...PACK_WORDS, 'standoff', 'screw', 'bolt', 'nut', 'pass', 'notch', 'stage', 'location', 'rail', 'bracket', 'clip', 'tab']);
 const isCountNoun = (word: string): boolean => COUNT_NOUNS.has(word) || COUNT_NOUNS.has(word.replace(/e?s$/, '')) || COUNT_NOUNS.has(word.replace(/s$/, '')) || /^(?:times|passes|notches|percent|degrees?|deg|x|people)$/.test(word);
@@ -1282,6 +1343,8 @@ const PASSIVE_LEADS: readonly (readonly string[])[] = [['are', 'to', 'be'], ['is
 const SET_NOUNS = new Set(['torque', 'driver', 'screwdriver']);
 /** CLOSED (R1a). The lead-ins of more than one word. The others are "to", "at" and a colon. Longest first. */
 const LONG_LEAD_INS: readonly (readonly string[])[] = [
+  ['to', 'the', 'specified', 'torque', 'of'],
+  ['to', 'a', 'tightening', 'torque', 'of'],
   ['to', 'a', 'final', 'torque', 'of'],
   ['to', 'a', 'torque', 'of'],
   ['with', 'a', 'torque', 'of'],
@@ -1302,6 +1365,67 @@ const TORQUE_LABELS: readonly (readonly string[])[] = [['tightening', 'torque'],
 /** CLOSED (R3). The shapes and kinds of "in a cross pattern", "in a diagonal sequence", "in a star order". */
 const TAIL_SHAPES = new Set(['cross', 'diagonal', 'star', 'criss-cross', 'crisscross']);
 const TAIL_KINDS = new Set(['pattern', 'sequence', 'order']);
+/** CLOSED (R3). The tails of one word: "to 0.6 Nm each", "the screws diagonally to", "to 0.6 Nm again". */
+const TAIL_WORDS = new Set(['each', 'evenly', 'alternately', 'diagonally', 'crosswise', 'gradually', 'again']);
+/** CLOSED (R3). What a tail may point to: "as shown in figure 4", "per drawing D-1042", "see table 3", "per ECO 1234", "as shown on the label". */
+const POINTER_NOUNS = new Set(['drawing', 'figure', 'fig', 'table', 'eco', 'label']);
+/** CLOSED (R1a). The verbs of the one relative clause what is tightened may hold: "the four screws that hold the fan", "the screw that secures the drive". */
+const RELATIVE_VERBS = new Set(['hold', 'holds', 'secure', 'secures', 'retain', 'retains', 'fix', 'fixes']);
+/** CLOSED (R1a). What a check begins with before the plain passive: "Check that all screws are tightened to", "Make sure the nuts are torqued to". Longest first. */
+const CHECK_LEADS: readonly (readonly string[])[] = [['make', 'sure', 'that'], ['check', 'that'], ['verify', 'that'], ['ensure', 'that'], ['make', 'sure'], ['ensure']];
+/** CLOSED (N2). The verbs that undo a fastening, in each of their forms; and "back off". A sentence that holds one is never asked about as a reading to keep. */
+const UNDO_VERBS = new Set([
+  'loosen', 'loosens', 'loosened', 'loosening', 'slacken', 'slackens', 'slackened', 'slackening', 'release', 'releases', 'released', 'releasing', 'undo', 'undoes', 'undone', 'undoing',
+  'unscrew', 'unscrews', 'unscrewed', 'unscrewing', 'remove', 'removes', 'removed', 'removing',
+]);
+/**
+ * CLOSED (R1a, N2). Words that begin another clause. None may stand in the thing of a passive ("The thread strips WHEN screws
+ * are tightened to" tells what happens, it does not say what to do), nor between a tightening verb and its lead-in in a
+ * sentence the self check asks about.
+ */
+const CLAUSE_WORDS = new Set([
+  'when', 'whenever', 'if', 'unless', 'until', 'till', 'once', 'after', 'before', 'as', 'so', 'because', 'since', 'while', 'whilst', 'where', 'but', 'though', 'although', 'which',
+  'who', 'whose', 'or', 'then', 'than',
+]);
+/** CLOSED (R1a, N2). Words that stand for a thing. Behind the head of what is tightened one of them begins another clause: "The boss cracks and IT is tightened to". */
+const PRONOUNS = new Set(['it', 'they', 'them', 'he', 'she', 'we', 'you']);
+/** CLOSED (N1). Words that say a fastener is not the one this step puts in: "the used screws", "the same nut", "the other bolts". */
+const USED_WORDS = new Set(['used', 'same', 'existing', 'original', 'other', 'others', 'removed', 'loose', 'loosened', 'damaged', 'stripped', 'spare', 'broken', 'worn']);
+/** CLOSED (N2). Words straight before a lead-in that make it part of a place or an amount: "close to", "next to", "short of". The self check does not ask about such a sentence. */
+const NEAR_WORDS = new Set(['close', 'closer', 'near', 'nearer', 'next', 'short', 'shy', 'prior', 'halfway', 'partway', 'midway', 'way', 'excess', 'due', 'up', 'down', 'back', 'on']);
+/** CLOSED (R1a). Names of parts that end in "ing": in what is tightened they are names, not participles. "the screws on the fan housing". */
+const ING_NOUNS = new Set(['housing', 'casing', 'bearing', 'coupling', 'fitting', 'spring', 'mounting', 'railing', 'shielding', 'tubing', 'bushing', 'opening', 'wiring']);
+/** CLOSED (R1a). Participles and words of a rating that do not end in "ed": last before a lead-in they say what another part is good for. "a board BUILT to 1 Nm", "a boss GOOD to 2 Nm". */
+const RATING_WORDS = new Set(['built', 'made', 'held', 'known', 'kept', 'proven', 'shown', 'sold', 'bent', 'worn', 'good', 'safe']);
+/** CLOSED (R4). Words that scale a value: in a sentence before a torque they may bear on it. "Steel lids take double.", "Half the value below for plastic." */
+const SCALE_WORDS = new Set(['half', 'halve', 'halved', 'double', 'doubled', 'triple', 'tripled', 'twice', 'thrice', 'quarter', 'third', 'thirds']);
+/**
+ * CLOSED (N2, seventh round). How a sentence the self check asks about may say the tightening is done, between what is tightened
+ * and the lead-in: "Tighten the screws finger tight, then to", "Tighten the nuts a little at a time to", "Tighten each nut in two
+ * steps to". One of these at most, and "first" behind it at most.
+ */
+const HOW_PHRASES: readonly (readonly string[])[] = [
+  ['a', 'little', 'at', 'a', 'time'],
+  ...['in'].flatMap((head) => ['two', 'three', '2', '3'].flatMap((count) => ['steps', 'stages', 'passes'].map((kind) => [head, count, kind]))),
+  ['finger', 'tight'],
+  ['hand', 'tight'],
+  ['by', 'hand'],
+  ['finger-tight'],
+  ['hand-tight'],
+  ['lightly'],
+];
+/** CLOSED (R4, seventh round). Words of a sentence before a torque that point forward to it: "Do not follow the next line.", "The following is stale.", "Ignore the line below." */
+const POINTER_WORDS = new Set(['next', 'following', 'follows', 'below']);
+/** CLOSED (R4, seventh round). Words of a sentence before a torque that tell of a value being changed or not settled: "This step changed in rev C.", "Engineering is still deciding." */
+const SETTLING_WORDS = new Set(['changed', 'approved', 'discussion', 'deciding', 'review']);
+/** CLOSED (R4, seventh round). The comparatives that may say a value is to be other than the one read: "Use less on plastic.", "Leave plastic ones looser." */
+const COMPARATIVES = new Set(['less', 'more', 'lower', 'higher', 'greater', 'lighter', 'tighter', 'looser']);
+/** CLOSED (seventh round). The particles that make an instruction undo a fastening: "Take off the screws.", "Take the screws out.", "Break the nuts loose." */
+const UNDO_PARTICLES = new Set(['out', 'off', 'loose', 'free', 'away']);
+/** CLOSED (seventh round). Words that say a fastener was taken from elsewhere: a lone value behind "Fit the screws from the scrapped unit." is not their torque. */
+const SALVAGED_WORDS = new Set(['scrapped', 'salvaged', 'reused', 'recycled']);
+/** CLOSED (seventh round). The verbs a later clause of an instruction that puts fasteners in may begin with, beside the fitting and tightening verbs. */
+const PUTTING_VERBS = new Set(['place', 'insert', 'start', 'seat']);
 /**
  * CLOSED (R2, R3, R4). The verbs an instruction begins with: what is done to a part, a cable, a tool or the work itself.
  * None of them turns, tightens or loosens anything (not turn, rotate, screw, loosen, release, undo).
@@ -1319,17 +1443,18 @@ const NO_WORD = /^(?:not|no|never|none|nothing|nobody|nowhere|neither|nor|hardly
 const DOUBT_WORDS = new Set([
   'old', 'was', 'were', 'former', 'formerly', 'previous', 'previously', 'instead', 'wrong', 'avoid', 'except', 'unless', 'rather', 'obsolete', 'superseded', 'longer', 'tbc', 'tbd',
   'tba', 'unconfirmed', 'confirmed', 'provisional', 'pending', 'draft', 'maybe', 'probably', 'perhaps', 'possibly', 'supposedly', 'think', 'believe', 'guess', 'remember',
-  'reference', 'unknown', 'unsure', 'ignore', 'incorrect', 'outdated', 'deprecated', 'cancelled', 'withdrawn',
+  'reference', 'unknown', 'unsure', 'ignore', 'incorrect', 'outdated', 'deprecated', 'cancelled', 'withdrawn', 'allegedly', 'apparently', 'reportedly', 'error', 'mistake',
+  'mistakenly', 'wrongly', 'incorrectly', 'accidentally', 'disregard', 'unverified',
 ]);
 /** CLOSED. Limit words that say a limit and nothing else. */
 const LIMIT_PURE = new Set([
   'max', 'maximum', 'min', 'minimum', 'limit', 'limits', 'most', 'least', 'exceed', 'exceeds', 'exceeded', 'exceeding', 'approx', 'approximately', 'roughly', 'circa', 'ca',
-  'nominal', 'nominally', 'nom', 'typ', 'typical', 'typically', 'tolerance', 'tol', 'lsl', 'usl', 'upwards', 'upward', 'than',
+  'nominal', 'nominally', 'nom', 'typ', 'typical', 'typically', 'tolerance', 'tol', 'lsl', 'usl', 'upwards', 'upward', 'than', 'highest', 'lowest',
 ]);
 /** CLOSED. Limit words that are also everyday words of place and amount ("the screws under the fan", "the upper screws"). */
 const LIMIT_PLACE = new Set(['up', 'over', 'under', 'above', 'below', 'about', 'around', 'more', 'less', 'greater', 'higher', 'lower', 'upper', 'beyond']);
 /** CLOSED (R1a). Words of how much, how far and how often: none of them may stand in what is tightened ("the screws only", "them almost", "the nuts twice"). */
-const AMOUNT_WORDS = new Set(['only', 'just', 'almost', 'nearly', 'exactly', 'half', 'double', 'triple', 'twice', 'thrice', 'once', 'initially', 'partly', 'partially', 'turn', 'turns', 'rotation', 'rotations', 'revolution', 'revolutions']);
+const AMOUNT_WORDS = new Set(['only', 'just', 'almost', 'nearly', 'exactly', 'half', 'double', 'triple', 'twice', 'thrice', 'once', 'again', 'initially', 'partly', 'partially', 'halfway', 'partway', 'midway', 'turn', 'turns', 'rotation', 'rotations', 'revolution', 'revolutions']);
 /** CLOSED (R1a). Behind the fastener noun of what is tightened only a place may follow: "the screws ON the cover", "the nuts OF each heatsink", "the screws AND the nuts". */
 const PLACE_WORDS = new Set(['on', 'of', 'in', 'at', 'for', 'from', 'under', 'behind', 'along', 'around', 'near', 'beside', 'inside', 'through', 'across', 'above', 'below', 'between', 'holding', 'securing', 'retaining', 'fixing', 'and']);
 /** CLOSED (R4). The nouns that speak of the value itself. */
@@ -1407,6 +1532,8 @@ const isNounWord = (word: string): boolean =>
 function placedNumber(l: Line, j: number): boolean {
   const tok = l.t[j];
   if (tok?.k !== 'num') return false;
+  // (A number of an inch thread size, "the 10-32 screws", is part of a name.)
+  if (inchSizes(l.s).inside.has(l.ix[j] ?? -1)) return true;
   // ("0.6 N", "5.3 in", "5 lb": the head of a torque unit may be a torque unit that was broken. Not "2 in each bay".)
   const next = lw(l.t[j + 1]);
   if (UNIT_HEAD.test(next) && !(next === 'in' && /^\d{1,4}$/.test(tok.raw) && l.t[j + 2]?.k === 'word')) return false;
@@ -1416,9 +1543,100 @@ function placedNumber(l: Line, j: number): boolean {
 /** A name as a part number or a tool size is written: plain letters and digits, with a digit among them, joined by dashes, dots or slashes. ("ma６x" and "¹max" are not.) */
 const plainName = (written: string): boolean => /^[A-Za-z0-9]+(?:[-./][A-Za-z0-9]+)*$/.test(written) && /\d/.test(written);
 
-/** A thread size at `j`, with its length when it has one: "M3", "M3x8", "M3 x 4", "M3 x 4 mm". The place behind it, or `j` when no size stands there. */
+/**
+ * An inch thread size that starts at piece `i` of a scan (the "#", or the first number): "#6-32", "10-32", "1/4-20", "1/4"-20",
+ * with its length when it has one ("6-32 x 1/4", "10-32 x 0.5 in"). The piece behind it, or -1 when none stands there. Only the
+ * shape is looked at here; inchSizes says where one counts.
+ */
+function inchSizeFrom(s: Scan, i: number): number {
+  const whole = (tok: Tok | undefined): tok is Extract<Tok, { k: 'num' }> => tok !== undefined && tok.k === 'num' && /^\d{1,2}$/.test(tok.raw);
+  let j = isMark(s.toks[i], '#') ? i + 1 : i;
+  const a = s.toks[j];
+  if (!whole(a)) return -1;
+  let key = a.raw;
+  j += 1;
+  if (isMark(s.toks[j], '/')) {
+    const b = s.toks[j + 1];
+    if (!whole(b)) return -1;
+    key += `/${b.raw}`;
+    j += 2;
+    if (isMark(s.toks[j], '"”″')) j += 1;
+  }
+  const c = s.toks[j + 1];
+  if (!isMark(s.toks[j], '-') || !whole(c) || !INCH_SIZES.has(`${key}-${c.raw}`)) return -1;
+  j += 2;
+  // Its length: "x 1/4", "x 1/2"", "x 0.5 in", "x 12 mm".
+  let k = skipWs(s, j);
+  if (lw(s.toks[k]) === 'x' || isMark(s.toks[k], '×')) {
+    k = skipWs(s, k + 1);
+    if (s.toks[k]?.k === 'num') {
+      k += 1;
+      if (isMark(s.toks[k], '/') && s.toks[k + 1]?.k === 'num') k += 2;
+      if (isMark(s.toks[k], '"”″')) k += 1;
+      else if (/^(?:in|inch|mm)$/.test(lw(s.toks[skipWs(s, k)])) && s.toks[k]?.k === 'ws') k = skipWs(s, k) + 1;
+      j = k;
+    }
+  }
+  return j;
+}
+
+/** True when the number at piece `i` of a scan is the length of an M thread size: the "6" of "M3 x 6", the "4" of "M3 × 4 mm". It is part of a name, never the head of a value. */
+function sizeLength(s: Scan, i: number): boolean {
+  const by = before(s, i);
+  if (!(lw(by.tok) === 'x' || isMark(by.tok, '×'))) return false;
+  const size = before(s, by.index).tok;
+  return size?.k === 'name' && SIZE.test(size.low);
+}
+
+const INCH_FOUND = new WeakMap<Scan, { starts: Map<number, number>; inside: Set<number> }>();
+/**
+ * The inch thread sizes of a text: where each starts and ends among its pieces, and every piece that is inside one. A size
+ * counts where it is written with its "#", where a fastener noun follows it within three words ("10-32 pan head screws"), or
+ * where it stands alone in brackets ("(6-32 x 1/4)"); and never straight before a torque unit ("to 6-32 Nm" is two values).
+ */
+function inchSizes(s: Scan): { starts: Map<number, number>; inside: Set<number> } {
+  const had = INCH_FOUND.get(s);
+  if (had) return had;
+  const found = { starts: new Map<number, number>(), inside: new Set<number>() };
+  INCH_FOUND.set(s, found);
+  for (let i = 0; i < s.toks.length; i += 1) {
+    const tok = s.toks[i];
+    if (!tok || !(isMark(tok, '#') || tok.k === 'num')) continue;
+    // (It starts where a word could: not in the middle of a number or a name, "3/8-16" is not "8-16".)
+    const prev = s.toks[i - 1];
+    if (prev !== undefined && prev.k !== 'ws' && !isMark(prev, '([')) continue;
+    const end = inchSizeFrom(s, i);
+    if (end < 0) continue;
+    const next = s.toks[skipWs(s, end)];
+    if (next?.k === 'unit' || (next !== undefined && s.toks[end]?.k !== 'ws' && !isMark(next, ',.;:)]'))) continue;
+    let named = isMark(tok, '#') || (isMark(prev, '([') && isMark(next, ')]'));
+    for (let k = skipWs(s, end), words = 0; !named && words < 3; words += 1) {
+      const word = s.toks[k];
+      if (word?.k !== 'word') break;
+      if (FASTENER_NOUNS.has(word.low)) named = true;
+      if (s.toks[k + 1]?.k !== 'ws') break;
+      k += 2;
+    }
+    if (!named) continue;
+    found.starts.set(i, end);
+    for (let k = i; k < end; k += 1) found.inside.add(k);
+    i = end - 1;
+  }
+  return found;
+}
+
+/**
+ * A thread size at `j`, with its length when it has one: "M3", "M3x8", "M3 x 4", "M3 x 4 mm"; and an inch size, "#6-32",
+ * "10-32", "1/4-20 x 1/2"". The place behind it, or `j` when no size stands there.
+ */
 function sizeAt(l: Line, j: number): number {
   const tok = l.t[j];
+  const inch = inchSizes(l.s).starts.get(l.ix[j] ?? -1);
+  if (inch !== undefined) {
+    let k = j + 1;
+    while (k < l.t.length && (l.ix[k] ?? Infinity) < inch) k += 1;
+    return k;
+  }
   if (tok?.k !== 'name' || !SIZE.test(tok.low)) return j;
   const by = l.t[j + 1];
   if ((lw(by) === 'x' || isMark(by, '×')) && l.t[j + 2]?.k === 'num') return lw(l.t[j + 3]) === 'mm' ? j + 4 : j + 3;
@@ -1430,38 +1648,106 @@ function sizeAt(l: Line, j: number): number {
  * "using a T10 driver", "with the 7 mm socket wrench" (up to four words). The place behind it, or `j` when no tail stands there.
  * ("by hand" is not one.)
  */
-function tailAt(l: Line, j: number, b: number): number {
+function tailAt(l: Line, j: number, b: number, head = false): number {
   const w = (n: number): string => (j + n < b ? lw(l.t[j + n]) : '');
-  if (w(0) === 'each' || w(0) === 'evenly' || w(0) === 'alternately') return j + 1;
+  // ("again" is a tail behind something, "the screws again", "to 0.6 Nm again"; at the head of what is tightened, "Tighten again to", it is a word of how often.)
+  if (TAIL_WORDS.has(w(0)) && !(head && w(0) === 'again')) return j + 1;
   if (w(0) === 'in') {
-    if (w(1) === 'sequence') return j + 2;
+    if (w(1) === 'sequence' || w(1) === 'turn') return j + 2;
     if (w(1) === 'numbered' && w(2) === 'order') return j + 3;
-    if (w(1) === 'the' && w(2) === 'order' && w(3) === 'shown') return j + 4;
+    if (w(1) === 'the' && w(2) === 'numbered' && w(3) === 'order') return j + 4;
+    if (w(1) === 'the' && (w(2) === 'order' || w(2) === 'sequence')) {
+      // "in the order shown", "in the sequence shown in figure 4"; and the order itself, "in the order 1, 2, 3, 4", "in the order 1-2-3-4".
+      if (w(3) === 'shown') return pointerAt(l, j + 4, b);
+      const run = orderRunAt(l, j + 3, b);
+      return run > 0 ? run : j;
+    }
     if ((w(1) === 'a' || w(1) === 'an') && TAIL_SHAPES.has(w(2)) && TAIL_KINDS.has(w(3))) return j + 4;
     return j;
+  }
+  // (As a terse procedure writes it: "Tighten nuts 0.9 Nm, cross pattern.")
+  if (TAIL_SHAPES.has(w(0)) && TAIL_KINDS.has(w(1))) return j + 2;
+  if (w(0) === 'as' && w(1) === 'shown') return pointerAt(l, j + 2, b);
+  // "per drawing D-1042", "see figure 4", "per ECO 1234": a pointer with its one name.
+  if ((w(0) === 'per' || w(0) === 'see') && POINTER_NOUNS.has(w(1)) && w(1) !== 'label') {
+    const k = isMark(l.t[j + 2], '.') ? j + 3 : j + 2;
+    return k < b && pointerName(l, k) ? k + 1 : j;
   }
   if ((w(0) === 'using' || w(0) === 'with') && (w(1) === 'a' || w(1) === 'an' || w(1) === 'the')) {
     // ("with a torque of" is a lead-in, not a tool.)
     if (w(2) === 'torque' && w(3) === 'of') return j;
-    let k = j + 2;
-    let words = 0;
-    while (k < b && words < 4) {
-      const tok = l.t[k];
-      if (!tok) break;
-      if (tok.k === 'word') {
-        const low = tok.low;
-        if (/^(?:to|at|and|then|in|each|evenly|using|with)$/.test(low) || NO_WORD.test(low) || DOUBT_WORDS.has(low) || LIMIT_PURE.has(low)) break;
-        // (The nouns of the value itself are not the words of a tool, but for "a torque screwdriver" and "a torque setting".)
-        if (VALUE_NOUNS.has(low) && !(low === 'torque' && (TOOL_NOUN.has(lw(l.t[k + 1])) || lw(l.t[k + 1]) === 'setting')) && !(low === 'setting' && lw(l.t[k - 1]) === 'torque')) break;
-      } else if (tok.k === 'num') {
-        if (!placedNumber(l, k)) break;
-      } else if (tok.k !== 'name') break;
-      k += 1;
-      words += 1;
-    }
-    return words > 0 ? k : j;
+    const k = toolWords(l, j + 2, b);
+    return k > j + 2 ? k : j;
   }
   return j;
+}
+
+/**
+ * CLOSED (R3). The words of a tool from `k`, up to four: "T10 driver", "7 mm socket wrench", "torque screwdriver". The tool ends
+ * in a noun of the closed list of tools, and holds no word that begins a clause, no "that" and no word that stands for a thing
+ * ("a driver rated to", "a driver that slips at", "a bit good to" are no tool). The place behind its noun (`k` when none stands there).
+ */
+function toolWords(l: Line, from: number, b: number): number {
+  let k = from;
+  let words = 0;
+  let noun = -1;
+  while (k < b && words < 4) {
+    const tok = l.t[k];
+    if (!tok) break;
+    if (tok.k === 'word') {
+      const low = tok.low;
+      if (/^(?:to|at|and|then|in|each|evenly|using|with|that)$/.test(low) || CLAUSE_WORDS.has(low) || PRONOUNS.has(low) || NO_WORD.test(low) || DOUBT_WORDS.has(low) || LIMIT_PURE.has(low)) break;
+      if (TOOL_NOUN.has(low)) noun = k;
+      // (The nouns of the value itself are not the words of a tool, but for "a torque screwdriver" and "a torque setting".)
+      if (VALUE_NOUNS.has(low) && !(low === 'torque' && (TOOL_NOUN.has(lw(l.t[k + 1])) || lw(l.t[k + 1]) === 'setting')) && !(low === 'setting' && lw(l.t[k - 1]) === 'torque')) break;
+    } else if (tok.k === 'num') {
+      if (!placedNumber(l, k)) break;
+    } else if (tok.k !== 'name') break;
+    k += 1;
+    words += 1;
+  }
+  return noun >= 0 ? noun + 1 : from;
+}
+
+/** The one name a pointer names: a whole number or a plain name ("4", "D-1042", "3a"). */
+const pointerName = (l: Line, k: number): boolean => {
+  const tok = l.t[k];
+  if (tok?.k === 'num') return /^\d{1,6}$/.test(tok.raw);
+  return tok?.k === 'name' && plainName(l.s.text.slice(tok.from, tok.to));
+};
+
+/** Behind "shown": where it is shown, when that is said. "in figure 4", "on drawing D-1042", "on the label". The place behind it (`k` when nothing of the kind stands there). */
+function pointerAt(l: Line, k: number, b: number): number {
+  const w = (n: number): string => (k + n < b ? lw(l.t[k + n]) : '');
+  if (w(0) !== 'in' && w(0) !== 'on') return k;
+  const the = w(1) === 'the' ? 1 : 0;
+  if (!POINTER_NOUNS.has(w(1 + the))) return k;
+  let end = k + 2 + the;
+  if (isMark(l.t[end], '.') && w(1 + the) === 'fig') end += 1;
+  if (end < b && pointerName(l, end)) return end + 1;
+  // ("on the label", "in the figure": with its article it needs no name; "in figure" with neither is not a pointer.)
+  return the === 1 ? k + 2 + the : k;
+}
+
+/** The order itself behind "in the order": two whole numbers or more, joined by commas, dashes, "and", "to" or "then". The place behind the last, or -1. */
+function orderRunAt(l: Line, from: number, b: number): number {
+  const number = (k: number): boolean => {
+    const tok = l.t[k];
+    return k < b && tok?.k === 'num' && /^[1-9]\d{0,2}$/.test(tok.raw);
+  };
+  if (!number(from)) return -1;
+  let k = from + 1;
+  let count = 1;
+  for (;;) {
+    let next = k;
+    if (isMark(l.t[next], ',')) next += 1;
+    if (next === k && isMark(l.t[next], '-–')) next += 1;
+    else if (/^(?:and|to|then)$/.test(lw(l.t[next]))) next += 1;
+    if (next === k || !number(next)) break;
+    k = next + 1;
+    count += 1;
+  }
+  return count >= 2 ? k : -1;
 }
 
 /** A bracket behind a value that points somewhere or counts: "(see table 2)", "(page 12)", "(x4)", "(4 places)". The place of the bracket that closes it, or -1. */
@@ -1527,48 +1813,94 @@ interface Thing {
  */
 function readThing(l: Line, a: number, b: number): Thing | null {
   let pieces = 0;
+  /** The pieces that count toward the limit of six: not the words that begin a thing ("the", "all"), and not the words of place ("on", "of"). */
+  let counted = 0;
   let size: string | null = null;
   let named = '';
   let last: 'word' | 'count' | 'other' | null = null;
   let lastLow = '';
   /** A fastener noun was said, and no place behind it yet. */
   let closed = false;
+  /** A place was said behind a fastener noun: "the screws ON the bracket". */
+  let placed = false;
   /** The last piece is a count in words: "all four", "both". It may end the thing; a count in digits may not ("the 4" before "to 0.6 Nm"). */
   let inWords = false;
-  const piece = (kind: 'word' | 'count' | 'other', low = ''): void => {
+  const piece = (kind: 'word' | 'count' | 'other', low = '', counts = true): void => {
     pieces += 1;
+    if (counts) counted += 1;
     last = kind;
     lastLow = low;
     // (The fastener a thing names is its last word: "the lid screws". With more behind it, "the screw s", "the screws on the cover", it is not said to be what the torque is for.)
     named = '';
     inWords = false;
   };
+  /** One piece more that belongs to the thing's name and does not count toward the limit: the names behind a fastener noun, a size in brackets. The fastener the thing names stays. */
+  const more = (): void => {
+    pieces += 1;
+    last = 'other';
+    lastLow = '';
+  };
   const written = (tok: Tok): string => l.s.text.slice(tok.from, tok.to);
+  /** What may follow a word of place, or the verb of a relative clause: something that begins as a thing does. */
+  const beginsAt = (k: number): boolean => {
+    const next = l.t[k];
+    return k < b && next !== undefined && (THING_STARTS.has(lw(next)) || FASTENER_NOUNS.has(lw(next)) || NUMBER_WORDS[lw(next)] !== undefined || next.k === 'name' || next.k === 'num' || (next.k === 'word' && l.t[k + 1]?.k === 'num' && k + 1 < b));
+  };
   for (let j = a; j < b; ) {
-    const tail = tailAt(l, j, b);
+    const tail = tailAt(l, j, b, pieces === 0);
     if (tail > j) {
       j = tail;
       continue;
     }
     const tok = l.t[j];
     if (!tok) return null;
+    // A thread size written in inches: "the 10-32 screws", "two #6-32 x 1/4 screws".
+    const sized = sizeAt(l, j);
+    if (sized > j && !(tok.k === 'name')) {
+      if (sized > b) return null;
+      size ??= squeeze(l.s.text.slice(tok.from, l.t[sized - 1]?.to ?? tok.to));
+      piece('other');
+      j = sized;
+      continue;
+    }
     if (tok.k === 'word') {
       const low = tok.low;
       if (NO_WORD.test(low) || DOUBT_WORDS.has(low) || LIMIT_PURE.has(low) || TIGHTENED.has(low) || AMOUNT_WORDS.has(low) || degreesAt(l, j)) return null;
+      // No second clause (seventh round): no word that begins one ("the screws on the bracket WHICH bends at"), no word that stands
+      // for a thing behind the first piece, and no participle that tells of another thing: one that stands last before the lead-in
+      // ("on a board RATED to", "at the risk of STRIPPING to") or straight behind a noun in a place ("in the boss TESTED for ...").
+      // ("the knurled screws", "the supplied screws", "the mounting bracket screws" are names: a fastener noun follows.)
+      if (CLAUSE_WORDS.has(low) || (pieces > 0 && PRONOUNS.has(low))) return null;
+      // (And the participles and words of a rating that do not end so: "the spring BUILT to", "a boss GOOD to". Not the names of
+      // parts that end in "ing": "the fan HOUSING", "the bearing".)
+      if (((low.length > 4 && /(?:ed|ing)$/.test(low) && !ING_NOUNS.has(low)) || RATING_WORDS.has(low)) && !PLACE_WORDS.has(low) && !FASTENER_NOUNS.has(low)) {
+        let rest = j + 1;
+        for (let tail = tailAt(l, rest, b); tail > rest; tail = tailAt(l, rest, b)) rest = tail;
+        const prior = l.t[j - 1];
+        const behindNounInPlace = placed && prior?.k === 'word' && !THING_STARTS.has(prior.low) && !PLACE_WORDS.has(prior.low) && NUMBER_WORDS[prior.low] === undefined;
+        if (rest >= b || behindNounInPlace) return null;
+      }
       // One word of how, of the list of those that may stand before the verb, may stand in what is tightened: "the screws firmly", "them fully".
       if (VERB_ADVERBS.has(low) && low !== 'hand' && low !== 'finger') {
         j += 1;
         continue;
       }
+      // The one relative clause behind the fastener noun: "the four screws THAT HOLD the fan", "the screw THAT SECURES the drive". What
+      // follows its verb begins as a thing does.
+      if (closed && low === 'that' && RELATIVE_VERBS.has(lw(l.t[j + 1])) && j + 1 < b && beginsAt(j + 2)) {
+        piece('word', lw(l.t[j + 1]), false);
+        closed = false;
+        j += 2;
+        continue;
+      }
       // A word that begins a thing stands at its head, behind another such word ("all the") or behind a place ("on the"): "again the screws" and "highest the screws" are no thing.
-      if (THING_STARTS.has(low) && pieces > 0 && !(THING_STARTS.has(lastLow) || PLACE_WORDS.has(lastLow))) return null;
+      if (THING_STARTS.has(low) && pieces > 0 && !(THING_STARTS.has(lastLow) || PLACE_WORDS.has(lastLow) || RELATIVE_VERBS.has(lastLow))) return null;
       // Behind the fastener noun only a place may follow, and the place begins as a thing does: "the screws on the cover", "the
       // screws of step 3", "the screws and the nuts". ("the screws only", "the nuts per screw", "the screws used to be" are not read.)
       if (closed) {
-        const next = l.t[j + 1];
-        const begins = j + 1 < b && next !== undefined && (THING_STARTS.has(lw(next)) || FASTENER_NOUNS.has(lw(next)) || NUMBER_WORDS[lw(next)] !== undefined || next.k === 'name' || next.k === 'num' || (next.k === 'word' && l.t[j + 2]?.k === 'num' && j + 2 < b));
-        if (!PLACE_WORDS.has(low) || !begins) return null;
+        if (!PLACE_WORDS.has(low) || !beginsAt(j + 1)) return null;
         closed = false;
+        placed = true;
       }
       // A plain word is letters, with a dash inside it at most ("anti-static"; "P/N" is the one other). "t'he" and "N·m" are not.
       if (!/^\p{L}+(?:-\p{L}+)*$/u.test(written(tok)) && low !== 'p/n') return null;
@@ -1584,10 +1916,20 @@ function readThing(l: Line, a: number, b: number): Thing | null {
         j = to;
         continue;
       }
-      piece('word', low);
+      // (The words that begin a thing and the words of place do not count toward the limit: "the two captive screws on the riser" is three pieces.)
+      const bare = pieces === 0;
+      piece('word', low, !(THING_STARTS.has(low) || PLACE_WORDS.has(low)));
       if (FASTENER_NOUNS.has(low)) {
         named = written(tok);
         closed = true;
+        // Letters or numbers straight behind a fastener noun that stands with nothing before it are its name, and end the thing:
+        // "screws A and B", "nuts 1 to 4", "screws 1, 2, 3 and 4".
+        if (bare && low.endsWith('s') && namesRunAt(l, j + 1, b) === b) {
+          more();
+          closed = false;
+          j = b;
+          continue;
+        }
       }
       j += 1;
     } else if (tok.k === 'name') {
@@ -1610,6 +1952,15 @@ function readThing(l: Line, a: number, b: number): Thing | null {
       piece(!isNamed && /^[1-9]\d{0,3}$/.test(tok.raw) ? 'count' : 'other');
       j += 1;
     } else if (isMark(tok, '(')) {
+      // A size in brackets straight behind the thing: "the 8 screws (M3 x 6)", "the screws (#6-32 x 1/4)". It is the thing's size.
+      const inner = sizeAt(l, j + 1);
+      if (pieces > 0 && inner > j + 1 && isMark(l.t[inner], ')') && inner < b) {
+        const first = l.t[j + 1];
+        size ??= squeeze(l.s.text.slice(first?.from ?? 0, l.t[inner - 1]?.to ?? 0));
+        more();
+        j = inner + 1;
+        continue;
+      }
       // "(P/N MS-0304-ZN)", "(MS-0304-ZN)": a part number in brackets.
       let k = j + 1;
       if (/^(?:p\/n|pn)$/.test(lw(l.t[k]))) k += 1;
@@ -1620,10 +1971,39 @@ function readThing(l: Line, a: number, b: number): Thing | null {
       j = k + 2;
     } else return null;
   }
-  if (pieces > 6 || (last === 'count' && !inWords)) return null;
+  if (counted > 6 || (last === 'count' && !inWords)) return null;
   // (The piece straight before the lead-in must not leave something open: "the screws up" before "to 0.8 Nm" is "up to".)
   if (last === 'word' && (/^(?:to|at|of|and|or)$/.test(lastLow) || LIMIT_PLACE.has(lastLow))) return null;
   return { pieces, size, noun: named !== '', named };
+}
+
+/**
+ * CLOSED (R1a). The names behind a fastener noun: two letters or numbers or more, joined by commas, "and" or "to". "A and B",
+ * "1 to 4", "1, 2, 3 and 4", "A, B and C". A letter is one capital letter; a number is a whole number of up to three digits. The
+ * place behind the last of them, or -1.
+ */
+function namesRunAt(l: Line, from: number, b: number): number {
+  const letter = (k: number): boolean => {
+    const tok = l.t[k];
+    return k < b && tok?.k === 'word' && /^[A-Z]$/.test(l.s.text.slice(tok.from, tok.to));
+  };
+  const number = (k: number): boolean => {
+    const tok = l.t[k];
+    return k < b && tok?.k === 'num' && /^[1-9]\d{0,2}$/.test(tok.raw);
+  };
+  const one = letter(from) ? letter : number(from) ? number : null;
+  if (!one) return -1;
+  let k = from + 1;
+  let count = 1;
+  for (;;) {
+    let next = k;
+    if (isMark(l.t[next], ',')) next += 1;
+    if (/^(?:and|to)$/.test(lw(l.t[next]))) next += 1;
+    if (next === k || !one(next)) break;
+    k = next + 1;
+    count += 1;
+  }
+  return count >= 2 ? k : -1;
 }
 
 /** The base form of a word that ends in "ing", when that is a verb of an instruction: "starting", "making", "fitting". */
@@ -1727,6 +2107,10 @@ function instructions(l: Line, a: number, b: number): boolean {
   let depth = 0;
   const part = (to: number): boolean => {
     if (to <= from) return false;
+    // (An instruction is finished: it does not end in "the", "a" or "an", in a lead-in or a join, or in a mark that closes nothing.
+    // "Tighten the; 10-32 screws to 3 Nm" is one clause that was cut, not an instruction and a label.)
+    const last = l.t[to - 1];
+    if (/^(?:the|a|an|to|at|of|with|and|or)$/.test(lw(last)) || (last?.k === 'mark' && !isMark(last, ')]"”’\'.'))) return false;
     const fine = (to - from >= 2 && instructionStart(l, from, to, true)) || (!first && THING_STARTS.has(lw(l.t[from])) && readThing(l, from, to) !== null);
     first = false;
     return fine;
@@ -1759,7 +2143,7 @@ function fitsFasteners(l: Line, a: number, b: number): boolean {
   let fastener = false;
   for (let j = a; j < b; j += 1) {
     const tok = l.t[j];
-    if (tok?.k === 'name' && SIZE.test(tok.low)) fastener = true;
+    if ((tok?.k === 'name' && SIZE.test(tok.low)) || inchSizes(l.s).inside.has(l.ix[j] ?? -1)) fastener = true;
     const low = lw(tok);
     if (low === '') continue;
     if (NO_WORD.test(low) || DOUBT_WORDS.has(low) || LIMIT_PURE.has(low) || VALUE_NOUNS.has(low) || AMOUNT_WORDS.has(low)) return false;
@@ -1773,6 +2157,127 @@ function fitsFasteners(l: Line, a: number, b: number): boolean {
   return fitting && fastener;
 }
 
+/**
+ * CLOSED (R1a). The thing of a plain passive, from `a` to the "are" or "must be" at `b`: "The screws", "All 4 screws", "M3
+ * screws", "The lid screws and the nuts". It begins as a thing does, is a thing as readThing knows one, and holds no second
+ * clause: no word that begins a clause ("The thread strips WHEN screws are tightened to", "The clamp slips UNTIL it is"), no
+ * word that stands for a thing behind its head ("The boss cracks and IT is"), and "and" only behind a fastener, a name or a
+ * number ("screws A and B", "the screws and the nuts"; not "The boss cracks and the screws"). null for anything else.
+ */
+function passiveThing(l: Line, a: number, b: number): Thing | null {
+  const head = l.t[a];
+  if (a >= b || !head) return null;
+  const begins = THING_STARTS.has(lw(head)) || FASTENER_NOUNS.has(lw(head)) || NUMBER_WORDS[lw(head)] !== undefined || head.k === 'num' || sizeAt(l, a) > a;
+  if (!begins) return null;
+  /** (Seventh round: a thing has one head.) Where the first piece stands that is no word that begins a thing, no count, no size and no fastener noun ("lid", "thread", "on"). */
+  let plain = -1;
+  /** The piece before was one of the head of a thing, and was let stand. */
+  let headBefore = false;
+  for (let j = a; j < b; ) {
+    const tail = tailAt(l, j, b, j === a);
+    if (tail > j) {
+      j = tail;
+      headBefore = false;
+      continue;
+    }
+    const tok = l.t[j];
+    const low = lw(tok);
+    if (CLAUSE_WORDS.has(low) || (j > a && PRONOUNS.has(low))) return null;
+    const sized = sizeAt(l, j);
+    const head = THING_STARTS.has(low) || NUMBER_WORDS[low] !== undefined || tok?.k === 'num' || sized > j || FASTENER_NOUNS.has(low);
+    if (head) {
+      // Behind a plain piece that has been followed by something, a new head may begin only behind a place or the closed relative
+      // ("the screws ON the lid", "the lid screws AND the nuts", "the screws that HOLD the fan"): "The thread strips EACH time
+      // screws are", "... any time SCREWS are", "... in tests SCREWS are" are not one thing.
+      const prior = lw(l.t[j - 1]);
+      const opens = PLACE_WORDS.has(prior) || (RELATIVE_VERBS.has(prior) && lw(l.t[j - 2]) === 'that');
+      // (A fastener noun may close a name of two plain words: "The fan guard screws are".)
+      const named = FASTENER_NOUNS.has(low) && j === plain + 2 && l.t[plain + 1]?.k === 'word';
+      if (plain >= 0 && j > plain + 1 && !opens && !headBefore && !named) return null;
+      headBefore = true;
+      if (sized > j + 1) {
+        j = sized;
+        continue;
+      }
+    } else {
+      headBefore = false;
+      if (plain < 0 && tok?.k === 'word') plain = j;
+    }
+    if (low === 'and') {
+      const prior = l.t[j - 1];
+      if (j === a || !(FASTENER_NOUNS.has(lw(prior)) || prior?.k === 'name' || prior?.k === 'num' || (prior?.k === 'word' && /^[A-Z]$/.test(l.s.text.slice(prior.from, prior.to))))) return null;
+    }
+    j += 1;
+  }
+  const thing = readThing(l, a, b);
+  return thing && thing.pieces > 0 ? thing : null;
+}
+
+/**
+ * CLOSED (N1). "tightened" or "torqued" at `k`, straight behind the fastener noun of an instruction that puts fasteners in:
+ * "... and secure it with three M5 screws TIGHTENED to 2.5 Nm", "Install the four M3 screws TORQUED to 0.6 Nm". Where that
+ * instruction begins, or -1. The fasteners must be what the instruction puts in: the thing straight behind its fitting verb, or
+ * behind its "with" or "using" when only "it", "them" or a short thing stands before that. The fasteners are a closed thing
+ * (closedFasteners, seventh round): any other word ("AGAINST screws", "flush with screws", "with TAPE covering screws", "with
+ * SALVAGED screws") makes them a landmark, and the value is asked about.
+ */
+function fittedBefore(l: Line, k: number, floor: number): number {
+  if (!FASTENER_NOUNS.has(lw(l.t[k - 1]))) return -1;
+  for (let p = k - 1; p >= floor; p -= 1) {
+    if (isMark(l.t[p], ',;')) break;
+    const starts = p === floor || isMark(l.t[p - 1], ',;') || lw(l.t[p - 1]) === 'and' || lw(l.t[p - 1]) === 'then';
+    if (!starts || !FITTING_VERBS.has(lw(l.t[p])) || !fitsFasteners(l, p, k) || holdsOdd(l, p, k)) continue;
+    // Where the thing starts: straight behind the fitting verb ("Install the four M3 screws torqued to"), or straight behind
+    // "with" or "using" when what stands between the verb and that word is "it" or "them", or a thing of at most three words that
+    // begins as a thing does ("Secure it with three M5 screws", "Secure the riser card with two screws").
+    let a = p + 1;
+    const by = l.t.findIndex((tok, j) => j > p && j < k && /^(?:with|using)$/.test(lw(tok)));
+    if (by >= 0) {
+      const object = l.t.slice(p + 1, by);
+      const pronoun = object.length === 1 && /^(?:it|them)$/.test(lw(object[0]));
+      const thing = object.length >= 2 && object.length <= 3 && THING_STARTS.has(lw(object[0])) && object.every((tok) => tok.k === 'word' && /^\p{L}+(?:-\p{L}+)*$/u.test(l.s.text.slice(tok.from, tok.to)));
+      if (!pronoun && !thing) return -1;
+      a = by + 1;
+      // (Behind "with", the fasteners are counted or begin as a thing does: "Fit the lid flush with screws torqued to" names a landmark.)
+      const head = l.t[a];
+      if (!(THING_STARTS.has(lw(head)) || NUMBER_WORDS[lw(head)] !== undefined || head?.k === 'num')) return -1;
+    }
+    return closedFasteners(l, a, k) ? p : -1;
+  }
+  return -1;
+}
+
+/**
+ * CLOSED (N1, seventh round). The fasteners of the participle form, from `a` to the fastener noun before `k`: every piece is a
+ * word that begins a thing (not "that", "this", "these", "those"), a count in digits or in words, a thread size or a plain name,
+ * "new" or "captive", and the last piece is the fastener noun. "the four M3 screws", "three M5 screws", "two new captive screws".
+ */
+function closedFasteners(l: Line, a: number, k: number): boolean {
+  if (a >= k) return false;
+  for (let j = a; j < k; ) {
+    const tok = l.t[j];
+    if (!tok) return false;
+    const sized = sizeAt(l, j);
+    if (sized > j) {
+      if (sized >= k) return false;
+      j = sized;
+      continue;
+    }
+    const low = lw(tok);
+    const fine =
+      (THING_STARTS.has(low) && !/^(?:that|this|these|those)$/.test(low)) ||
+      NUMBER_WORDS[low] !== undefined ||
+      low === 'new' ||
+      low === 'captive' ||
+      (tok.k === 'num' && /^[1-9]\d{0,3}$/.test(tok.raw) && j + 1 < k) ||
+      (tok.k === 'name' && plainName(l.s.text.slice(tok.from, tok.to))) ||
+      (j === k - 1 && FASTENER_NOUNS.has(low));
+    if (!fine) return false;
+    j += 1;
+  }
+  return FASTENER_NOUNS.has(lw(l.t[k - 1]));
+}
+
 /** One torque of a sentence, as its clause gives it: where the clause starts, and what the torque is for. */
 interface Clause {
   /** Where the clause begins among the pieces of the sentence, without its openers. */
@@ -1781,6 +2286,53 @@ interface Clause {
   size: string | null;
   /** What it is for, when that names a fastener: "front screws". */
   noun: string | null;
+  /** It is the plain passive behind the words of a check: "Check that all screws are tightened to". */
+  checked?: boolean;
+  /** It is one of the wide forms of the sixth round (the participle behind a fitted fastener): see Saying.wide. */
+  wide?: boolean;
+}
+
+/** True when "torque" at `k` is the noun, not the verb: "the torque driver", "a torque of", "torque setting". */
+const torqueNoun = (l: Line, k: number): boolean => /^(?:a|an|the|of|final|tightening|specified|this|that|its)$/.test(lw(l.t[k - 1])) || TOOL_NOUN.has(lw(l.t[k + 1])) || /^(?:setting|value|of)$/.test(lw(l.t[k + 1]));
+
+/** CLOSED (R1b). The label of a thing at the end of what stands before `end`: a fastener noun ("captive screws"), a thread size before it or by itself, and a count before the noun. null when none stands there. */
+function nounLabel(l: Line, endAt: number, floor: number): { start: number; size: string | null; noun: string | null } | null {
+  let end = endAt;
+  let noun = false;
+  let nounText: string | null = null;
+  const last = l.t[end - 1];
+  if (end - 1 >= floor && last && FASTENER_NOUNS.has(lw(last))) {
+    noun = true;
+    nounText = l.s.text.slice(last.from, last.to);
+    end -= 1;
+    if (end - 1 >= floor && lw(l.t[end - 1]) === 'captive') end -= 1;
+  }
+  let size: string | null = null;
+  // (A size is one piece to nine: "M3", "M3 x 4 mm", "#6-32 x 1/4".)
+  for (let from = end - 1; from >= floor && from >= end - 9; from -= 1) {
+    if (sizeAt(l, from) === end) {
+      size = squeeze(l.s.text.slice(l.t[from]?.from ?? 0, l.t[end - 1]?.to ?? 0));
+      end = from;
+      break;
+    }
+  }
+  if (!noun && size === null) return null;
+  const count = l.t[end - 1];
+  if (noun && end - 1 >= floor && ((count?.k === 'num' && /^[1-9]\d{0,3}$/.test(count.raw)) || (NUMBER_WORDS[lw(count)] !== undefined && lw(count) !== ''))) end -= 1;
+  return { start: end, size, noun: nounText };
+}
+
+/**
+ * CLOSED (R1a). A tightening clause with no lead-in, as a terse procedure writes it: the verb and the value ("Tighten 0.6 Nm."),
+ * or the verb, a label of the closed kind and the value ("Tighten M5 screws 2.5 Nm.", "Tighten 4 nuts 0.9 Nm."). ("Torque 0.6 Nm"
+ * is the label.) null when what stands before the value is not one of these.
+ */
+function terseClause(l: Line, g: number, floor: number): Clause | null {
+  const verbAt = (k: number): boolean => k >= floor && TIGHTENING_VERBS.has(lw(l.t[k]));
+  if (verbAt(g - 1) && lw(l.t[g - 1]) !== 'torque') return { start: g - 1, kind: 'tighten', size: null, noun: null };
+  const label = nounLabel(l, g, floor);
+  if (label && verbAt(label.start - 1)) return { start: label.start - 1, kind: 'tighten', size: label.size, noun: label.noun };
+  return null;
 }
 
 /** The lead-in that ends straight before `g`: where it starts, or -1. CLOSED (R1a): "to", "at", a colon, "to a torque of", "to a final torque of", "with a torque of". */
@@ -1799,7 +2351,7 @@ function leadInBefore(l: Line, g: number, floor: number): number {
 function headed(l: Line, a: number, b: number, thing: Thing): boolean {
   const tails = (from: number): number => {
     let j = from;
-    for (let tail = tailAt(l, j, b); tail > j; tail = tailAt(l, j, b)) j = tail;
+    for (let tail = tailAt(l, j, b, true); tail > j; tail = tailAt(l, j, b, true)) j = tail;
     return j;
   };
   let j = tails(a);
@@ -1811,6 +2363,27 @@ function headed(l: Line, a: number, b: number, thing: Thing): boolean {
 }
 
 /**
+ * CLOSED (R1a, seventh round). Behind the lead-in "at" (not "to"), what is tightened is not said, is a word that stands for a
+ * thing, or ends in a fastener noun, a name or a size: "Tighten them at", "Tighten the M3 screws at". ("Tighten the screws on the
+ * bracket at 2 Nm" may say where the bracket is, and is asked about.)
+ */
+function atThing(l: Line, from: number, lead: number, thing: Thing, at = lw(l.t[lead]) === 'at'): boolean {
+  if (!at || thing.pieces === 0 || thing.noun) return true;
+  if (thing.pieces === 1 && l.t.slice(from, lead).some((tok) => PRONOUNS.has(lw(tok)))) return true;
+  if (l.t[lead - 1]?.k === 'name') return true;
+  for (let q = from; q < lead; q += 1) if (sizeAt(l, q) === lead) return true;
+  return false;
+}
+
+/** CLOSED (R1a, seventh round). Two things joined by "and" where the first ends in a fastener noun and the second is a word that begins a thing and one or two plain words: "the screw and its washer", "the bolt and the spacer". */
+function fastenerAndPart(l: Line, from: number, lead: number): boolean {
+  const and = l.t.findIndex((tok, j) => j >= from && j < lead && lw(tok) === 'and');
+  if (and <= from || !FASTENER_NOUNS.has(lw(l.t[and - 1])) || !THING_STARTS.has(lw(l.t[and + 1]))) return false;
+  const rest = l.t.slice(and + 2, lead);
+  return rest.length >= 1 && rest.length <= 2 && rest.every((tok) => tok.k === 'word' && /^\p{L}+$/u.test(l.s.text.slice(tok.from, tok.to)) && !THING_STARTS.has(tok.low) && !PLACE_WORDS.has(tok.low) && !CLAUSE_WORDS.has(tok.low));
+}
+
+/**
  * CLOSED (R1a). A tightening clause that ends in the value at `g`: a tightening verb, what is tightened, a lead-in. Or its
  * plain passive ("the screws must be tightened to"), "set the torque to", "apply a torque of". null when the clause is not one
  * of these in full.
@@ -1818,27 +2391,36 @@ function headed(l: Line, a: number, b: number, thing: Thing): boolean {
 function tighteningClause(l: Line, g: number, floor: number): Clause | null {
   for (const words of APPLY_LEADS) if (g - words.length >= floor && seq(l, g - words.length, words)) return { start: g - words.length, kind: 'tighten', size: null, noun: null };
   const lead = leadInBefore(l, g, floor);
-  if (lead < 0) return null;
+  if (lead < 0) return terseClause(l, g, floor);
   // "set the torque to 0.6 Nm"
   if (lw(l.t[lead]) === 'to' && lead - 3 >= floor && lw(l.t[lead - 3]) === 'set' && lw(l.t[lead - 2]) === 'the' && SET_NOUNS.has(lw(l.t[lead - 1]))) return { start: lead - 3, kind: 'tighten', size: null, noun: null };
   // "set the torque driver to 0.6 Nm", "set the torque screwdriver to 0.6 Nm"
   if (lw(l.t[lead]) === 'to' && lead - 4 >= floor && lw(l.t[lead - 4]) === 'set' && lw(l.t[lead - 3]) === 'the' && lw(l.t[lead - 2]) === 'torque' && SET_NOUNS.has(lw(l.t[lead - 1])) && lw(l.t[lead - 1]) !== 'torque') return { start: lead - 4, kind: 'tighten', size: null, noun: null };
   const clause = (start: number, thing: Thing): Clause => ({ start, kind: 'tighten', size: thing.size, noun: thing.noun ? thing.named : null });
   // The verb nearest to the lead-in. (A comma or a semicolon ends the search: the clause does not reach over one.)
+  /** One of the names in a run behind a noun: a whole number, or one capital letter ("screws 1, 2, 3 and 4", "nuts A, B and C"). */
+  const runName = (tok: Tok | undefined): boolean => (tok?.k === 'num' && /^[1-9]\d{0,2}$/.test(tok.raw)) || (tok?.k === 'word' && /^[A-Z]$/.test(l.s.text.slice(tok.from, tok.to)));
   for (let k = lead - 1; k >= floor; k -= 1) {
     const tok = l.t[k];
+    // (A comma between two names of a run is inside what is tightened; whether the run is one is for readThing to say.)
+    if (isMark(tok, ',') && runName(l.t[k - 1]) && (runName(l.t[k + 1]) || (lw(l.t[k + 1]) === 'and' && runName(l.t[k + 2])))) continue;
     if (isMark(tok, ',;')) return null;
     const low = lw(tok);
     if (low === '') continue;
     // ("the torque driver", "a torque of": the noun, not the verb.)
-    if (low === 'torque' && (/^(?:a|an|the|of|final|tightening|this|that|its)$/.test(lw(l.t[k - 1])) || TOOL_NOUN.has(lw(l.t[k + 1])) || /^(?:setting|value|of)$/.test(lw(l.t[k + 1])))) continue;
+    if (low === 'torque' && torqueNoun(l, k)) continue;
+    // ("the screws that SECURE the fan": the verb of a relative clause is not the verb of the clause.)
+    if (RELATIVE_VERBS.has(low) && lw(l.t[k - 1]) === 'that') continue;
     const down = lw(l.t[k + 1]) === 'down' && k + 1 < lead;
     // ("Torque x: 0.8 Nm": before a colon, "torque" is the head of a label, and this one is not a label of the closed list.)
     if (low === 'torque' && isMark(l.t[lead], ':')) return null;
     if (TIGHTENING_VERBS.has(low) || adverbVerb(low) || (low === 'screw' && down)) {
       const from = k + (down && DOWN_VERBS.has(low) ? 2 : 1);
       const thing = readThing(l, from, lead);
-      if (!thing || !headed(l, from, lead, thing)) return null;
+      if (!thing || !headed(l, from, lead, thing) || !atThing(l, from, lead, thing)) return null;
+      // (Two things joined by "and" must end in a fastener or a name: "the screws and the nuts". "Tighten the clamp and the motor
+      // runs at 12 Nm" is two clauses, and the value belongs to the second. "the screw and its washer": a part of the fastener.)
+      if (!thing.noun && l.t[lead - 1]?.k !== 'name' && l.t.slice(from, lead).some((each) => lw(each) === 'and') && !fastenerAndPart(l, from, lead)) return null;
       return clause(k > floor && VERB_ADVERBS.has(lw(l.t[k - 1])) ? k - 1 : k, thing);
     }
     if (TIGHTENED.has(low)) {
@@ -1847,15 +2429,30 @@ function tighteningClause(l: Line, g: number, floor: number): Clause | null {
       if (!behind || behind.pieces > 0) return null;
       const verb = k > floor && VERB_ADVERBS.has(lw(l.t[k - 1])) ? k - 1 : k;
       const lead2 = PASSIVE_LEADS.find((words) => verb - words.length >= floor && seq(l, verb - words.length, words));
-      if (!lead2) return null;
+      if (!lead2) {
+        // "... and secure it with three M5 screws TIGHTENED TO 2.5 Nm": "tightened" or "torqued" straight behind the fastener noun
+        // of an instruction that puts fasteners in. The clause is that instruction, from its verb.
+        if ((low !== 'tightened' && low !== 'torqued') || verb !== k) return null;
+        const p = fittedBefore(l, k, floor);
+        if (p < 0) return null;
+        let size: string | null = null;
+        for (let q = p; q < k && size === null; q += 1) {
+          const end = sizeAt(l, q);
+          if (end > q && end <= k) size = squeeze(l.s.text.slice(l.t[q]?.from ?? 0, l.t[end - 1]?.to ?? 0));
+        }
+        const noun = l.t[k - 1];
+        return { start: p, kind: 'tighten', size, noun: noun ? l.s.text.slice(noun.from, noun.to) : null, wide: true };
+      }
       const to = verb - lead2.length;
       let from = to;
       while (from > floor && !isMark(l.t[from - 1], ',;')) from -= 1;
-      // (The thing begins as a thing does: "The screws", "All 4 screws", "M3 screws". "If the screws are tightened to ..." is not this clause.)
-      const head = l.t[from];
-      const begins = THING_STARTS.has(lw(head)) || FASTENER_NOUNS.has(lw(head)) || NUMBER_WORDS[lw(head)] !== undefined || head?.k === 'num' || sizeAt(l, from) > from;
-      const thing = begins ? readThing(l, from, to) : null;
-      return thing && thing.pieces > 0 ? clause(from, thing) : null;
+      // The plain passive behind the words of a check: "Check that all screws ARE TIGHTENED to", "Make sure the nuts ARE TORQUED to".
+      const check = lead2.length === 1 && (low === 'tightened' || low === 'torqued') ? CHECK_LEADS.find((words) => from + words.length < to && seq(l, from, words)) : undefined;
+      const thingFrom = check ? from + check.length : from;
+      // (The thing begins as a thing does and holds no second clause: "The screws", "All 4 screws", "M3 screws". "If the screws are
+      // tightened to ..." and "The thread strips when screws are tightened to ..." are not this clause.)
+      const thing = passiveThing(l, thingFrom, to);
+      return thing ? { ...clause(from, thing), ...(check ? { checked: true } : {}) } : null;
     }
   }
   return null;
@@ -1880,29 +2477,8 @@ function labelClause(l: Line, g: number, floor: number): Clause | null {
     return { start, kind: 'label', size: null, noun: null };
   }
   // A fastener noun ("captive screws"), a thread size before it or by itself, and a count before a noun.
-  let end = k + 1;
-  let noun = false;
-  let nounText: string | null = null;
-  const last = l.t[end - 1];
-  if (last && FASTENER_NOUNS.has(lw(last))) {
-    noun = true;
-    nounText = l.s.text.slice(last.from, last.to);
-    end -= 1;
-    if (end - 1 >= floor && lw(l.t[end - 1]) === 'captive') end -= 1;
-  }
-  let size: string | null = null;
-  for (const span of [4, 3, 1]) {
-    const from = end - span;
-    if (from >= floor && sizeAt(l, from) === end) {
-      size = squeeze(l.s.text.slice(l.t[from]?.from ?? 0, l.t[end - 1]?.to ?? 0));
-      end = from;
-      break;
-    }
-  }
-  if (!noun && size === null) return null;
-  const count = l.t[end - 1];
-  if (noun && end - 1 >= floor && ((count?.k === 'num' && /^[1-9]\d{0,3}$/.test(count.raw)) || (NUMBER_WORDS[lw(count)] !== undefined && lw(count) !== ''))) end -= 1;
-  return { start: end, kind: 'label', size, noun: nounText };
+  const label = nounLabel(l, k + 1, floor);
+  return label ? { start: label.start, kind: 'label', size: label.size, noun: label.noun } : null;
 }
 
 // ---- what a sentence says ----
@@ -1919,6 +2495,24 @@ interface Saying {
   label: boolean;
   /** It stands by itself, or in a label: with no verb of its own, it leans on what stands before it. */
   leans: boolean;
+  /** The clause it was read from. */
+  kind: Clause['kind'];
+  /** It was read from the plain passive behind the words of a check: "Check that all screws are tightened to 0.6 Nm". */
+  checked?: boolean;
+  /**
+   * (N2) Its sentence is not one of the closed forms, and is still plain enough to ask about with the reading in hand: the one
+   * value stands straight behind a lead-in, behind a tightening verb, and nothing in the sentence says "no", doubts, limits or
+   * undoes. It is never written as it is: its step asks "check this torque" with this sentence alone.
+   */
+  self?: boolean;
+  /**
+   * (Seventh round) It was read by one of the wide forms the published reader asked about: the participle behind a fitted fastener
+   * ("Secure it with three M5 screws tightened to 2.5 Nm") or the opener that names the tool ("Use the torque driver to tighten
+   * each screw to 0.6 Nm"). Such a torque, like one of the self check, is written (or asked about by itself) only when nothing
+   * else in its sentence or its step could bear on it: no clause goes on behind its value, every sentence before it begins as an
+   * instruction does, and no sentence or line stands behind it. Otherwise its step asks "check this torque" with that piece.
+   */
+  wide?: boolean;
 }
 
 /** A sentence, or a line, as the author wrote it, for showing: without the stop that closes it. */
@@ -1930,6 +2524,12 @@ interface SentenceSaid {
   refused: Extract<TorqueRead, { ok: false }>[];
   /** Where the values and the torque units of the sentence stand. */
   spans: [number, number][];
+  /**
+   * (N3) Its torque is a value alone, or a label, behind a finished sentence that is no instruction (or that holds a limit word,
+   * a word of doubt or a "no" word): the torque is understood, and the sentence before may bear on it. Its step asks "check this
+   * torque" with that sentence.
+   */
+  above?: boolean;
 }
 
 /** True when the brackets of a text are opened and closed in turn. */
@@ -1965,17 +2565,68 @@ function leftOpen(s: Scan): boolean {
   if (tok.k === 'unit') return false;
   // (A name must be written as one is: "SNK-1", "4x". Letters with a raised or a full-width digit among them may be a word that was broken.)
   if (tok.k === 'name') return !plainName(s.text.slice(tok.from, tok.to));
-  if (tok.k === 'num') return !(labelled(s, k) || (behindNoun(s, k)?.run ?? 0) >= 2);
+  if (tok.k === 'num') return !(labelled(s, k) || (behindNoun(s, k)?.run ?? 0) >= 2 || inchSizes(s).inside.has(k));
   if (tok.k !== 'word') return true;
   const low = tok.low;
-  // A single letter, a short form with its stop ("approx."), and a word with a stop inside it ("e.g", "maxe.g").
-  if (low.length === 1 || (stop === k + 1 && ABBREVIATIONS.includes(low)) || low.includes('.')) return true;
-  // A lead-in ("to", "at", "of", and "torque" or "value" as a label is one), a join, a "no" word, a limit word.
-  if (/^(?:to|at|of|and|or)$/.test(low) || VALUE_NOUNS.has(low) || NO_WORD.test(low) || LIMIT_PURE.has(low)) return true;
+  // A single small letter ("c." may be "circa"; a capital, "bag C.", is a name), a short form with its stop ("approx."), and a word with a stop inside it ("e.g", "maxe.g").
+  if ((low.length === 1 && s.text.slice(tok.from, tok.to) === low) || (stop === k + 1 && ABBREVIATIONS.includes(low)) || low.includes('.')) return true;
+  // A lead-in ("to", "at", "of", and "torque" or "value" as a label is one), a join, an article ("Tighten the" was cut), a "no" word, a limit word.
+  if (/^(?:to|at|of|and|or|the|an)$/.test(low) || VALUE_NOUNS.has(low) || NO_WORD.test(low) || LIMIT_PURE.has(low)) return true;
   // A word of place that is also a limit word ("from above", "lift it up") ends a finished instruction; by itself it may be the limit word of the value.
   if (LIMIT_PLACE.has(low)) return !INSTRUCTION_VERBS.has(lw(s.toks[skipWs(s, 0)])) || s.toks.filter((each) => each.k === 'word').length < 3;
   return false;
 }
+
+/**
+ * CLOSED (N3). True when a sentence leaves something open for a WHOLE TIGHTENING CLAUSE or a LABEL behind it: its last word is a
+ * bare number ("Tighten to 0." before "6 Nm"), something like a number, or a lead-in (to, at, of); or it ends in a mark that
+ * is not the end of a sentence. A clause and a label have their own lead-in, so no more than this is looked at.
+ */
+function openForClause(s: Scan): boolean {
+  let k = s.toks.length - 1;
+  for (; k >= 0; k -= 1) {
+    const tok = s.toks[k];
+    if (tok?.k === 'ws' || isMark(tok, ')]}"”’\'.!?')) continue;
+    break;
+  }
+  const tok = s.toks[k];
+  if (!tok) return false;
+  if (tok.k === 'num') return !(labelled(s, k) || (behindNoun(s, k)?.run ?? 0) >= 2 || inchSizes(s).inside.has(k));
+  if (tok.k === 'bad' || tok.k === 'frac' || tok.k === 'mark') return true;
+  if (tok.k === 'name') return !plainName(s.text.slice(tok.from, tok.to));
+  // (And an article: "Tighten the" was cut before its thing.)
+  return tok.k === 'word' && (/^(?:to|at|of|the|a|an)$/.test(tok.low) || tok.low.includes('.'));
+}
+
+/** The limit words that are written with a stop, and every tail of each of them: what is left of "max." or "approx." when the word was broken in two. */
+const LIMIT_TAILS = new Set(['max', 'min', 'approx', 'ca', 'nom', 'typ', 'tol'].flatMap((word) => Array.from({ length: word.length }, (_, cut) => word.slice(cut))));
+/** The last word of a text, in small letters ('' when it ends in something else). */
+const lastWord = (s: Scan): string => {
+  for (let k = s.toks.length - 1; k >= 0; k -= 1) {
+    const tok = s.toks[k];
+    if (tok?.k === 'ws' || tok?.k === 'mark') continue;
+    return lw(tok);
+  }
+  return '';
+};
+
+/**
+ * True when a sentence holds something that may bear on a torque behind it (N3): a torque unit, a question mark, a number the
+ * grammar cannot place, a "no" word, a word of doubt, or a limit word (one that is also a word of place, "above", "under",
+ * counts only where no thing follows it).
+ */
+function holdsDoubt(s: Scan): boolean {
+  const l = lineOf(s);
+  return l.t.some((tok, j) => {
+    if (tok.k === 'unit' || tok.k === 'bad' || tok.k === 'frac' || isMark(tok, '?')) return true;
+    if (tok.k === 'num') return !placedNumber(l, j);
+    const low = lw(tok);
+    return low !== '' && (NO_WORD.test(low) || DOUBT_WORDS.has(low) || LIMIT_PURE.has(low) || limitNotPlace(l, j));
+  });
+}
+
+/** True when the word at `j` is a limit word that is also a word of place ("above", "under", "over") and does not stand as a place: no thing follows it. */
+const limitNotPlace = (l: Line, j: number): boolean => LIMIT_PLACE.has(lw(l.t[j])) && !(THING_STARTS.has(lw(l.t[j + 1])) || NUMBER_WORDS[lw(l.t[j + 1])] !== undefined);
 
 /** True when a text says only a doubt, a limit or a "no", in a word or three: "TBC", "To be confirmed", "Max.", "No more". */
 function loneWords(s: Scan): boolean {
@@ -1992,6 +2643,10 @@ function unfinished(piece: StepPiece): boolean {
   if (piece.sayings.length > 0) return false;
   const words = piece.s.toks.filter((tok) => tok.k !== 'ws');
   const verb = words.findIndex((tok) => TIGHTENING_VERBS.has(lw(tok)) || TIGHTENED.has(lw(tok)) || adverbVerb(lw(tok)));
+  // (A lead-in of more words, "to a torque of", "apply a torque of", with no value behind it: the sentence never came to its
+  // value, whatever its last word is. "Tighten the screws to a torque of abt." before "0.6 Nm" is one sentence that was cut.)
+  const l = lineOf(piece.s);
+  if ([...LONG_LEAD_INS, ...APPLY_LEADS].some((lead) => l.t.some((_, j) => seq(l, j, lead)))) return true;
   if (verb < 0) return false;
   const lead = words.findIndex((tok, index) => index > verb && /^(?:to|at)$/.test(lw(tok)));
   return lead >= 0 && !THING_STARTS.has(lw(words[lead + 1]));
@@ -2046,8 +2701,12 @@ function wholeSentence(s: Scan): boolean {
  */
 function readSentence(sentence: string, s: Scan, prev: StepPiece | null): SentenceSaid {
   const { toks, work } = s;
-  const whole = shownOf(sentence);
-  const shown = whole;
+  const shown = shownOf(sentence);
+  // What a question about this sentence quotes: the sentence as the author wrote it. A line that begins with a small letter under
+  // a line with no stop at its end is the rest of that line's sentence ("The torque shouldn't" / "be more than 0.8 Nm."): the
+  // quote never starts inside a sentence.
+  const runsOn = prev !== null && prev.kind === 'sentence' && prev.sayings.length === 0 && /^\p{Ll}/u.test(sentence.trim()) && !/[.!?:;]["')\]”’]*\s*$/.test(prev.text) && wholeSentence(prev.s);
+  const whole = runsOn && prev ? `${prev.text.trim()} ${shown}` : shown;
   const spans: [number, number][] = [];
   const refuse1 = (code: string, value = whole): SentenceSaid => {
     // (The value the refusal is about, without the stop that closes the sentence: "5-7 in-lb", not "5-7 in-lb.".)
@@ -2059,10 +2718,16 @@ function readSentence(sentence: string, s: Scan, prev: StepPiece | null): Senten
   const items: { group: Group; outcome: Outcome }[] = [];
   const strays: number[] = [];
   let orphan = false;
+  const inch = inchSizes(s).inside;
   for (let i = 0; i < toks.length; ) {
     const tok = toks[i];
     if (!tok) break;
-    if (startsGroup(s, i) && !(tok.k === 'num' && (labelled(s, i) || behindNoun(s, i) !== null))) {
+    // (The numbers of an inch thread size, "the 10-32 screws", are part of a name: no value, and no stray number.)
+    if (inch.has(i)) {
+      i += 1;
+      continue;
+    }
+    if (startsGroup(s, i) && !(tok.k === 'num' && (labelled(s, i) || behindNoun(s, i) !== null || sizeLength(s, i)))) {
       const group = parseGroup(s, i, true, isMark(before(s, i).tok, '(['));
       if (group && group.atoms.some((atom) => atom.unit !== undefined)) {
         items.push({ group, outcome: classify(s, group, { cell: false }) });
@@ -2096,11 +2761,20 @@ function readSentence(sentence: string, s: Scan, prev: StepPiece | null): Senten
     for (const index of strays) {
       const tok = toks[index];
       if (tok?.k !== 'num' || labelled(s, index)) continue;
-      const front = work.slice(0, tok.from);
-      // ("holes 1 to 4": a number before "to" makes the two a run of things, not a torque.)
-      const lead = (/(?:^|[^\p{L}\p{N}])(?:to|at)\s+$/iu.test(front) && !/(?:^|[^\p{L}\p{N}.,])[\p{N}]+\s*(?:to|at)\s+$/iu.test(front)) || /(?:^|[^\p{L}\p{N}])torque(?:\s+(?:of|is|to|at))?\s*[:=]?\s*$/iu.test(front);
-      if (!lead) continue;
+      // (A limit word between the lead-in and the number is the number's own: "Tighten to max 0.6", "Torque: approx 0.6".)
+      const front = work.slice(0, tok.from).replace(LIMIT_BEFORE, '');
       const follows = after(s, index);
+      // ("holes 1 to 4": a number before "to" makes the two a run of things, not a torque.)
+      const led = (/(?:^|[^\p{L}\p{N}])(?:to|at)\s+$/iu.test(front) && !/(?:^|[^\p{L}\p{N}.,])[\p{N}]+\s*(?:to|at)\s+$/iu.test(front)) || /(?:^|[^\p{L}\p{N}])torque(?:\s+(?:of|is|to|at))?\s*[:=]?\s*$/iu.test(front);
+      // Behind a colon or in brackets, at the end of the sentence, a number with a point in it is a value too: "Tighten the screws: 0.6", "Tighten the screws (0.6)."
+      const closing = /[:(]\s*$/.test(front) && /[.,]/.test(tok.raw) && toks.slice(index + 1).every((each) => each.k === 'ws' || isMark(each, '.!)]'));
+      // Behind the names of a run, "to" leads in a value: "Tighten nuts 1 to 4 to 0.9", "Tighten screws 1, 2, 3 and 4 to 0.6".
+      const named = /(?:^|[^\p{L}\p{N}.,])[\p{N}]+\s*(?:,|and|to)\s*[\p{N}]+\s+(?:to|at)\s+$/iu.test(front);
+      // As a terse procedure writes it, with the unit left out: "Tighten 0.6.", "Tighten M5 screws 2.5." A number with a point in it
+      // that ends the sentence straight behind a tightening verb, a fastener noun or a thread size.
+      const prior = before(s, index).tok;
+      const terse = /[.,]/.test(tok.raw) && toks.slice(index + 1).every((each) => each.k === 'ws' || isMark(each, '.!)]')) && prior !== undefined && ((prior.k === 'word' && (TIGHTENING_VERBS.has(prior.low) || FASTENER_NOUNS.has(prior.low))) || (prior.k === 'name' && SIZE.test(prior.low)));
+      if (!led && !closing && !named && !terse) continue;
       const spaced = toks[index + 1]?.k === 'ws';
       const word = follows.tok && (follows.tok.k === 'word' || follows.tok.k === 'name') ? follows.tok : null;
       // "to 5 mm", "to 2 turns", "to 3 clicks", "at 4 corners" are other things: a measure, or a whole number of something that is counted.
@@ -2158,127 +2832,370 @@ function readSentence(sentence: string, s: Scan, prev: StepPiece | null): Senten
 
   // The clause of each value, and what stands between them.
   const n = l.t.length;
-  const sayings: Saying[] = [];
-  let prevEnd = 0;
-  let prevKind: Clause['kind'] | null = null;
-  for (let index = 0; index < items.length; index += 1) {
-    const item = items[index];
-    if (!item || !item.outcome.read.ok) return refuse1('TORQUE_UNREADABLE');
+  /** Which rule the closed reading failed by, for the self check: R1 (the clause), R2 (what stands before it), or anything else. */
+  let failed = 'other' as 'r1' | 'r2' | 'other';
+  const fail = (why: 'r1' | 'r2' | 'other', said: SentenceSaid): SentenceSaid => {
+    failed = why;
+    return said;
+  };
+  const closed = (): SentenceSaid => {
+    const sayings: Saying[] = [];
+    let prevEnd = 0;
+    let prevKind: Clause['kind'] | null = null;
+    /** A wide form was read in this sentence: nothing may go on behind its last value. */
+    let wide = false;
+    for (let index = 0; index < items.length; index += 1) {
+      const item = items[index];
+      if (!item || !item.outcome.read.ok) return refuse1('TORQUE_UNREADABLE');
+      const g = l.at.get(item.group.start) ?? -1;
+      const e = l.at.get(placeOf(s, skipWs(s, item.group.next))) ?? n;
+      if (g < 0) return refuse1('TORQUE_UNREADABLE');
+      let clause: Clause | null = tighteningClause(l, g, prevEnd);
+      let closes = e;
+      if (index === 0) {
+        clause ??= labelClause(l, g, prevEnd);
+        const opened = isMark(l.t[(clause?.kind === 'label' ? clause.start : g) - 1], '([');
+        if (clause === null && l.t.slice(0, g).every((tok) => isMark(tok, '"“”\'‘’(['))) clause = { start: 0, kind: 'alone', size: null, noun: null };
+        else if (opened && (clause === null || clause.kind === 'label')) {
+          // A value or a label in brackets that end the sentence, behind an instruction: "Fit the rail with three M5 screws (2.5 Nm)."
+          const open = (clause?.kind === 'label' ? clause.start : g) - 1;
+          if (clause?.kind === 'label') {
+            if (!isMark(l.t[e], ')]')) return refuse1('TORQUE_UNREADABLE');
+            closes = e + 1;
+          }
+          if (!instructions(l, 0, open) || !fitsFasteners(l, 0, open)) return refuse1('TORQUE_UNREADABLE');
+          clause = { start: open, kind: 'bracket', size: clause?.size ?? null, noun: clause?.noun ?? null };
+        }
+      }
+      if (index > 0 && clause === null && prevKind === 'tighten') {
+        // "... and the rear screws to 1.2 Nm": the verb of the clause before is carried on to a second thing, which must say what it is.
+        const lead = leadInBefore(l, g, prevEnd);
+        if (lead >= 0 && (lw(l.t[lead]) === 'to' || lw(l.t[lead]) === 'at')) {
+          let from = skipTails(l, prevEnd, lead);
+          if (isMark(l.t[from], ',;')) from += 1;
+          if (lw(l.t[from]) === 'and') from += 1;
+          const thing = lead > from ? readThing(l, from, lead) : null;
+          // The second thing must begin as a thing does: "and the rear screws to", "and M4 to", "and 2 nuts to". Any other first word
+          // may be another verb, and then the value is not one to tighten to: "... and loosen M4 screws to 0.2 Nm", "... and leave M4 screws at 0.3 Nm".
+          const head = l.t[from];
+          const low = lw(head);
+          const begins = THING_STARTS.has(low) || NUMBER_WORDS[low] !== undefined || FASTENER_NOUNS.has(low) || head?.k === 'num' || sizeAt(l, from) > from;
+          if (begins && thing && thing.pieces > 0 && (thing.size !== null || thing.noun)) clause = { start: from, kind: 'tighten', size: thing.size, noun: thing.noun ? thing.named : null };
+        }
+      }
+      if (index > 0) clause ??= labelClause(l, g, prevEnd);
+      if (clause === null) return fail(index === 0 ? 'r1' : 'other', second(index));
+
+      // What stands before the clause.
+      if (clause.kind !== 'alone' && clause.kind !== 'bracket') {
+        if (index === 0) {
+          const lead = stripOpeners(l, 0, clause.start);
+          if (lead.b > 0) {
+            // R2: instructions, and then a break: a comma, a semicolon, "and" or "then". Or the one opener that names the tool:
+            // "Use the torque driver to tighten each screw to 0.6 Nm."
+            const comma = isMark(l.t[lead.b - 1], ',;') ? 1 : 0;
+            const tool = clause.kind === 'tighten' && lead.b === clause.start && toolOpener(l, clause.start);
+            if (!tool && ((comma === 0 && !lead.joined) || !instructions(l, 0, lead.b - comma))) return fail('r2', refuse1('TORQUE_UNREADABLE'));
+            if (tool) wide = true;
+          }
+        } else {
+          // Behind the value before it: its tails, and then a break.
+          const from = prevKind === 'tighten' ? skipTails(l, prevEnd, clause.start) : prevEnd;
+          const lead = stripOpeners(l, from, clause.start);
+          const comma = lead.b - from === 1 && isMark(l.t[from], ',;');
+          if (!(comma || (lead.b === from && lead.joined))) return second(index);
+        }
+      }
+      prevEnd = closes;
+      prevKind = clause.kind;
+      sayings.push({ read: item.outcome.read, limit: item.outcome.limit, size: clause.size, noun: clause.noun, label: clause.kind === 'label', leans: clause.kind !== 'tighten', kind: clause.kind, ...(clause.checked ? { checked: true } : {}), ...(clause.wide || wide ? { wide: true } : {}) });
+      if (clause.wide) wide = true;
+    }
+    // R3: behind the last value. Only a tightening clause goes on: a break, and a clause that begins as an instruction does.
+    // (Behind a wide form nothing goes on but its tails: "..., then go easier on plastic" is asked about, as the published reader did.)
+    if (prevKind === 'tighten' ? !(wide ? endsAt(l, skipTails(l, prevEnd, n)) : behindHolds(l, prevEnd)) : !endsAt(l, prevEnd)) return refuse1('TORQUE_UNREADABLE');
+    return { sayings, refused: [], spans };
+  };
+
+  /**
+   * N2, the self check. The sentence is not one of the closed forms (R1 or R2 failed), and ALL of this holds: it has exactly one
+   * value with a torque unit, read in full; the value stands straight behind a closed lead-in; the clause before it has the one
+   * closed shape of selfShape (a tightening verb in its base form where a clause may begin, a thing, one "how" of a closed list,
+   * the lead-in; no passive); what stands behind the value passes R3 as it is; no word that begins a clause stands outside the
+   * grammar (seventh round); no number stands straight before the lead-in ("screw 3 to
+   * 0.6 Nm" may be a range); every other number is one the grammar can place; and the sentence holds no "no" word, no word of
+   * doubt, no limit word but the value's own, no word of how much, no noun of the value outside its lead-in, no "?", no degrees
+   * or turn, and no verb that undoes. Then the reading is kept back and asked about with this sentence alone (kind B).
+   */
+  const selfCheck = (): Saying | null => {
+    const item = items[0];
+    if (items.length !== 1 || !item || !item.outcome.read.ok) return null;
     const g = l.at.get(item.group.start) ?? -1;
     const e = l.at.get(placeOf(s, skipWs(s, item.group.next))) ?? n;
-    if (g < 0) return refuse1('TORQUE_UNREADABLE');
-    let clause: Clause | null = tighteningClause(l, g, prevEnd);
-    let closes = e;
-    if (index === 0) {
-      clause ??= labelClause(l, g, prevEnd);
-      const opened = isMark(l.t[(clause?.kind === 'label' ? clause.start : g) - 1], '([');
-      if (clause === null && l.t.slice(0, g).every((tok) => isMark(tok, '"“”\'‘’(['))) clause = { start: 0, kind: 'alone', size: null, noun: null };
-      else if (opened && (clause === null || clause.kind === 'label')) {
-        // A value or a label in brackets that end the sentence, behind an instruction: "Fit the rail with three M5 screws (2.5 Nm)."
-        const open = (clause?.kind === 'label' ? clause.start : g) - 1;
-        if (clause?.kind === 'label') {
-          if (!isMark(l.t[e], ')]')) return refuse1('TORQUE_UNREADABLE');
-          closes = e + 1;
-        }
-        if (!instructions(l, 0, open) || !fitsFasteners(l, 0, open)) return refuse1('TORQUE_UNREADABLE');
-        clause = { start: open, kind: 'bracket', size: clause?.size ?? null, noun: clause?.noun ?? null };
-      }
+    const lead = g > 0 ? leadInBefore(l, g, 0) : -1;
+    // (Behind the value nothing goes on but its tails: a sentence with a clause behind is not asked about as a reading to keep.)
+    if (lead <= 0 || isNumberish(l.t[lead - 1]) || !endsAt(l, skipTails(l, e, n))) return null;
+    const shape = selfShape(l, lead);
+    if (shape === null) return null;
+    // The sentence itself begins by doing something: behind its openers and one word of how stands a verb of the closed lists
+    // ("Screw the lid down and tighten to", "Loosely fit all screws, then tighten them to"). A phrase before the clause that sets a
+    // case, a place or a source ("For steel lids, tighten ...", "On older units, ...", "An earlier manual says, ...") is not asked
+    // about as a reading to keep.
+    let head = 0;
+    for (let count = 0; count < 2; count += 1) {
+      const opener = OPENERS.find((words) => head + words.length <= lead && seq(l, head, words));
+      if (!opener) break;
+      head += opener.length;
+      if (isMark(l.t[head], ',')) head += 1;
     }
-    if (index > 0 && clause === null && prevKind === 'tighten') {
-      // "... and the rear screws to 1.2 Nm": the verb of the clause before is carried on to a second thing, which must say what it is.
-      const lead = leadInBefore(l, g, prevEnd);
-      if (lead >= 0 && (lw(l.t[lead]) === 'to' || lw(l.t[lead]) === 'at')) {
-        let from = skipTails(l, prevEnd, lead);
-        if (isMark(l.t[from], ',;')) from += 1;
-        if (lw(l.t[from]) === 'and') from += 1;
-        const thing = lead > from ? readThing(l, from, lead) : null;
-        // The second thing must begin as a thing does: "and the rear screws to", "and M4 to", "and 2 nuts to". Any other first word
-        // may be another verb, and then the value is not one to tighten to: "... and loosen M4 screws to 0.2 Nm", "... and leave M4 screws at 0.3 Nm".
-        const head = l.t[from];
-        const low = lw(head);
-        const begins = THING_STARTS.has(low) || NUMBER_WORDS[low] !== undefined || FASTENER_NOUNS.has(low) || head?.k === 'num' || (head?.k === 'name' && SIZE.test(head.low));
-        if (begins && thing && thing.pieces > 0 && (thing.size !== null || thing.noun)) clause = { start: from, kind: 'tighten', size: thing.size, noun: thing.noun ? thing.named : null };
-      }
+    if (VERB_ADVERBS.has(lw(l.t[head])) || lw(l.t[head]) === 'loosely') head += 1;
+    const doing = lw(l.t[head]);
+    if (!(INSTRUCTION_VERBS.has(doing) || TIGHTENING_VERBS.has(doing) || adverbVerb(doing) || doing === 'screw')) return null;
+    const before: Line = { ...l, t: l.t.slice(0, lead), ix: l.ix.slice(0, lead) };
+    const behind: Line = { ...l, t: l.t.slice(e), ix: l.ix.slice(e) };
+    if (valueNouns(before) || valueNouns(behind) || turnSaid(l)) return null;
+    // (The tails behind the value, and the word that begins the clause that goes on, are grammar the reader knows.)
+    const tailsEnd = skipTails(l, e, n);
+    let goesOn = tailsEnd;
+    if (isMark(l.t[goesOn], ',;')) goesOn += 1;
+    if (lw(l.t[goesOn]) === 'and' && lw(l.t[goesOn + 1]) === 'then') goesOn += 1;
+    for (let j = 0; j < n; j += 1) {
+      if (j >= lead && j < tailsEnd) continue;
+      const tok = l.t[j];
+      if (!tok) continue;
+      if (tok.k === 'unit' || tok.k === 'bad' || tok.k === 'frac' || isMark(tok, '?') || degreesAt(l, j)) return null;
+      if (tok.k === 'num' && !placedNumber(l, j)) return null;
+      const low = lw(tok);
+      if (low === '') continue;
+      // ("if": the torque is for one case only. A reading to keep with one press must hold always.)
+      if (NO_WORD.test(low) || DOUBT_WORDS.has(low) || LIMIT_PURE.has(low) || AMOUNT_WORDS.has(low) || UNDO_VERBS.has(low) || limitNotPlace(l, j) || low === 'if') return null;
+      if (/^back(?:ed|ing|s)?$/.test(low) && lw(l.t[j + 1]) === 'off') return null;
+      // (A word that begins another clause, anywhere outside the grammar the reader knows: the "and" or "then" that joins the
+      // tightening clause, the "then" before its lead-in, and the one that begins the clause behind the value.)
+      if (CLAUSE_WORDS.has(low) && !shape.joins.has(j) && j !== goesOn) return null;
+      // (Behind an instruction's own verb, "is", "are" and "be" make another clause: "Tighten the 9 screws used to be to", "... to be verified to".)
+      if (j > shape.verb && j < lead && /^(?:is|are|be|been|am)$/.test(low)) return null;
     }
-    if (index > 0) clause ??= labelClause(l, g, prevEnd);
-    if (clause === null) return second(index);
+    return { read: item.outcome.read, limit: item.outcome.limit, size: null, noun: null, label: false, leans: false, kind: 'tighten', self: true };
+  };
 
-    // What stands before the clause.
-    if (clause.kind !== 'alone' && clause.kind !== 'bracket') {
-      if (index === 0) {
-        const lead = stripOpeners(l, 0, clause.start);
-        if (lead.b > 0) {
-          // R2: instructions, and then a break: a comma, a semicolon, "and" or "then".
-          const comma = isMark(l.t[lead.b - 1], ',;') ? 1 : 0;
-          if ((comma === 0 && !lead.joined) || !instructions(l, 0, lead.b - comma)) return refuse1('TORQUE_UNREADABLE');
-        }
-      } else {
-        // Behind the value before it: its tails, and then a break.
-        const from = prevKind === 'tighten' ? skipTails(l, prevEnd, clause.start) : prevEnd;
-        const lead = stripOpeners(l, from, clause.start);
-        const comma = lead.b - from === 1 && isMark(l.t[from], ',;');
-        if (!(comma || (lead.b === from && lead.joined))) return second(index);
-      }
-    }
-    prevEnd = closes;
-    prevKind = clause.kind;
-    sayings.push({ read: item.outcome.read, limit: item.outcome.limit, size: clause.size, noun: clause.noun, label: clause.kind === 'label', leans: clause.kind !== 'tighten' });
+  let said = closed();
+  if (said.refused.length > 0 && (failed === 'r1' || failed === 'r2')) {
+    const self = selfCheck();
+    if (self) said = { sayings: [self], refused: [], spans };
   }
+  if (said.refused.length > 0) return said;
+  const { sayings } = said;
 
-  // R3: behind the last value.
-  {
-    const from = prevKind === 'tighten' ? skipTails(l, prevEnd, n) : prevEnd;
-    if (!endsAt(l, from)) {
-      // Only a tightening clause goes on: a break, and a clause that begins as an instruction does.
-      if (prevKind !== 'tighten') return refuse1('TORQUE_UNREADABLE');
-      let k = from;
-      let broke = false;
-      if (isMark(l.t[k], ',;')) {
-        k += 1;
-        broke = true;
-      }
-      if (lw(l.t[k]) === 'and' || lw(l.t[k]) === 'then') broke = true;
-      let end = n;
-      while (end > k && isMark(l.t[end - 1], '.!)]"”’\'')) end -= 1;
-      // (The clause that goes on must not speak of the value itself or of a turn: "..., then fit the lid and double the torque", "..., then turn a further 2 turns".)
-      const goesOn: Line = { ...l, t: l.t.slice(k, end), ix: l.ix.slice(k, end) };
-      if (!broke || !instructionStart(l, k, end, true) || holdsOdd(l, k, end) || valueNouns(goesOn) || turnSaid(goesOn)) return refuse1('TORQUE_UNREADABLE');
-    }
-  }
-
-  // P3: the sentence before must be finished, or the value here may be the rest of what it began ("Tighten to 0." and "6 Nm").
+  // P3 and N3: what the sentence before leaves open, and what it may say about a value that leans on it.
   if (prev !== null) {
     // (A line that says only a doubt or a limit, "TBC", "Max.", is looked past: what stands before it must be finished too.)
     let earlier: StepPiece | null = prev;
     while (earlier !== null && earlier !== undefined && loneWords(earlier.s)) earlier = earlier.before;
-    // A value by itself, or a label, leans on what stands before it: that must be a whole sentence, two words or more that begin
-    // with a capital letter. ("ap prox." before "0.6 Nm" is a limit word that was broken, not a sentence.)
-    // And neither that sentence nor the one before it may leave something open, in its last word or as a tightening sentence that
-    // never came to its value ("Tighten to c'a." before "0.6 Nm").
-    const leans = sayings.some((saying) => saying.leans);
-    const second = prev.before;
-    // (A sentence that gave a torque of its own is finished: "Min 0.6 Nm", then "Max 0.8 Nm".)
-    const isWhole = (piece: StepPiece): boolean => piece.kind !== 'sentence' || piece.sayings.length > 0 || wholeSentence(piece.s);
-    // And the sentence straight before the value must be one the reader knows the kind of: it begins as an instruction does ("Fit the
-    // lid with 4 screws."), or it ends in one of a few small words and holds no limit word, "no" word or word of doubt ("Lid on.").
-    // ("The pprox." before "0.6 Nm" is neither: it may be a limit word that was broken.)
-    const known = (piece: StepPiece): boolean => piece.kind !== 'sentence' || piece.sayings.length > 0 || beginsInstruction(piece.s) || endsSmall(piece.s);
-    const leaning = leans && (!isWhole(prev) || !known(prev) || unfinished(prev) || (second !== null && (leftOpen(second.s) || !isWhole(second))));
+    const both = `${prev.text.trim()} ${shown}`;
+    const refuseBoth = (): SentenceSaid => {
+      // (A number, a stop, and the value: "0. 6 Nm" may be 0.6 with a space in it. Said as a number that could be read two ways.
+      // The number stands by itself: the "3." of "All screws are M3." is the end of a name.)
+      const number = /(?<![\p{L}\p{N}])[\p{N}.,'’·]*\p{N}[.,]?\s*$/u.exec(prev.text);
+      const cut = number !== null && sayings.some((saying) => saying.leans) ? `${number[0].trim()} ${shown}` : null;
+      return { sayings: [], refused: [cut !== null ? { ok: false, code: 'TORQUE_UNCLEAR', seen: both, ...(cut !== both ? { part: cut } : {}) } : { ok: false, code: 'TORQUE_UNREADABLE', seen: both }], spans };
+    };
+    // A value by itself, or a label, leans on what stands before it. (A value in the closing brackets of its own instruction does not.)
+    const leans = sayings.some((saying) => saying.leans && saying.kind !== 'bracket');
     // A label on a line of its own and its value on the next are the label clause: "Torque:", then "0.6 Nm". (Only a label of the closed list,
     // whole: "Max torque:" is not one, and the value under it is asked about.)
     const labelAbove = sayings.length === 1 && sayings[0]?.leans === true && !sayings[0].label && isLabelLine(prev.s);
     if (labelAbove) return { sayings, refused: [], spans };
-    // (The number of a list before a tightening clause, "1. Tighten to 0.6 Nm.", is not the head of its value: a verb stands between.)
-    const listed = !leans && prev.before === null && /^\(?\d{1,3}[.)]$/.test(prev.text.trim());
-    if ((leftOpen(prev.s) && !listed) || leaning || (earlier !== null && earlier !== undefined && earlier !== prev && leftOpen(earlier.s))) {
-      const both = `${prev.text.trim()} ${shown}`;
-      // (A number, a stop, and the value: "0. 6 Nm" may be 0.6 with a space in it. Said as a number that could be read two ways.)
-      const number = /[\p{N}.,'’·]*\p{N}[.,]?\s*$/u.exec(prev.text);
-      const cut = number !== null && sayings.some((saying) => saying.leans) ? `${number[0].trim()} ${shown}` : null;
-      return { sayings: [], refused: [cut !== null ? { ok: false, code: 'TORQUE_UNCLEAR', seen: both, ...(cut !== both ? { part: cut } : {}) } : { ok: false, code: 'TORQUE_UNREADABLE', seen: both }], spans };
+    /**
+     * N3: a finished sentence. It begins with a capital letter, ends in a stop, was not refused, never left its own value open, and
+     * its last word is not a bare number or a lead-in; nor the tail of a limit word that is written with a stop ("m ax." before
+     * "torque 0.8 Nm" is "max." broken in two).
+     */
+    const finishedSentence = (piece: StepPiece): boolean =>
+      piece.kind === 'sentence' && piece.refused.length === 0 && wholeSentence(piece.s) && /[.!]["')\]”’]*\s*$/.test(piece.text) && !unfinished(piece) && !openForClause(piece.s) && !LIMIT_TAILS.has(lastWord(piece.s));
+    if (!leans) {
+      // A whole tightening clause has its own verb and lead-in. Behind a sentence whose last word is a bare number or a lead-in it may
+      // be the rest of that one ("Tighten to 0." and "Tighten to 6 Nm."). Behind any other finished sentence that holds nothing which
+      // may bear on a torque it is read (N3: "The screws are in bag C. Tighten to 0.6 Nm."); what else a last word may leave open
+      // ("Never.", "Keep it to the maximum.") is asked about as before.
+      // (The number of a list before a tightening clause, "1. Tighten to 0.6 Nm.", is not the head of its value: a verb stands between.)
+      const listed = prev.before === null && /^\(?\d{1,3}[.)]$/.test(prev.text.trim());
+      const openBefore = (piece: StepPiece): boolean => openForClause(piece.s) || (leftOpen(piece.s) && !(finishedSentence(piece) && !holdsDoubt(piece.s)));
+      if ((openBefore(prev) && !listed) || (earlier !== null && earlier !== undefined && earlier !== prev && openBefore(earlier))) return refuseBoth();
+      return { sayings, refused: [], spans };
     }
+    const second = prev.before;
+    // (A sentence that gave a torque of its own is finished: "Min 0.6 Nm", then "Max 0.8 Nm".)
+    const isWhole = (piece: StepPiece): boolean => piece.kind !== 'sentence' || piece.sayings.length > 0 || wholeSentence(piece.s);
+    // As before: behind a whole sentence that begins as an instruction does ("Fit the lid with 4 screws."), or that ends in one of a
+    // few small words and holds no limit word, "no" word or word of doubt ("Lid on."), and that leaves nothing open, a value or a
+    // label is read. ("ap prox." and "The pprox." before "0.6 Nm" are neither: they may be a limit word that was broken.)
+    const known = (piece: StepPiece): boolean => piece.kind !== 'sentence' || piece.sayings.length > 0 || beginsInstruction(piece.s) || endsSmall(piece.s);
+    const open = leftOpen(prev.s) || (earlier !== null && earlier !== undefined && earlier !== prev && leftOpen(earlier.s));
+    if (!open && isWhole(prev) && known(prev) && !unfinished(prev) && !(second !== null && (leftOpen(second.s) || !isWhole(second)))) return { sayings, refused: [], spans };
+    // N3: behind any other FINISHED sentence (it begins with a capital letter, ends in a stop, was not refused, and never left its
+    // own value open), the torque is understood:
+    //  - a label ("Torque: 0.6 Nm", "M3 screws: 0.6 Nm") is asked about with that sentence ("check this torque"; seventh round:
+    //    it was read when that sentence held nothing that may bear on a torque);
+    //  - a value alone ("0.6 Nm.") is asked about with that sentence, unless its last word leaves something open: then the value
+    //    may be the rest of it, and the two are asked about together as before.
+    // (And, as before, the sentence before that one must be whole and leave nothing open: "m. The ax." before "torque 0.8 Nm" is
+    // "max." broken in two, not a sentence about an axe.)
+    if (earlier === prev && finishedSentence(prev) && !(second !== null && (leftOpen(second.s) || !isWhole(second)))) {
+      const label = sayings.every((saying) => saying.label);
+      if (label || !leftOpen(prev.s)) return { sayings, refused: [], spans, above: true };
+    }
+    return refuseBoth();
   }
   return { sayings, refused: [], spans };
+}
+
+/** R3 behind a tightening clause that ends at `prevEnd`: its tails and brackets, then the end; or a break and a clause that begins as an instruction does and speaks of no value and no turn. */
+function behindHolds(l: Line, prevEnd: number): boolean {
+  const n = l.t.length;
+  const from = skipTails(l, prevEnd, n);
+  if (endsAt(l, from)) return true;
+  let k = from;
+  let broke = false;
+  if (isMark(l.t[k], ',;')) {
+    k += 1;
+    broke = true;
+  }
+  if (lw(l.t[k]) === 'and' || lw(l.t[k]) === 'then') broke = true;
+  let end = n;
+  while (end > k && isMark(l.t[end - 1], '.!)]"”’\'')) end -= 1;
+  // (The clause that goes on must not speak of the value itself or of a turn: "..., then fit the lid and double the torque", "..., then turn a further 2 turns".)
+  const goesOn: Line = { ...l, t: l.t.slice(k, end), ix: l.ix.slice(k, end) };
+  // (Seventh round: nor undo the fastening, "... and then take them out again", nor scale, doubt or compare a value.)
+  return broke && instructionStart(l, k, end, true) && !holdsOdd(l, k, end) && !valueNouns(goesOn) && !turnSaid(goesOn) && !undoesLine(goesOn) && !bearingWords(goesOn);
+}
+
+/**
+ * CLOSED (R4, seventh round). True when the word at `j` is a comparative of COMPARATIVES that may say a value is to be other than
+ * the one read: not the verb of a clause ("LOWER the lid", "Hold the board and LOWER it": the first verb `first`, or a word
+ * straight behind a comma, a semicolon, "and" or "then"), and not a place ("LOWER the screws" is a verb, "the lower screws" a name:
+ * no word that begins a thing, and no count, follows it).
+ */
+function comparativeAt(l: Line, j: number, first: number): boolean {
+  if (!COMPARATIVES.has(lw(l.t[j])) || j === first) return false;
+  if (isMark(l.t[j - 1], ',;') || /^(?:and|then)$/.test(lw(l.t[j - 1]))) return false;
+  return !(THING_STARTS.has(lw(l.t[j + 1])) || NUMBER_WORDS[lw(l.t[j + 1])] !== undefined);
+}
+
+/** Where the verb of an instruction stands in a line, behind its openers and one word of how. */
+function verbOf(l: Line, from = 0): number {
+  let j = from;
+  for (let n = 0; n < 2; n += 1) {
+    const opener = OPENERS.find((words) => j + words.length <= l.t.length && seq(l, j, words));
+    if (!opener) break;
+    j += opener.length;
+    if (isMark(l.t[j], ',')) j += 1;
+  }
+  if (VERB_ADVERBS.has(lw(l.t[j]))) j += 1;
+  return j;
+}
+
+/**
+ * CLOSED (seventh round). True when a line undoes a fastening: its verb is one of UNDO_VERBS or "back off"; a particle of
+ * UNDO_PARTICLES stands straight behind its verb or as its last word ("Take off the screws.", "Take the screws out.", "Break the
+ * nuts loose."; "again" behind it is passed over), in a line that names a fastener, a thread size, "it" or "them"; or a clause
+ * of it joined by a comma, "and" or "then" begins with one of UNDO_VERBS ("Disconnect the cable and remove the screws.").
+ */
+function undoesLine(l: Line): boolean {
+  const j = verbOf(l, signalHead(l));
+  const low = lw(l.t[j]);
+  if (UNDO_VERBS.has(low) || (low === 'back' && lw(l.t[j + 1]) === 'off')) return true;
+  // (The particle undoes a fastening when the line names one, or "it" or "them": "Wipe off any excess paste." takes nothing out.)
+  const fastens = l.t.some((tok) => FASTENER_NOUNS.has(lw(tok)) || /^(?:it|them)$/.test(lw(tok)) || (tok.k === 'name' && SIZE.test(tok.low)));
+  if (fastens && UNDO_PARTICLES.has(lw(l.t[j + 1]))) return true;
+  let last = l.t.length - 1;
+  while (last >= 0 && (l.t[last]?.k === 'mark' || lw(l.t[last]) === 'again')) last -= 1;
+  if (fastens && last > j && UNDO_PARTICLES.has(lw(l.t[last]))) return true;
+  return l.t.some((tok, k) => k > j && (isMark(tok, ',;') || /^(?:and|then)$/.test(lw(tok))) && UNDO_VERBS.has(lw(l.t[verbOf(l, k + 1)])));
+}
+
+/**
+ * CLOSED (R4, seventh round). True when a line holds a word that may say the value is to be other than the one read, by the
+ * lists the reader has: a word that scales a value, a word of doubt, a comparative that is not the first word of the instruction
+ * and does not stand as a place ("Use less on plastic.", "Go lower on plastic."), or "only".
+ */
+function bearingWords(l: Line): boolean {
+  const first = verbOf(l, signalHead(l));
+  return l.t.some((tok, j) => {
+    const low = lw(tok);
+    if (low === '') return false;
+    if (SCALE_WORDS.has(low) || DOUBT_WORDS.has(low) || low === 'only') return true;
+    return comparativeAt(l, j, first);
+  });
+}
+
+/**
+ * CLOSED (R1a). The one opener that names the tool, ending straight before the clause at `start`: "Use the torque driver to",
+ * "Then use a T10 driver to". "Use", "the" or "a", up to four words of the tool, "to"; and the clause begins with its verb.
+ */
+function toolOpener(l: Line, start: number): boolean {
+  let j = 0;
+  for (let n = 0; n < 2; n += 1) {
+    const opener = OPENERS.find((words) => j + words.length <= start && seq(l, j, words));
+    if (!opener) break;
+    j += opener.length;
+    if (isMark(l.t[j], ',')) j += 1;
+  }
+  if (lw(l.t[j]) !== 'use' || !/^(?:a|an|the)$/.test(lw(l.t[j + 1]))) return false;
+  const end = toolWords(l, j + 2, start - 1);
+  const verb = lw(l.t[VERB_ADVERBS.has(lw(l.t[start])) ? start + 1 : start]);
+  return end > j + 2 && end === start - 1 && lw(l.t[end]) === 'to' && (TIGHTENING_VERBS.has(verb) || adverbVerb(verb) || verb === 'screw');
+}
+
+/**
+ * CLOSED (N2, seventh round). The one shape of a sentence the self check asks about, ending in the lead-in at `lead`: a
+ * tightening verb in its base form where a clause may begin (at the head of the sentence, or behind a comma, a semicolon, "and"
+ * or "then", with the closed openers); what is tightened, a thing as readThing knows one that passes headed() (and atThing);
+ * then at most one "how" of the closed list (HOW_PHRASES), with "first" behind it at most; then a comma and "then" at most; then
+ * the lead-in. No passive. What stands before the clause is looked at by the caller. null for any other shape.
+ * `verb` is where the verb stands; `joins` are the places of the "and" and "then" this grammar took.
+ */
+function selfShape(l: Line, lead: number): { verb: number; joins: Set<number> } | null {
+  const joins = new Set<number>();
+  let b = lead;
+  if (lw(l.t[b - 1]) === 'then') {
+    b -= 1;
+    joins.add(b);
+  }
+  if (isMark(l.t[b - 1], ',')) b -= 1;
+  if (lw(l.t[b - 1]) === 'first') b -= 1;
+  const text = (tok: Tok | undefined): string => (tok?.k === 'num' ? tok.raw : lw(tok));
+  const how = HOW_PHRASES.find((words) => b - words.length >= 0 && words.every((word, n) => text(l.t[b - words.length + n]) === word));
+  if (how) b -= how.length;
+  /** Where the tightening verb of the clause that begins at `p` stands, or -1. */
+  const verbAt = (p: number): number => {
+    let j = p;
+    for (let n = 0; n < 2; n += 1) {
+      const opener = OPENERS.find((words) => j + words.length <= b && seq(l, j, words));
+      if (!opener) break;
+      j += opener.length;
+      if (isMark(l.t[j], ',')) j += 1;
+    }
+    if (j < b && VERB_ADVERBS.has(lw(l.t[j])) && j + 1 < b) j += 1;
+    const word = lw(l.t[j]);
+    return j < b && ((TIGHTENING_VERBS.has(word) && !(word === 'torque' && torqueNoun(l, j))) || adverbVerb(word) || (word === 'screw' && lw(l.t[j + 1]) === 'down')) ? j : -1;
+  };
+  for (let p = b - 1; p >= 0; p -= 1) {
+    if (!(p === 0 || isMark(l.t[p - 1], ',;') || lw(l.t[p]) === 'and' || lw(l.t[p]) === 'then')) continue;
+    const verb = verbAt(p);
+    if (verb < 0) continue;
+    for (let j = p; j < verb; j += 1) if (/^(?:and|then)$/.test(lw(l.t[j]))) joins.add(j);
+    const word = lw(l.t[verb]);
+    const from = verb + ((word === 'screw' || DOWN_VERBS.has(word)) && lw(l.t[verb + 1]) === 'down' ? 2 : 1);
+    if (from > b) return null;
+    const thing = readThing(l, from, b);
+    if (!thing || !headed(l, from, b, thing) || !atThing(l, from, b, thing, lw(l.t[lead]) === 'at')) return null;
+    if (!thing.noun && l.t[b - 1]?.k !== 'name' && l.t.slice(from, b).some((each) => lw(each) === 'and') && !fastenerAndPart(l, from, b)) return null;
+    // (The word straight before the lead-in must not make it a place or an amount: "close to", "next to", "short of".)
+    if (b > from && NEAR_WORDS.has(lw(l.t[b - 1]))) return null;
+    return { verb, joins };
+  }
+  return null;
 }
 
 // ---- a step ----
@@ -2301,6 +3218,8 @@ export interface StepPiece {
   sayings: Saying[];
   /** The piece before it in its step. */
   before: StepPiece | null;
+  /** (N3) Its torque leans on the piece before it, which may bear on it: the step asks "check this torque" with that piece. */
+  above?: boolean;
 }
 
 /**
@@ -2309,6 +3228,12 @@ export interface StepPiece {
  */
 export function readPiece(text: string, kind: PieceKind, prev: StepPiece | null = null, alone = false): StepPiece {
   const s = scan(text);
+  if (kind === 'check') {
+    // A check is not read for torques, but for the one form that is the plain passive of a tightening clause behind the words of
+    // a check: "Check that all 16 screws are tightened to 0.6 N·m", "Make sure the nuts are torqued to 0.9 Nm".
+    const said = readSentence(text, s, null);
+    if (said.sayings.length > 0 && said.sayings.every((saying) => saying.checked === true)) return { text, kind, reads: said.sayings.map((saying) => saying.read), refused: [], spans: [], s, sayings: said.sayings, before: prev };
+  }
   if (kind !== 'sentence') return { text, kind, reads: [], refused: [], spans: [], s, sayings: [], before: prev };
   // A text that is one bare number or one bare range and nothing else: said as for a cell with no unit ("0.6" has no unit).
   if (alone && !s.toks.some((tok) => tok.k === 'unit')) {
@@ -2322,11 +3247,35 @@ export function readPiece(text: string, kind: PieceKind, prev: StepPiece | null 
     }
   }
   const said = readSentence(text, s, prev);
-  return { text, kind, reads: said.sayings.map((saying) => saying.read), refused: said.refused, spans: said.spans, s, sayings: said.sayings, before: prev };
+  return { text, kind, reads: said.sayings.map((saying) => saying.read), refused: said.refused, spans: said.spans, s, sayings: said.sayings, before: prev, ...(said.above ? { above: true } : {}) };
+}
+
+/**
+ * True when a text is a torque label line ("Torque", "Tightening torque:"), or holds a label of the closed kind with a colon and a
+ * number behind it ("Torque: 6", "Screws M3, M4: 0.6"; a number of a fastener label must have a point in it, "Screws: 4" is a
+ * count). A step that holds one and gives no torque and no question is asked about (seventh round): a torque is never lost unsaid.
+ */
+export function torqueLabelIn(text: string): boolean {
+  const s = scan(text);
+  if (isLabelLine(s)) return true;
+  const l = lineOf(s);
+  return l.t.some((tok, j) => {
+    if (!isMark(tok, ':') || j === 0) return false;
+    const value = l.t[j + 1];
+    if (value?.k !== 'num') return false;
+    if (TORQUE_LABELS.some((words) => seq(l, j - words.length, words))) return true;
+    return /[.,]/.test(value.raw) && nounLabel(l, j, 0) !== null;
+  });
 }
 
 /** True when a text names a torque unit, in any spelling the reader knows or knows of. */
 export const namesTorqueUnit = (text: string): boolean => scan(text).toks.some((tok) => tok.k === 'unit');
+
+/** True when a word (in small letters) is a verb an instruction begins with, a tightening verb or a fastener noun of the closed lists. For telling a procedure in short style from one in another language. */
+export const instructionWord = (word: string): boolean => INSTRUCTION_VERBS.has(word) || TIGHTENING_VERBS.has(word) || FASTENER_NOUNS.has(word);
+
+/** The values with a torque unit that a text holds, wherever they stand: each as a torque, or null for one that is not a clean value. For a cell of a sheet that is not a Torque cell. */
+export const torqueValuesIn = (text: string): ({ value: number; unit: Torque['unit'] } | null)[] => valuesIn(scan(text));
 
 /** A torque of a step that is written. `piece` is the piece it was read from, and `read` says where in it. */
 export interface StepTorque {
@@ -2342,10 +3291,13 @@ export interface StepTorque {
  *  - kind 'B' (check this torque, code TORQUE_CHECK): the torque's own sentence was understood in full, and something else in
  *    the step may bear on it. `reading` is what was read, `sentence` the whole sentence it was read from, and `other` the
  *    sentence or line that raised the question. The torque is not written until the author answers.
+ *    `self` (N2): the question is about the torque's own sentence alone, which is not one of the closed forms; `other` is ''.
+ *  - `mayNotBeTorque` on kind 'A' (N4): the sentence holds no tightening verb, no participle of one and no torque label, so the
+ *    value in it may not be the torque to tighten to. The safe answer, no torque from it, comes first; no unit is chosen.
  */
 export type StepAsk =
-  | { kind: 'A'; piece: number; code: string; seen: string; part?: string }
-  | { kind: 'B'; piece: number; code: 'TORQUE_CHECK'; reading: { value: number; unit: Torque['unit']; note?: string }; read: Extract<TorqueRead, { ok: true }>; sentence: string; other: string };
+  | { kind: 'A'; piece: number; code: string; seen: string; part?: string; mayNotBeTorque?: true }
+  | { kind: 'B'; piece: number; code: 'TORQUE_CHECK'; reading: { value: number; unit: Torque['unit']; note?: string }; read: Extract<TorqueRead, { ok: true }>; sentence: string; other: string; self?: true };
 
 /** The code of a question of kind A about two torques or more of one step that do not each say what they are for. */
 export const TORQUE_TWO = 'TORQUE_TWO';
@@ -2419,13 +3371,95 @@ function bearsBehind(piece: StepPiece, units: boolean): boolean {
   if (units && l.t.some((tok) => tok.k === 'unit')) return true;
   // (The number of a value the piece may hold, a check that says the torque of the step again, is no stray number.)
   const ofValue = (j: number): boolean => !units && l.t[j + 1]?.k === 'unit';
+  // (Seventh round: a sentence, note or check behind the torque bears on it also when it undoes the fastening, or holds a word of
+  // the lists that scale, doubt or compare a value, or "only": "NOTE: Superseded by step 9.", "Use less on plastic.", "Then take
+  // the screws out.")
+  if (undoesLine(l) || bearingWords(l)) return true;
   return valueNouns(l) || turnSaid(l) || loneLimit(l) || loneWords(piece.s) || l.t.some((tok, j) => isMark(tok, '?') || degreesAt(l, j) || tok.k === 'bad' || tok.k === 'frac' || (tok.k === 'num' && !placedNumber(l, j) && !ofValue(j)));
 }
 
-/** R4, before the first torque: a question mark, or the nouns of the value together with a word of doubt or a "no" word. Cautions and descriptions before a torque are ordinary. */
+/**
+ * R4, before the first torque. Descriptions and cautions before a torque are ordinary, so a sentence there bears on the torque
+ * only when it holds one of: a question mark; the nouns of the value ("The torque is too high.", "This is the breakaway
+ * figure."); a turn or degrees; a word that scales a value ("Steel lids take double."); a percent sign; a number the grammar
+ * cannot place that has a point in it or no word behind it ("Use 0.8 for steel.", "Reduce by 20."); a word of doubt in a
+ * sentence that does not begin as an instruction does ("The next line is wrong.", "Ignore the next sentence."); or it says only
+ * a doubt, a limit or a "no" in a word or three ("TBC.", "Draft.", "Not this one.").
+ */
 function bearsBefore(piece: StepPiece): boolean {
   const l = lineOf(piece.s);
-  return l.t.some((tok) => isMark(tok, '?')) || (valueNouns(l) && l.t.some((tok) => NO_WORD.test(lw(tok)) || DOUBT_WORDS.has(lw(tok))));
+  if (l.t.length === 0) return false;
+  if (valueNouns(l) || turnSaid(l) || loneLimit(l) || loneWords(piece.s)) return true;
+  let end = l.t.length;
+  while (end > 0 && isMark(l.t[end - 1], '.!)]"”’\'')) end -= 1;
+  const instruction = instructionStart(l, 0, end, false);
+  const head = signalHead(l);
+  /**
+   * (Seventh round) A word that points forward to the torque: "the next line", "the following", "what follows", "the line below".
+   * Not "next" as the opener of an instruction ("Next, fit the bracket.") or in "next to"; not "below" as a place ("below the fan").
+   */
+  const pointer = l.t.some((tok, j) => {
+    const low = lw(tok);
+    if (!POINTER_WORDS.has(low)) return false;
+    if (low === 'next' && (j === head || lw(l.t[j + 1]) === 'to')) return false;
+    if (low === 'below' && (THING_STARTS.has(lw(l.t[j + 1])) || NUMBER_WORDS[lw(l.t[j + 1])] !== undefined)) return false;
+    return true;
+  });
+  if (pointer || l.t.some((tok) => lw(tok) === 'only') || lw(l.t[head]) === 'if') return true;
+  // (A caution about the work is ordinary before a torque: "Do not pinch the cable.", "Avoid touching the pins.", "Never force the card.")
+  const caution = /^(?:do|never|avoid|don['’]?t)$/.test(lw(l.t[head]));
+  return l.t.some((tok, j) => {
+    if (isMark(tok, '?%') || degreesAt(l, j) || tok.k === 'bad' || tok.k === 'frac') return true;
+    if (tok.k === 'num') return !placedNumber(l, j) && (/[.,]/.test(tok.raw) || !(l.t[j + 1]?.k === 'word' || l.t[j + 1]?.k === 'name'));
+    const low = lw(tok);
+    if (low === '') return false;
+    // (Seventh round: a comparative that does not stand as a place, "Plastic bosses take less."; a "no" word in any sentence that is
+    // no instruction and no caution, "We are not sure about this."; a word that tells of the value being changed or not settled.)
+    if (comparativeAt(l, j, verbOf(l, head))) return true;
+    return SCALE_WORDS.has(low) || (!instruction && !caution && (DOUBT_WORDS.has(low) || SETTLING_WORDS.has(low) || NO_WORD.test(low)));
+  });
+}
+
+/** True when a piece begins with a verb that undoes a fastening, behind its openers: "Remove the old screws.", "Then loosen the nuts.", "Back off the screw." */
+function beginsUndoing(piece: StepPiece): boolean {
+  // (Seventh round: and by a particle, "Take the screws out.", or in a clause behind its first, "... and remove the screws.": undoesLine.)
+  return undoesLine(lineOf(piece.s));
+}
+
+/**
+ * True when a sentence is an instruction that works on fasteners ("Fit the lid with 4 screws.", "Insert the screws (4x).", "Start
+ * all four screws by hand.", "Fit the lid, then the 4 screws."): a value alone behind it is their torque. It begins as an
+ * instruction does, names a fastener or a thread size, and holds nothing odd: no "no" word, no word of doubt, no limit word, no
+ * noun of the value, no word of how much, no verb that undoes. ("Fit the top lid. 0.6 Nm" and "Open the lid. 0.6 Nm" name no
+ * fastener: the value there is asked about, as "Fit the servo (1.2 Nm)." is.)
+ */
+function putsFastenersIn(piece: StepPiece): boolean {
+  const l = lineOf(piece.s);
+  let end = l.t.length;
+  while (end > 0 && isMark(l.t[end - 1], '.!)]"”’\'')) end -= 1;
+  if (end === 0 || !instructionStart(l, 0, end, false) || holdsOdd(l, 0, end)) return false;
+  let fastener = false;
+  const verb = verbOf(l);
+  for (let j = 0; j < end; j += 1) {
+    const tok = l.t[j];
+    if ((tok?.k === 'name' && SIZE.test(tok.low)) || inchSizes(l.s).inside.has(l.ix[j] ?? -1)) fastener = true;
+    const low = lw(tok);
+    if (low === '') continue;
+    if (NO_WORD.test(low) || DOUBT_WORDS.has(low) || LIMIT_PURE.has(low) || VALUE_NOUNS.has(low) || AMOUNT_WORDS.has(low) || UNDO_VERBS.has(low)) return false;
+    // (Seventh round: no second clause or condition, "if steel", "or with 6 on steel", "but use less", "for now"; no comparative
+    // but the verb's own, "Lower the lid"; no fastener from elsewhere, "from the scrapped unit".)
+    if ((CLAUSE_WORDS.has(low) && low !== 'then') || low === 'but' || low === 'now' || comparativeAt(l, j, verb) || USED_WORDS.has(low) || SALVAGED_WORDS.has(low)) return false;
+    // (And every clause behind the first puts fasteners in, or names one more thing: "Fit the screws, then DETACH the cover." is not.)
+    if (j > verb && (isMark(l.t[j - 1], ',;') || /^(?:and|then)$/.test(lw(l.t[j - 1])))) {
+      if (low === 'and' || low === 'then') continue;
+      const at = verbOf(l, j);
+      const next = lw(l.t[at]);
+      const thing = THING_STARTS.has(next) || NUMBER_WORDS[next] !== undefined || FASTENER_NOUNS.has(next) || l.t[at]?.k === 'num' || sizeAt(l, at) > at;
+      if (!thing && !FITTING_VERBS.has(next) && !TIGHTENING_VERBS.has(next) && !PUTTING_VERBS.has(next)) return false;
+    }
+    if (FASTENER_NOUNS.has(low)) fastener = true;
+  }
+  return fastener;
 }
 
 /**
@@ -2447,10 +3481,12 @@ export function judgeStep(pieces: readonly StepPiece[], labelSizes = true): { to
   const asks: StepAsk[] = [];
   const shown = (index: number): string => shownOf(pieces[index]?.text ?? '');
   const seenA = new Set<string>();
-  const askA = (piece: number, code: string, seen: string, part?: string): void => {
+  /** `from`: the one piece the question is about, when it is about one sentence or line that was refused. */
+  const askA = (piece: number, code: string, seen: string, part?: string, from = false): void => {
     if (seenA.has(`${code}|${seen}`)) return;
     seenA.add(`${code}|${seen}`);
-    asks.push({ kind: 'A', piece, code, seen, ...(part !== undefined ? { part } : {}) });
+    const data = from && !mayBeTorque(seen);
+    asks.push({ kind: 'A', piece, code, seen, ...(part !== undefined ? { part } : {}), ...(data ? { mayNotBeTorque: true as const } : {}) });
   };
 
   interface Held {
@@ -2461,11 +3497,13 @@ export function judgeStep(pieces: readonly StepPiece[], labelSizes = true): { to
     size: string | null;
     noun: string | null;
     labelSize: boolean;
+    /** (N2) Every sentence that says it was read by the self check only. */
+    self: boolean;
   }
   let held: Held[] = [];
   let refusedBefore = false;
   pieces.forEach((piece, index) => {
-    for (const refusal of piece.refused) askA(index, refusal.code, refusal.seen, refusal.part);
+    for (const refusal of piece.refused) askA(index, refusal.code, refusal.seen, refusal.part, true);
     // (P7) Behind a sentence that was not understood, a value or a label that leans on what stands before it is not read either.
     const leaning = refusedBefore && piece.sayings.some((saying) => saying.leans);
     if (leaning) askA(index, 'TORQUE_UNREADABLE', shown(index));
@@ -2488,13 +3526,19 @@ export function judgeStep(pieces: readonly StepPiece[], labelSizes = true): { to
           same.size ??= saying.size;
           same.noun ??= saying.noun;
           if (saying.label && saying.size !== null) same.labelSize = true;
+          // (Said again by a sentence of a closed form: that sentence is the one it is read from.)
+          if (same.self && saying.self !== true) {
+            same.self = false;
+            same.piece = index;
+            same.saying = saying;
+          }
           continue;
         }
         askA(same.piece, 'TORQUE_UNREADABLE', both(same));
         held = held.filter((had) => had !== same);
         continue;
       }
-      held.push({ piece: index, saying, pieces: [index], size: saying.size, noun: saying.noun, labelSize: saying.label && saying.size !== null });
+      held.push({ piece: index, saying, pieces: [index], size: saying.size, noun: saying.noun, labelSize: saying.label && saying.size !== null, self: saying.self === true });
     }
   });
 
@@ -2508,43 +3552,122 @@ export function judgeStep(pieces: readonly StepPiece[], labelSizes = true): { to
     askA(all[0] ?? 0, again ? 'TORQUE_UNITS_DISAGREE' : TORQUE_TWO, all.map((each) => (pieces[each]?.text ?? '').trim()).join(' ').replace(/[.!]+$/, ''));
     held = [];
   }
+  // (Seventh round) A torque of a wide form (Saying.wide) is written with nothing asked only when nothing else in its step could
+  // bear on it: every other piece stands before it and begins as an instruction does. Beside any other piece (a description, a
+  // note, a caution, a check, a sentence behind it) it is asked about as the self check is, with its own sentence: one press
+  // keeps it. (When a piece bears on it by the lists of R4, the question quotes that piece, as for every torque.)
+  const saidNow = new Set(held.flatMap((each) => each.pieces));
+  const firstNow = Math.min(...saidNow);
+  if (pieces.some((piece, index) => !saidNow.has(index) && !(index < firstNow && piece.kind === 'sentence' && beginsInstruction(piece.s)))) {
+    for (const each of held) if (each.saying.wide === true) each.self = true;
+  }
   const many = held.length > 1;
-  const torques: StepTorque[] = held.map((each) => {
+  const torques: (StepTorque & { self: boolean })[] = held.map((each) => {
     const value = each.saying.read.value;
     const head = many ? forOf(each) : each.labelSize && labelSizes ? (each.size ?? '') : '';
     const note = [head, value.note ?? ''].filter((part) => part !== '').join(', ');
-    return { piece: each.piece, read: each.saying.read, value: { value: value.value, unit: value.unit, ...(note !== '' ? { note } : {}) } };
+    return { piece: each.piece, read: each.saying.read, value: { value: value.value, unit: value.unit, ...(note !== '' ? { note } : {}) }, self: each.self };
   });
+  const written = (torque: StepTorque & { self: boolean }): StepTorque => ({ piece: torque.piece, read: torque.read, value: torque.value });
 
   // R5 for the lines that are not read: a value with a torque unit there must be a torque of the step.
   let other: number | null = asks.length > 0 ? (asks[0]?.piece ?? null) : null;
+  /** What the question quotes as the other sentence, when that is not a piece of the list (the sentence before a single sentence). */
+  let otherText: string | null = null;
   const said = new Set(held.flatMap((each) => each.pieces));
   if (asks.length === 0) {
     pieces.forEach((piece, index) => {
-      if (piece.kind === 'sentence' || !piece.s.toks.some((tok) => tok.k === 'unit')) return;
+      if (piece.kind === 'sentence' || said.has(index) || !piece.s.toks.some((tok) => tok.k === 'unit')) return;
       const values = valuesIn(piece.s);
       if (values.every((value) => value !== null && torques.some((torque) => torquesAgree(torque.value, value)))) return;
-      askA(index, 'TORQUE_UNREADABLE', shown(index));
+      askA(index, 'TORQUE_UNREADABLE', shown(index), undefined, true);
       other ??= index;
     });
   }
 
+  // N3: a value alone, or a label, that leans on a finished sentence which may bear on it: asked about with that sentence.
+  if (other === null) {
+    const index = pieces.findIndex((piece, at) => piece.above === true && said.has(at));
+    if (index > 0) other = index - 1;
+    else if (index === 0) otherText = shownOf(pieces[0]?.before?.text ?? '');
+  }
+
   // R4: what stands before the first torque and behind it.
-  if (other === null && torques.length > 0) {
+  if (other === null && otherText === null && torques.length > 0) {
     const first = Math.min(...said);
+    // A label or a value alone leans on the sentence straight before it. Behind a sentence that undoes a fastening ("Remove the old
+    // screws. Torque: 0.8 Nm") it is asked about; and a value alone is read only behind an instruction that puts fasteners in
+    // ("Fit the lid with 4 screws. 0.6 Nm."; not "Open the lid. 0.6 Nm.", "Connect the motor. 12 Nm.").
+    const leaning = pieces[first]?.sayings[0];
+    const leans = leaning !== undefined && leaning.leans && leaning.kind !== 'bracket';
+    const above = pieces[first - 1];
+    const labelLine = leans && above !== undefined && isLabelLine(above.s) ? first - 1 : -1;
+    const leanOn = labelLine === -1 ? first - 1 : first - 2;
     for (let index = 0; index < pieces.length && other === null; index += 1) {
       const piece = pieces[index];
       if (!piece || said.has(index)) continue;
+      // (A label on a line of its own straight above the value is no sentence before it: "Torque:", then "0.6 Nm" is the label clause,
+      // and the label leans on the sentence above it.)
+      if (index === labelLine) continue;
+      // (Seventh round: and behind a sentence that does not begin as an instruction, "The lid is heavy.", "Lid on.", a label is never read.)
+      const straight = leans && index === leanOn && piece.kind === 'sentence' && piece.sayings.length === 0 && (beginsUndoing(piece) || !beginsInstruction(piece.s) || (leaning?.kind === 'alone' && labelLine === -1 && !putsFastenersIn(piece)));
       // (A check may say the torque of the step again; that it is one of them was seen above. A note may not.)
-      if (index < first ? bearsBefore(piece) : bearsBehind(piece, piece.kind !== 'check')) other = index;
+      if (index < first ? bearsBefore(piece) || straight : bearsBehind(piece, piece.kind !== 'check')) other = index;
     }
   }
-  if (other === null) return { torques, asks };
+  if (other === null && otherText === null) {
+    // N2: a torque that only the self check read is not written. It is asked about with its own sentence alone ("check this
+    // torque": one press keeps it). The torques of the closed forms beside it are written.
+    for (const torque of torques) if (torque.self) asks.push({ kind: 'B', piece: torque.piece, code: TORQUE_CHECK, reading: torque.value, read: torque.read, sentence: shown(torque.piece), other: '', self: true });
+    return { torques: torques.filter((torque) => !torque.self).map(written), asks };
+  }
   // (P6) A step with more sentences that were not understood than one sentence may hold values is asked about once, with the first of them.
   const typed = asks.filter((ask) => ask.kind === 'A');
   if (typed.length > MOST_VALUES && typed[0]) return { torques: [], asks: [typed[0]] };
-  for (const torque of torques) asks.push({ kind: 'B', piece: torque.piece, code: TORQUE_CHECK, reading: torque.value, read: torque.read, sentence: shown(torque.piece), other: shown(other) });
+  // N4: one understood torque, and one other sentence or line of the step that was refused and may not be about tightening at all
+  // ("The thread strips at 1.2 Nm.", "The Nm figure is on the label."): one question, not two. The torque is asked about with
+  // that sentence ("check this torque"), and the sentence is not asked about by itself.
+  // (And so for two such sentences or more: one question that quotes them all, not one for each and one more for the torque.)
+  if (torques.length === 1 && typed.length > 0 && typed.every((ask) => ask.kind === 'A' && ask.mayNotBeTorque === true && ask.piece !== torques[0]?.piece)) {
+    const quotes = typed.map((ask) => ask.seen);
+    asks.length = 0;
+    other = null;
+    otherText = quotes.join('. ');
+  }
+  const quoted = other !== null ? shown(other) : (otherText ?? '');
+  for (const torque of torques) asks.push({ kind: 'B', piece: torque.piece, code: TORQUE_CHECK, reading: torque.value, read: torque.read, sentence: shown(torque.piece), other: quoted });
   return { torques: [], asks };
+}
+
+/**
+ * True when a text that was refused may itself say the torque to tighten to (N4): it holds a tightening verb in any of its forms,
+ * the word "torque", or a label of a thing straight before a value ("M3 screws: 600 Nmm"). A refused sentence that holds none of
+ * these ("The thread strips at 1.2 Nm", "Over 0.8 Nm cracks the board") may not be about tightening at all.
+ */
+function mayBeTorque(text: string): boolean {
+  const s = scan(text);
+  if (TIGHTENING.test(s.work)) return true;
+  const l = lineOf(s);
+  // (Values that stand alone, "5-7 in-lb", "0.6 Nm min, 0.8 Nm max", "0.6 Nm which is 9 in-lb", are a form a torque is written in:
+  // only a sentence with two words or more of its own, outside its values and what joins them, is looked at.)
+  let own = 0;
+  for (let i = 0; i < s.toks.length; ) {
+    const tok = s.toks[i];
+    const group = tok && startsGroup(s, i) ? parseGroup(s, i, true) : null;
+    if (group && group.next > i) i = group.next;
+    else {
+      if (tok?.k === 'word' || tok?.k === 'name') own += 1;
+      i += 1;
+    }
+  }
+  if (own < 2) return true;
+  return l.t.some((tok, g) => {
+    if (!isNumberish(tok) || g === 0) return false;
+    let k = g - 1;
+    if (isMark(l.t[k], '>') && isMark(l.t[k - 1], '-=')) k -= 2;
+    else if (isMark(l.t[k], ':=-–—→') || /^(?:to|at|is)$/.test(lw(l.t[k]))) k -= 1;
+    return k >= 0 && nounLabel(l, k + 1, 0) !== null;
+  });
 }
 
 /**
@@ -2570,7 +3693,7 @@ export function stepReads(pieces: readonly StepPiece[], starts: readonly number[
   }
   for (const ask of verdict.asks) {
     if (ask.kind === 'A') out.push({ piece: ask.piece, from: 0, read: { ok: false, code: ask.code, seen: ask.seen, ...(ask.part !== undefined ? { part: ask.part } : {}) } });
-    else out.push({ piece: ask.piece, from: ask.read.from, read: { ok: false, code: ask.code, seen: ask.sentence, check: { reading: ask.reading, sentence: ask.sentence, other: ask.other } } });
+    else out.push({ piece: ask.piece, from: ask.read.from, read: { ok: false, code: ask.code, seen: ask.sentence, check: { reading: ask.reading, sentence: ask.sentence, other: ask.other, ...(ask.self ? { self: true as const } : {}) } } });
   }
   return out.sort((a, b) => a.piece - b.piece || a.from - b.from).map((each) => each.read);
 }

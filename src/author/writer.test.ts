@@ -420,10 +420,13 @@ describe('files', () => {
 // (Fifth round.) A torque question that is answered is said back as what the step now holds, in the words the guide's own
 // player prints (the value, its unit, the same torque in the second unit, its note), and each answer keeps its own line.
 describe('the answer to a torque question is said back as what the step now holds', () => {
-  it('each answer keeps its line; the second says how many torques the step has; "Remove the torque" says there is none', async () => {
+  it('each answer keeps its line; the second says how many torques the step has; "No torque from this sentence" says there is none', async () => {
     const { writer } = rig();
     await writer.setRoute(true);
-    expect(await writer.takeText(['1. Close the lid. The thread strips at 1.2 Nm. Tighten the screws to 0.8 Nm.', '2. Fit the fan wall. Tighten to 6 in-lb. No more.'].join('\n'))).toBe(true);
+    // (Sixth round, N4: a refused sentence that holds no tightening verb, "The thread strips at 1.2 Nm.", is no longer asked about by
+    // itself beside the torque of its step, so the first sentence here is now one that is: it holds a tightening verb, and words behind
+    // its value that the reader does not know. The step still has one question to type and one reading to keep.)
+    expect(await writer.takeText(['1. Close the lid. Tighten the nuts to 1.2 Nm for now. Tighten the screws to 0.8 Nm.', '2. Fit the fan wall. Tighten to 6 in-lb. No more.'].join('\n'))).toBe(true);
     expect(writer.continueFound()).toBe(true);
     await writer.hook.settled();
     const asked = () => writer.questions.peek().filter((question) => question.code === 'STEP_TORQUE' || question.code === 'STEP_TORQUE_CHECK');
@@ -432,10 +435,14 @@ describe('the answer to a torque question is said back as what the step now hold
     const first = writer.draft.peek()?.steps[0];
     if (!unread || !keep || !other || !first) throw new Error('the three torque questions are not there');
     // The button that keeps a reading names it as the guide will print it, and says so under itself.
-    expect(keep.answers.map((answer) => answer.label)).toEqual(['Keep 0.8 N·m (7.1 lbf·in)', 'Use this value instead', 'Remove the torque']);
+    // (After the sixth round's check, c: the answer that writes no torque has kind A's name. It was 'Remove the torque'.)
+    expect(keep.answers.map((answer) => answer.label)).toEqual(['Keep 0.8 N·m (7.1 lbf·in)', 'Use this value instead', 'No torque from this sentence']);
     expect(keep.answers[0]?.tells).toBe('The guide will show: Tighten to 0.8 N·m (7.1 lbf·in).');
     expect(other.answers[0]?.label).toBe('Keep 6 lbf·in (0.68 N·m)');
-    expect(other.message).toBe('Your text says "Tighten to 6 in-lb". The tool read: Tighten to 6 lbf·in (0.68 N·m). The step also says "No more". Does that change the torque?');
+    // (Sixth round, screens: the question in short lines; it was 'Your text says "...". The tool read: ...'.)
+    expect(other.message).toBe('Your text: "Tighten to 6 in-lb". Read as: Tighten to 6 lbf·in (0.68 N·m). The step also says: "No more". Does that change the torque?');
+    // The torque that could not be read: its last answer is called by what it does, and says what the guide will then show.
+    expect(unread.answers.map((answer) => [answer.label, answer.tells ?? null])).toEqual([['Use this', null], ['No torque from this sentence', 'The guide will show no torque from it.']]);
     // A value typed with a note for the sentence that could not be read.
     const typed = writer.act({ type: 'torque', step: first.id, index: 0, value: { value: 0.5, unit: 'Nm', row: null, note: 'max' }, ...(unread.about !== undefined ? { about: unread.about } : {}) }, { question: unread, answer: 'value' });
     expect(typed).toBe('Step 1: the torque is now 0.5 N·m (4.4 lbf·in) max.');
@@ -452,12 +459,15 @@ describe('the answer to a torque question is said back as what the step now hold
     expect(writer.draft.peek()?.steps[0]?.torque.map((torque) => [torque.value, torque.unit, torque.note ?? null])).toEqual([[0.5, 'Nm', 'max'], [0.8, 'Nm', null]]);
     // One line for each answer, in the order they were given.
     expect(writer.settled.peek().filter((each) => each.said !== undefined).map((each) => each.said)).toEqual([typed, second]);
-    // "Remove the torque": the step holds none, and that is what is said (not only "Noted.").
+    // Each line also has its past form, for when a newer answer stands under it: what that one answer added.
+    expect(writer.settled.peek().filter((each) => each.said !== undefined).map((each) => each.was)).toEqual(['Step 1: 0.5 N·m (4.4 lbf·in) max was added.', `Step 1: 0.8 N·m (7.1 lbf·in)${on === '' ? '' : ` for the ${on}`} was added.`]);
+    // "No torque from this sentence": the step holds none, and that is what is said (not only "Noted.").
     const removed = other.answers[2]?.action;
-    if (!removed) throw new Error('no "Remove the torque"');
+    if (!removed) throw new Error('no "No torque from this sentence"');
     expect(writer.act(removed, { question: other, answer: 'remove' })).toBe('Step 2 now has no torque.');
     expect(writer.draft.peek()?.steps[1]?.torque).toEqual([]);
     expect(asked()).toEqual([]);
     expect(writer.settled.peek().filter((each) => each.said !== undefined).length).toBe(3);
+    expect(writer.settled.peek().at(-1)?.was).toBe('Step 2: no torque was added.');
   });
 });

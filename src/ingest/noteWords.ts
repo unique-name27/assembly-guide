@@ -61,8 +61,12 @@ export function qtyRefused(code: string, seen: string): string {
 
 const IN_NM: Readonly<Record<Torque['unit'], number>> = { Nm: 1, cNm: 0.01, 'in-lb': 0.1129848, 'ft-lb': 1.355818, 'kgf-cm': 0.0980665 };
 
-/** What a note about a refused torque carries beside its sentence: the one unit the text it quotes names (see IntakeNote.unit). */
-export const torqueUnitOf = (seen: string): { unit: Torque['unit'] | null } => ({ unit: oneUnitOf(seen) });
+/**
+ * What a note about a refused torque carries beside its sentence: the one unit the text it quotes names (see IntakeNote.unit).
+ * A unit is said only when the text holds a value with it, a number straight before a torque unit: from a sentence that names a
+ * unit and no value ("The Nm figure is on the label") no unit is chosen for the author.
+ */
+export const torqueUnitOf = (seen: string): { unit: Torque['unit'] | null } => ({ unit: unitValues(seen).length > 0 ? oneUnitOf(seen) : null });
 
 /** The units a torque can be shown in, as a person reads them. */
 const UNITS_SHOWN = 'N·m, cN·m, in-lb, ft-lb or kgf·cm';
@@ -77,17 +81,18 @@ export function torqueWords(torque: { value: number; unit: Torque['unit']; note?
  *
  * `seen` is what the sentence quotes: a whole cell, or a whole sentence as the author wrote it, never a stretch from inside one.
  * `part` is the value in it that the refusal is about ("06 Nm" in "Tighten to 06 Nm"), when that is less than the whole.
+ * `source` is where the words stood: a spreadsheet ("your file"), a Word document ("your document"), or text that was pasted.
  */
-export function torqueRefused(code: string, seen: string, part: string = seen): string {
+export function torqueRefused(code: string, seen: string, part: string = seen, source: 'file' | 'text' | 'document' = 'file'): string {
   // (When the text that is shown names no one unit, the author must choose it: the sentence says so.)
   const typeValue = oneUnitOf(seen) === null ? 'Type the value and choose its unit.' : 'Type the value.';
   switch (code) {
     case 'TORQUE_RANGE':
-      return part === seen ? `${q(seen)} is a range. Type the one value to show, or remove the torque.` : `${q(seen)} gives a range. Type the one value to show, or remove the torque.`;
+      return part === seen ? `${q(seen)} is a range. Type the one value to show, or choose no torque.` : `${q(seen)} gives a range. Type the one value to show, or choose no torque.`;
     case 'TORQUE_NO_UNIT':
-      return `The torque ${q(seen)} has no unit. Type the value and choose its unit, or remove the torque.`;
+      return `The torque ${q(seen)} has no unit. Type the value and choose its unit, or choose no torque.`;
     case 'TORQUE_UNIT_UNKNOWN':
-      return `${q(seen)} is in a unit this tool cannot show. Type the value in ${UNITS_SHOWN}, or remove the torque.`;
+      return `${q(seen)} is in a unit this tool cannot show. Type the value in ${UNITS_SHOWN}, or choose no torque.`;
     case 'TORQUE_UNCLEAR': {
       // "06 Nm": a whole number with a nought in front is six, or 0.6 with its point left out.
       const nought = /^0(\d+)(?![\d.,])/.exec(part);
@@ -103,11 +108,11 @@ export function torqueRefused(code: string, seen: string, part: string = seen): 
       return mark ? `${q(seen)} could be read two ways, because of the ${q(mark)} in the number. ${typeValue}` : `${q(seen)} could be read two ways. ${typeValue}`;
     }
     case 'TORQUE_FRACTION':
-      return `${q(seen)} is written as a fraction. Type the value with a decimal point, such as 0.5, or remove the torque.`;
+      return `${q(seen)} is written as a fraction. Type the value with a decimal point, such as 0.5, or choose no torque.`;
     case 'TORQUE_SIGN':
-      return `${q(seen)} has a sign in front of the value that this tool does not read. Type the one value to show, or remove the torque.`;
+      return `${q(seen)} has a sign in front of the value that this tool does not read. Type the one value to show, or choose no torque.`;
     case 'TORQUE_ZERO':
-      return `${q(seen)} is a torque of nothing. Type the value, or remove the torque.`;
+      return `${q(seen)} is a torque of nothing. Type the value, or choose no torque.`;
     case 'TORQUE_UNITS_DISAGREE': {
       // "0.6 N·m (6.3 in-lb)", whatever joins the two: say the first and the one that is not the same, and what the first is in that one's unit.
       const values = unitValues(part);
@@ -121,16 +126,25 @@ export function torqueRefused(code: string, seen: string, part: string = seen): 
           const b = Number(other.number.replace(',', '.'));
           if (Math.abs(same - b) <= 0.03 * Math.max(same, b)) continue;
           const shown = same >= 100 ? same.toFixed(0) : same >= 10 ? same.toFixed(1).replace(/\.0$/, '') : same.toFixed(same >= 1 ? 1 : 2);
-          return `Your file says ${first.number} ${unitWords(firstUnit)} and ${other.number} ${unitWords(other.unit)}. Those are not the same: ${first.number} ${unitWords(firstUnit)} is ${shown} ${unitWords(other.unit)}. Type the one value to show and choose its unit, or remove the torque.`;
+          return `Your ${source} says ${first.number} ${unitWords(firstUnit)} and ${other.number} ${unitWords(other.unit)}. Those are not the same: ${first.number} ${unitWords(firstUnit)} is ${shown} ${unitWords(other.unit)}. Type the one value to show and choose its unit, or choose no torque.`;
         }
       }
-      return `${q(seen)} gives two torques that are not the same. Type the one value to show and choose its unit, or remove the torque.`;
+      return `${q(seen)} gives two torques that are not the same. Type the one value to show and choose its unit, or choose no torque.`;
     }
     case 'TORQUE_TWO':
-      return `${q(seen)} gives more than one torque, and does not say for each of them which screws it is for. Type the one value to show and choose its unit, or remove the torque. A second torque can be added with "Edit the words".`;
+      return `${q(seen)} gives more than one torque, and does not say for each of them which screws it is for. Type the one value to show and choose its unit, or choose no torque. A second torque can be added with "Edit the words".`;
     default:
-      return `${q(seen)} could not be read as a torque. Type the value and its unit, or remove the torque.`;
+      return `${q(seen)} could not be read as a torque. Type the value and its unit, or choose no torque.`;
   }
+}
+
+/**
+ * The sentence for a torque that could not be read whose sentence may not be about tightening at all (it holds no tightening
+ * verb and no torque label: "The thread strips at 1.2 Nm"). It says what the author must decide; the safe answer, no torque
+ * from this sentence, is the first one on the card.
+ */
+export function torqueMayNot(seen: string): string {
+  return `This sentence names a torque, and the tool cannot tell whether it is the one to tighten to: ${q(seen)}. Should the guide show a torque from it?`;
 }
 
 /**
@@ -138,6 +152,10 @@ export function torqueRefused(code: string, seen: string, part: string = seen): 
  * the step may bear on it. It quotes the torque's sentence, says what was read, and quotes the other sentence or line.
  */
 export function torqueCheck(check: TorqueCheck): string {
+  // (A cell with no unit of its own is quoted as written, under its column's heading.)
+  if (check.heading !== undefined) return `${q(check.sentence)} in the column ${q(check.heading)} was read as ${torqueWords(check.reading)}. This step also says ${q(check.other)}. Keep ${torqueWords(check.reading)}, type another value and its unit, or remove the torque.`;
+  // (The self check: the question is about the torque's own sentence alone.)
+  if (check.self) return `${q(check.sentence)} was read as ${torqueWords(check.reading)}. Is that right? Keep ${torqueWords(check.reading)}, type another value and its unit, or remove the torque.`;
   return `${q(check.sentence)} was read as ${torqueWords(check.reading)}. This step also says ${q(check.other)}. Keep ${torqueWords(check.reading)}, type another value and its unit, or remove the torque.`;
 }
 
@@ -164,7 +182,8 @@ export const NOTE_WORDS = {
   columnLikeTorque: (letter: string) => `Column ${letter} is not used, and every filled cell in it reads as a torque. Nothing was read from it. If it holds the torques, choose Torque for it and read the file again.`,
   columnLikeTorqueShown: (letter: string, heading: string, cell: string) => `Column ${letter}, headed ${q(heading)}, was not read as the torque, but its cells read as torques, such as ${q(cell)}. Nothing was read from it. If it holds the torques, choose Torque for it.`,
   noTorqueRows: (rows: number) => `${rows === 1 ? '1 row gives' : `${rows} rows give`} no torque (a dash or n/a).`,
-  torqueUnitCell: (torque: string, unit: string) => `The torque says ${q(torque)}, but the Torque unit column says ${q(unit)}. Type the value and its unit, or remove the torque.`,
+  torqueUnitCell: (torque: string, unit: string) => `The torque says ${q(torque)}, but the Torque unit column says ${q(unit)}. Type the value and its unit, or choose no torque.`,
+  torqueUnitCellNot: (unit: string) => `The Torque unit cell says ${q(unit)}, which is not a unit this tool knows. Type the value and choose its unit, or choose no torque.`,
   sideUnreadable: (seen: string) => `${q(seen)} is not a side. Write above, below, front, rear, left or right.`,
   noStepsFound: () => 'No numbered steps were found. Number the steps (1., 2., 3.) or use a numbered list, then read it again.',
   stepsNumbered: (steps: number) => `The steps are numbered 1 to ${steps} here, in the order of your document.`,

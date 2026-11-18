@@ -175,7 +175,7 @@ describe('a Torque cell: every character must be accounted for', () => {
     expect(parseTorqueCell('0;6 Nm')).toEqual([{ ok: false, code: 'TORQUE_UNCLEAR', seen: '0;6 Nm' }]);
     expect(torqueRefused('TORQUE_UNCLEAR', '0;6 Nm')).toBe('"0;6 Nm" could be read two ways, because of the ";" in the number. Type the value.');
     expect(parseTorqueCell('0.6 Nm (not 6 Nm)')).toEqual([{ ok: false, code: 'TORQUE_UNREADABLE', seen: '0.6 Nm (not 6 Nm)' }]);
-    expect(torqueRefused('TORQUE_UNREADABLE', '0.6 Nm (not 6 Nm)')).toBe('"0.6 Nm (not 6 Nm)" could not be read as a torque. Type the value and its unit, or remove the torque.');
+    expect(torqueRefused('TORQUE_UNREADABLE', '0.6 Nm (not 6 Nm)')).toBe('"0.6 Nm (not 6 Nm)" could not be read as a torque. Type the value and its unit, or choose no torque.');
   });
 });
 
@@ -227,7 +227,7 @@ describe('a heading that names two torque units', () => {
       expect(got.column).toMatchObject({ role: 'torque', unsure: true });
       expect(got.column?.unitHint).toBeUndefined();
       expect(got.torque).toEqual([[], ['0.6 Nm']]);
-      expect(got.asked).toEqual([['TORQUE_NO_UNIT', 'The torque "0.6" has no unit. Type the value and choose its unit, or remove the torque.']]);
+      expect(got.asked).toEqual([['TORQUE_NO_UNIT', 'The torque "0.6" has no unit. Type the value and choose its unit, or choose no torque.']]);
     });
   }
 
@@ -324,7 +324,7 @@ describe('a sentence: a torque is read only where it stands in a form the reader
     // (Fifth round, R3: only the joins the grammar knows stand between a value and its second saying. "which in imperial units is" was read in the fourth round.)
     expect(sentenceCodes('Tighten to 0.6 Nm, which in imperial units is 5.3 in-lb.')).toEqual(['TORQUE_UNREADABLE']);
     expect(parseTorque('Tighten to 0.6 Nm, which in imperial units is 9 in-lb.')).toEqual([{ ok: false, code: 'TORQUE_UNITS_DISAGREE', seen: 'Tighten to 0.6 Nm, which in imperial units is 9 in-lb', part: '0.6 Nm, which in imperial units is 9 in-lb' }]);
-    expect(torqueRefused('TORQUE_UNITS_DISAGREE', '0.6 Nm, which in imperial units is 9 in-lb')).toBe('Your file says 0.6 N·m and 9 in-lb. Those are not the same: 0.6 N·m is 5.3 in-lb. Type the one value to show and choose its unit, or remove the torque.');
+    expect(torqueRefused('TORQUE_UNITS_DISAGREE', '0.6 Nm, which in imperial units is 9 in-lb')).toBe('Your file says 0.6 N·m and 9 in-lb. Those are not the same: 0.6 N·m is 5.3 in-lb. Type the one value to show and choose its unit, or choose no torque.');
     expect(sentenceCodes('Tighten to 0.6 Nm (in the old units: 9 in-lb).')).toEqual(['TORQUE_UNITS_DISAGREE']);
     expect(sentenceCodes('Tighten to 0.6 Nm (not 6 Nm).')).toEqual(['TORQUE_UNITS_DISAGREE']);
     expect(sentenceCodes('Tighten to 0.6 Nm, tolerance 0.05 Nm.')).toEqual(['TORQUE_UNITS_DISAGREE']);
@@ -357,7 +357,10 @@ describe('a sentence: a torque is read only where it stands in a form the reader
     expect(sentenceCodes('0.9 Nm at the front. 5 in-lb at the rear')).toEqual(['TORQUE_UNREADABLE', 'TORQUE_UNREADABLE']);
     // On a line of its own it is read after a finished sentence. (Fifth round, P3: a line that ends in a lead-in, "to", leaves the value
     // open, and "for all screws" behind a value is no tail: both are asked about. They were read in the fourth round.)
-    expect(sentenceCodes('Fit the lid.\n0.6 Nm')).toEqual(['READ 0.6 Nm']);
+    // (After the sixth round's check, decision 5: only behind an instruction that puts fasteners in. "Fit the lid.\n0.6 Nm" expected
+    // ['READ 0.6 Nm'].)
+    expect(sentenceCodes('Fit the lid.\n0.6 Nm')).toEqual(['TORQUE_CHECK']);
+    expect(sentenceCodes('Fit the lid with 4 screws.\n0.6 Nm')).toEqual(['READ 0.6 Nm']);
     expect(sentenceCodes('Tighten to\n0.6 Nm')).toEqual(['TORQUE_UNREADABLE']);
     expect(sentenceCodes('Torque values\n0.6 Nm for all screws')).toEqual(['TORQUE_UNREADABLE']);
     expect(sentenceCodes('Set it to 0.\n6 Nm')).toEqual(['TORQUE_UNCLEAR']);
@@ -408,26 +411,29 @@ describe('a procedure: the torques of a step are held against each other across 
 
   it('the least on one line and the most on the next are a range', () => {
     // (The two lines are shown as they stand, one after the other.)
-    expect(read('1. Fit the lid.\nMin: 0.6 Nm\nMax: 0.8 Nm')).toEqual({ torque: [[]], asked: [['TORQUE_RANGE', '"Min: 0.6 Nm Max: 0.8 Nm" is a range. Type the one value to show, or remove the torque.']] });
+    expect(read('1. Fit the lid.\nMin: 0.6 Nm\nMax: 0.8 Nm')).toEqual({ torque: [[]], asked: [['TORQUE_RANGE', '"Min: 0.6 Nm Max: 0.8 Nm" is a range. Type the one value to show, or choose no torque.']] });
   });
 
   it('a value on a line of its own after another torque is that torque said again, or a question', () => {
     expect(read('1. Fit the lid. Tighten to 0.6 Nm.\n5.3 in-lb')).toEqual({ torque: [['0.6 Nm']], asked: [] });
-    expect(read('1. Fit the lid. Tighten to 0.6 Nm.\n9 in-lb')).toEqual({ torque: [[]], asked: [['TORQUE_UNITS_DISAGREE', 'Your file says 0.6 N·m and 9 in-lb. Those are not the same: 0.6 N·m is 5.3 in-lb. Type the one value to show and choose its unit, or remove the torque.']] });
+    expect(read('1. Fit the lid. Tighten to 0.6 Nm.\n9 in-lb')).toEqual({ torque: [[]], asked: [['TORQUE_UNITS_DISAGREE', 'Your text says 0.6 N·m and 9 in-lb. Those are not the same: 0.6 N·m is 5.3 in-lb. Type the one value to show and choose its unit, or choose no torque.']] });
+    // (Sixth round: pasted text is called "your text"; it was 'Your file says ...'.)
     // (Fifth round, R3 and R5: words behind a value that are no tail of the closed list make its line a question (kind A), and then the torque
     // that was understood is not written either: it is asked about (kind B), with that line. In the fourth round "is the same torque" was passed over.)
     expect(read('1. Fit the lid. Tighten to 0.6 Nm.\n5.3 in-lb is the same torque.')).toEqual({
       torque: [[]],
       asked: [
-        ['TORQUE_UNREADABLE', '"5.3 in-lb is the same torque" could not be read as a torque. Type the value and its unit, or remove the torque.'],
+        ['TORQUE_UNREADABLE', '"5.3 in-lb is the same torque" could not be read as a torque. Type the value and its unit, or choose no torque.'],
         ['TORQUE_CHECK', '"Tighten to 0.6 Nm" was read as 0.6 N·m. This step also says "5.3 in-lb is the same torque". Keep 0.6 N·m, type another value and its unit, or remove the torque.'],
       ],
     });
     expect(read('1. Fit the lid.\n0.6 Nm for the short screws.\n\n0.8 Nm for the long screws.')).toEqual({
       torque: [[]],
       asked: [
-        ['TORQUE_UNREADABLE', '"0.6 Nm for the short screws" could not be read as a torque. Type the value and its unit, or remove the torque.'],
-        ['TORQUE_UNREADABLE', '"0.8 Nm for the long screws" could not be read as a torque. Type the value and its unit, or remove the torque.'],
+        // (Sixth round, screens: a line that holds no tightening verb and no torque label is marked "may not be the torque to tighten
+        // to", and its sentence asks what the author must decide. It was '"..." could not be read as a torque. Type the value ...'.)
+        ['TORQUE_UNREADABLE', 'This sentence names a torque, and the tool cannot tell whether it is the one to tighten to: "0.6 Nm for the short screws". Should the guide show a torque from it?'],
+        ['TORQUE_UNREADABLE', 'This sentence names a torque, and the tool cannot tell whether it is the one to tighten to: "0.8 Nm for the long screws". Should the guide show a torque from it?'],
       ],
     });
   });

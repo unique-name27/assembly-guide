@@ -7,7 +7,7 @@
  * file, because the draft keeps no column the author did not map.
  */
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
-import type { Found, Writer } from '../../author/controller';
+import { PLAIN_FACTS, type Found, type Writer } from '../../author/controller';
 import { COLUMNS, type Role } from '../../ingest/columns';
 import { cellAt, colLetter, rowNumber, widthOf, type Grid } from '../../ingest/grid';
 import { mapColumns, torqueLikeColumns, type ColumnMap } from '../../ingest/headers';
@@ -33,6 +33,8 @@ function examples(grid: Grid, map: ColumnMap, c: number): string[] {
 
 /** The notes about torque that stand in the block of their own at the top of the screen, and not in the list at its end. */
 const TORQUE_LINES = ['TEXT_NAMES_TORQUE', 'COLUMN_LIKE_TORQUE', 'COLUMN_LIKE_TORQUE_SHOWN', 'NO_TORQUE_ROWS'];
+/** A torque the author will be asked about after "Continue" (of either sort). The block about torque counts these: they are not listed a second time at the end of the screen. */
+const isTorqueAsked = (note: IntakeNote): boolean => note.level === 'check' && note.code.startsWith('TORQUE_');
 
 /**
  * What the file says about torque that the author should know before going on, in one block near the top of "What we
@@ -41,19 +43,26 @@ const TORQUE_LINES = ['TEXT_NAMES_TORQUE', 'COLUMN_LIKE_TORQUE', 'COLUMN_LIKE_TO
  * was not read as torque, and the rows that give no torque by a dash. Nothing is drawn when there is none of these.
  * `lines`: the notes to list, each with the text it quotes in its own sentence.
  */
-function TorqueBlock({ notes, lines }: { notes: readonly IntakeNote[]; lines: readonly IntakeNote[] }) {
-  const asked = notes.filter((note) => note.level === 'check' && note.code.startsWith('TORQUE_'));
+function TorqueBlock({ notes, lines, read }: { notes: readonly IntakeNote[]; lines: readonly IntakeNote[]; /** How many torques read plainly and are in their steps. */ read: number }) {
+  const asked = notes.filter(isTorqueAsked);
   const toCheck = asked.filter((note) => note.code === 'TORQUE_CHECK').length;
   const unread = asked.length - toCheck;
   if (asked.length === 0 && lines.length === 0) return null;
+  // A block that holds only plain facts (rows that give no torque by a dash) is drawn with the plain edge: nothing in it is to be checked.
+  const plain = asked.length === 0 && lines.every((note) => PLAIN_FACTS.includes(note.code));
   return (
-    <section class="w-tocheck w-torques" id="found-torque" aria-labelledby="found-torque-title">
+    <section class={plain ? 'w-torques w-plainblock' : 'w-tocheck w-torques'} id="found-torque" data-plain={plain ? 'true' : 'false'} aria-labelledby="found-torque-title">
       <h2 id="found-torque-title" tabIndex={-1}>
         Torque
       </h2>
       {asked.length > 0 && (
         <p id="found-torque-count">
           <strong>{words.foundTorques(unread, toCheck)}</strong> {words.foundTorquesNext(asked.length)}
+        </p>
+      )}
+      {asked.length > 0 && read > 0 && (
+        <p id="found-torque-read" class="w-soft">
+          {words.foundTorquesRead(read)}
         </p>
       )}
       {lines.length > 0 && (
@@ -124,7 +133,7 @@ function TableForm({ writer, found }: { writer: Writer; found: Found }) {
   const onScreen = new Set((result.screenNotes ?? []).map((note) => note.code));
   // (The unused columns are said once, by the line that names them; the note of the same kind is not listed again under it.
   // What is said about torque stands in a block of its own near the top.)
-  const notes = intake.notes.filter((note) => note.level !== 'stop' && !onScreen.has(note.code) && !TORQUE_LINES.includes(note.code));
+  const notes = intake.notes.filter((note) => note.level !== 'stop' && !onScreen.has(note.code) && !TORQUE_LINES.includes(note.code) && !isTorqueAsked(note));
   // A column that is not used and whose cells read as torques stands with the columns to check, so that the author can choose
   // "Torque" for it then and there, by keyboard. Its line is the screen's own note, which quotes its heading and one of its
   // cells (the note kept with the draft names the column by its letter only, and is not said a second time here).
@@ -201,7 +210,7 @@ function TableForm({ writer, found }: { writer: Writer; found: Found }) {
       )}
 
       {/* (Under the columns to check, one of which has the keyboard on arrival: the top of the screen stays in view.) */}
-      <TorqueBlock notes={intake.notes} lines={torqueLines} />
+      <TorqueBlock notes={intake.notes} lines={torqueLines} read={intake.steps.reduce((sum, step) => sum + step.torque.length, 0)} />
 
       <fieldset class="w-set" id="found-kind">
         <legend>This file is</legend>
@@ -248,7 +257,7 @@ function TableForm({ writer, found }: { writer: Writer; found: Found }) {
         <ul class="w-notes" id="found-notes">
           {notes.map((note, index) => (
             <li key={index}>
-              {note.check ? words.torqueCheck(note.check, 'file') : note.message}
+              {note.message}
               {note.at?.place ? <span class="w-soft"> ({note.at.place})</span> : null}
             </li>
           ))}
@@ -291,7 +300,8 @@ function TextForm({ writer, found }: { writer: Writer; found: Found }) {
   const noSteps = intake.notes.some((note) => note.code === 'NO_STEPS_FOUND');
   const callouts = intake.steps.reduce((sum, step) => sum + step.callouts.length, 0);
   // (What is said about torque stands in a block of its own near the top.)
-  const notes = intake.notes.filter((note) => note.level !== 'stop' && !TORQUE_LINES.includes(note.code));
+  // (The torques that will be asked about are counted there, and not listed again as questions at the end of the screen.)
+  const notes = intake.notes.filter((note) => note.level !== 'stop' && !TORQUE_LINES.includes(note.code) && !isTorqueAsked(note));
   const torqueLines = intake.notes.filter((note) => TORQUE_LINES.includes(note.code));
   useLayoutEffect(() => {
     focusOn(noSteps ? 'found-every-paragraph' : stops.length > 0 ? 'found-title' : 'found-continue', 'found-title');
@@ -306,7 +316,7 @@ function TextForm({ writer, found }: { writer: Writer; found: Found }) {
           {note.message}
         </p>
       ))}
-      <TorqueBlock notes={intake.notes} lines={torqueLines} />
+      <TorqueBlock notes={intake.notes} lines={torqueLines} read={intake.steps.reduce((sum, step) => sum + step.torque.length, 0)} />
       {noSteps && (
         <Btn id="found-every-paragraph" onPress={() => void writer.checkFound({ ...found.options, everyParagraph: true })}>
           Treat every paragraph as a step
@@ -329,9 +339,8 @@ function TextForm({ writer, found }: { writer: Writer; found: Found }) {
         <p>Nothing was left out.</p>
       ) : (
         <ul class="w-notes" id="found-notes">
-          {/* (A torque that was read and needs a look is worded as its question will be, with the torque as the guide prints it.) */}
           {notes.map((note, index) => (
-            <li key={index}>{note.check ? words.torqueCheck(note.check, 'text') : note.message}</li>
+            <li key={index}>{note.message}</li>
           ))}
         </ul>
       )}

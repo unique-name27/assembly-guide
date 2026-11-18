@@ -182,7 +182,11 @@ export function ReviewPanel({ writer, side, low }: { writer: Writer; side: boole
           <>
             <div class="w-thin">
               <h1 class="w-where" id="write-title" tabIndex={-1}>
-                {where} · <span id="write-state">{state}</span>
+                {/* The count and its words go to the next line together, where the head is too narrow for one row: the break falls after "Step 4 of 14". */}
+                {where}{' '}
+                <span class="w-count">
+                  · <span id="write-state">{state}</span>
+                </span>
               </h1>
               <div class="step-menu">
                 {!side && <PadToggle />}

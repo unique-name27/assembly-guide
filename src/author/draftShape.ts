@@ -65,9 +65,11 @@ function isFileLine(value: unknown): boolean {
 
 function isFileNote(value: unknown): boolean {
   // (A torque that is asked about before it is written: its reading must be a whole torque, since the author may keep it with one press.)
-  const check = (each: unknown): boolean => isObj(each) && isObj(each.reading) && isNumber(each.reading.value) && each.reading.value > 0 && UNIT(each.reading.unit) && maybe(each.reading.note, isText) && isText(each.sentence) && isText(each.other) && isText(each.rule);
+  const check = (each: unknown): boolean =>
+    isObj(each) && isObj(each.reading) && isNumber(each.reading.value) && each.reading.value > 0 && UNIT(each.reading.unit) && maybe(each.reading.note, isText) && isText(each.sentence) && isText(each.other) && isText(each.rule) && maybe(each.self, oneOf(true)) && maybe(each.heading, isText) && maybe(each.unitHeading, isText);
   return (
-    isObj(value) && isText(value.code) && oneOf('stop', 'check', 'info')(value.level) && isText(value.message) && maybe(value.at, isWhere) && maybe(value.step, isText) && maybe(value.line, isText) && maybe(value.unit, (unit) => unit === null || UNIT(unit)) && maybe(value.check, check)
+    isObj(value) && isText(value.code) && oneOf('stop', 'check', 'info')(value.level) && isText(value.message) && maybe(value.at, isWhere) && maybe(value.step, isText) && maybe(value.line, isText) && maybe(value.unit, (unit) => unit === null || UNIT(unit)) && maybe(value.check, check) &&
+    maybe(value.mayNotBeTorque, oneOf(true))
   );
 }
 

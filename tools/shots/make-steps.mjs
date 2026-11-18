@@ -63,6 +63,10 @@
 //   node tools/shots/run.mjs write-fifth <outDir>   960 x 540: what the fifth check of "Write the steps" still found (tools/shots/write-fifth.mjs
 //                                                   says which): the two sorts of torque question, by real keys to a saved guide; and
 //   node tools/shots/run.mjs write-fifth-small <outDir>   its second half: short cards (812 x 375, 320 x 568), a card with nothing to mark, a step spreadsheet
+//   node tools/shots/run.mjs write-sixth <outDir>   960 x 540: what the fifth check found on the screens (tools/shots/write-sixth.mjs says which):
+//                                                   the two question cards by their sort, the safe answer first, what will be written in view; and
+//   node tools/shots/run.mjs write-sixth-small <outDir>   after every answer at 320 x 568 and 812 x 375 the card's title and the newest line are in view
+//   node tools/shots/run.mjs write-sixth-stills <outDir>  the stills of the sixth round for the check of the design
 //   node tools/shots/run.mjs write-stills-torque <outDir>  the stills of the torque questions the design is judged by, of the fourth and the fifth
 //                                                   round (a run beside write-stills, which with them took more time than one run may)
 //   node tools/shots/run.mjs write-inputs | write-picture | write-phone | write-big | write-private | write-faults |
@@ -143,6 +147,10 @@ export const RUNS = {
   'write-fifth': { size: '960x540', file: 'steps-write-fifth.json' },
   'write-fifth-small': { size: '960x540', file: 'steps-write-fifth-small.json' },
   'write-stills-torque': { size: '960x540', file: 'steps-write-stills-torque.json' },
+  // (tools/shots/write-sixth.mjs)
+  'write-sixth': { size: '960x540', file: 'steps-write-sixth.json' },
+  'write-sixth-small': { size: '960x540', file: 'steps-write-sixth-small.json' },
+  'write-sixth-stills': { size: '960x540', file: 'steps-write-sixth-stills.json' },
   // (tools/shots/write-more.mjs)
   'write-inputs': { size: '960x540', file: 'steps-write-inputs.json' },
   'write-picture': { size: '960x540', file: 'steps-write-picture.json' },

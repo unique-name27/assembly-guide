@@ -6,8 +6,9 @@
  * as in "Finish": it says how many there are and names the first, and Enter goes to that one.
  */
 import { useState } from 'preact/hooks';
-import type { Writer } from '../../author/controller';
+import { PLAIN_FACTS, type Writer } from '../../author/controller';
 import { groupedLines, worthChecking } from '../../author/questions';
+import { words } from '../../author/words';
 import { closeDialog, DialogFrame } from '../Dialogs';
 import { Btn, focusOn, PickList, type PickRow } from './bits';
 
@@ -17,7 +18,10 @@ function Todo({ writer }: { writer: Writer }) {
   const questions = writer.questions.value;
   const [active, setActive] = useState(0);
   if (!draft || !model) return null;
-  const worth = worthChecking(draft, model.parts, model.kinds);
+  const all = worthChecking(draft, model.parts, model.kinds);
+  // A plain fact about the file (rows that give no torque by a dash) is not something to check: it is listed last, under its own heading.
+  const worth = all.filter((each) => !PLAIN_FACTS.includes(each.code));
+  const facts = all.filter((each) => PLAIN_FACTS.includes(each.code));
   const byName = worth.filter((each) => each.code === 'MATCHED_BY_NAME').length;
   const where = (step?: string, row?: string): string => {
     if (row !== undefined && draft.fitted.includes(row)) return 'Arrives fitted';
@@ -35,6 +39,7 @@ function Todo({ writer }: { writer: Writer }) {
       ...(index === 0 ? { heading: lines.length === questions.length ? `Needs you (${questions.length})` : `Needs you: ${questions.length} things, in ${lines.length} lines` } : {}),
     })),
     ...worth.map((each, index) => ({ key: `w${index}`, title: each.message, note: where(each.step, each.row), ...(index === 0 ? { heading: `Worth checking (${worth.length})${byName > 0 ? `, of which matched by name (${byName})` : ''}` } : {}) })),
+    ...facts.map((each, index) => ({ key: `f${index}`, title: each.message, note: 'The whole guide', ...(index === 0 ? { heading: `${words.heading.facts} (${facts.length})` } : {}) })),
   ];
   const at = Math.min(Math.max(0, rows.length - 1), active);
   const go = (index: number) => {
@@ -49,7 +54,13 @@ function Todo({ writer }: { writer: Writer }) {
       return;
     }
     const each = worth[index - lines.length];
-    if (!each) return;
+    if (!each) {
+      // A plain fact: the last card lists it, and the keyboard goes to that list, so that the line is seen.
+      if (!facts[index - lines.length - worth.length]) return;
+      writer.go((writer.draft.peek()?.steps.length ?? 0) + 1);
+      focusOn('guide-facts', 'card-title');
+      return;
+    }
     const target = each.row !== undefined ? writer.goToRow(each.row) : each.step !== undefined ? writer.goToStep(each.step) : null;
     if (target) focusOn(target.focusId, 'card-title');
     else {

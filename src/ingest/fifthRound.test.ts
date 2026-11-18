@@ -51,13 +51,14 @@ describe('P1, kind A: a sentence whose torque clause is not one of the closed fo
   it('the question shows the whole sentence as the author wrote it, without its closing stop (P4)', () => {
     expect(parseTorque("The torque shouldn't be more than 0.8 Nm.")).toEqual([{ ok: false, code: 'TORQUE_UNREADABLE', seen: "The torque shouldn't be more than 0.8 Nm" }]);
     expect(parseTorque('Tighten the screws to 5-7 in-lb.')).toEqual([{ ok: false, code: 'TORQUE_RANGE', seen: 'Tighten the screws to 5-7 in-lb', part: '5-7 in-lb' }]);
-    expect(torqueRefused('TORQUE_RANGE', 'Tighten the screws to 5-7 in-lb', '5-7 in-lb')).toBe('"Tighten the screws to 5-7 in-lb" gives a range. Type the one value to show, or remove the torque.');
+    expect(torqueRefused('TORQUE_RANGE', 'Tighten the screws to 5-7 in-lb', '5-7 in-lb')).toBe('"Tighten the screws to 5-7 in-lb" gives a range. Type the one value to show, or choose no torque.');
     // A bracket is never cut.
     expect(parseTorque('Tighten to 0.6 Nm (the board cracks above 0.8 Nm).')[0]).toMatchObject({ ok: false, seen: 'Tighten to 0.6 Nm (the board cracks above 0.8 Nm)' });
     expect(parseTorque('Set the driver (range 0.2 to 1.5 Nm) to 0.6 Nm.')[0]).toMatchObject({ ok: false, seen: 'Set the driver (range 0.2 to 1.5 Nm) to 0.6 Nm' });
     // Numbers of screws before "to", and a torque and a turn, are not called a range.
     expect(codes(parseTorque('Tighten the screws 1 to 4 to 0.6 Nm.'))).toEqual(['TORQUE_UNREADABLE']);
-    expect(codes(parseTorque('Tighten screws 1, 2, 3 and 4 to 0.6 Nm.'))).toEqual(['TORQUE_UNREADABLE']);
+    // (Sixth round, N1: the names straight behind a fastener noun that stands with nothing before it are read. This one was asked about.)
+    expect(parseTorque('Tighten screws 1, 2, 3 and 4 to 0.6 Nm.').map((read) => (read.ok ? [read.value.value, read.value.unit] : read.code))).toEqual([[0.6, 'Nm']]);
     expect(codes(parseTorque('Tighten to 2 Nm and 1/4 turn.'))).toEqual(['TORQUE_UNREADABLE']);
     // A real range still is.
     expect(codes(parseTorque('Tighten to 0.5 to 0.7 Nm.'))).toEqual(['TORQUE_RANGE']);
@@ -91,11 +92,18 @@ describe('P1, kind B: the torque was understood, and another sentence of the ste
     expect(step.notes[0]?.at?.text.slice(step.notes[0].at.from, step.notes[0].at.to)).toBe('0.8 Nm');
   });
 
-  it('a sentence the reader did not understand beside one it did: the first is asked about (kind A), and the torque that was understood is held back (kind B), never written beside it and never lost', () => {
+  it('a sentence the reader did not understand beside one it did: the torque that was understood is held back (kind B), never written beside it and never lost', () => {
+    // (Sixth round, N4: a refused sentence that holds no tightening verb and no torque label is asked about once, with the torque
+    // it stands beside. Before, it was asked about by itself too: ['TORQUE_UNREADABLE', 'TORQUE_CHECK'].)
     const step = pasted('1. Fit the heatsinks.\n2. The thread strips at 1.2 Nm. Tighten the screws to 0.8 Nm.\n3. Fit the top lid.');
     expect(step.torque).toEqual([[], [], []]);
-    expect(step.asked).toEqual(['TORQUE_UNREADABLE', 'TORQUE_CHECK']);
-    expect(step.notes[1]?.check).toMatchObject({ reading: { value: 0.8, unit: 'Nm' }, sentence: 'Tighten the screws to 0.8 Nm', other: 'The thread strips at 1.2 Nm' });
+    expect(step.asked).toEqual(['TORQUE_CHECK']);
+    expect(step.notes[0]?.check).toMatchObject({ reading: { value: 0.8, unit: 'Nm' }, sentence: 'Tighten the screws to 0.8 Nm', other: 'The thread strips at 1.2 Nm' });
+    // A refused sentence that may itself say the torque (a tightening verb stands in it) is still asked about by itself, and the torque beside it is held back.
+    const both = pasted('1. Fit the heatsinks.\n2. Tighten the nuts to 0.9 Nm for now. Tighten the screws to 0.8 Nm.\n3. Fit the top lid.');
+    expect(both.torque).toEqual([[], [], []]);
+    expect(both.asked).toEqual(['TORQUE_UNREADABLE', 'TORQUE_CHECK']);
+    expect(both.notes[1]?.check).toMatchObject({ reading: { value: 0.8, unit: 'Nm' }, sentence: 'Tighten the screws to 0.8 Nm', other: 'Tighten the nuts to 0.9 Nm for now' });
   });
 
   it('before the first torque a sentence raises it only with a question mark, or when it speaks of the value with a word of doubt or a "no" word', () => {
@@ -153,9 +161,14 @@ describe('P1, what must read with no question', () => {
       expect(reads(parseTorqueCell(text, hint)), `cell, ${hint ?? 'no unit in the heading'}`).toEqual(want);
       expect(codes(parseTorqueCell(text, hint))).toEqual([]);
     }
+    // (After the sixth round's check, decision 5: a value alone is read only behind an instruction that puts fasteners in. Behind
+    // "Close the lid." it is asked about with that sentence, kind B; this expected it read there.)
+    const alone = !/^(?:Tighten|Torque)/.test(text);
     const step = pasted(`1. Fit the heatsinks.\n2. Close the lid. ${text}\n3. Fit the top lid.`);
-    expect(step.torque).toEqual([[], want, []]);
-    expect(step.asked).toEqual([]);
+    expect(step.torque).toEqual(alone ? [[], [], []] : [[], want, []]);
+    expect(step.asked).toEqual(alone ? [TORQUE_CHECK] : []);
+    const fitted = pasted(`1. Fit the heatsinks.\n2. Fit the lid with 4 screws. ${text}\n3. Fit the top lid.`);
+    expect([fitted.torque, fitted.asked]).toEqual([[[], want, []], []]);
   });
 
   it.each([
@@ -212,13 +225,26 @@ describe('P1, what must read with no question', () => {
 });
 
 describe('P3, a value or a label that is a sentence of its own, after a finished sentence', () => {
-  const BEFORE = ['Fit the lid with 4 screws.', 'Fit the bracket to the chassis.', 'Fit the fan at the rear.', 'Slide the tray in and close the latch.', 'Fit the top lid.', 'Fit the heatsinks (P/N SNK-1).', 'Put the lid on.', 'Lid on.', 'Fit the lid and the bezel.', 'Fit the cover from above.', 'Fit the PSU as shown.', 'Hold the board by its edges.', 'Fit 4 screws.', 'Fit the 4 M3 screws.', 'Insert the screws (4x).', 'Start all four screws by hand.', 'Place the heatsink on the CPU.', 'Seat the card in slot 3.', 'Fit the lid, then the 4 screws.', 'Fit screws 1 to 4.'];
+  // (After the sixth round's check, decision 5: a value alone is read only behind an instruction that puts fasteners in. The
+  // sentences of OTHER were in BEFORE, and the values alone behind them were expected read.)
+  const BEFORE = ['Fit the lid with 4 screws.', 'Fit 4 screws.', 'Fit the 4 M3 screws.', 'Insert the screws (4x).', 'Start all four screws by hand.', 'Fit the lid, then the 4 screws.', 'Fit screws 1 to 4.'];
+  const OTHER = ['Fit the bracket to the chassis.', 'Fit the fan at the rear.', 'Slide the tray in and close the latch.', 'Fit the top lid.', 'Fit the heatsinks (P/N SNK-1).', 'Put the lid on.', 'Lid on.', 'Fit the lid and the bezel.', 'Fit the cover from above.', 'Fit the PSU as shown.', 'Hold the board by its edges.', 'Place the heatsink on the CPU.', 'Seat the card in slot 3.'];
   const VALUES: [string, Got][] = [['0.6 Nm', [0.6, 'Nm']], ['Torque: 0.6 Nm', [0.6, 'Nm']], ['max. 0.8 Nm', [0.8, 'Nm', 'max.']], ['Torque 0.6 Nm', [0.6, 'Nm']], ['0.6 Nm max', [0.6, 'Nm', 'max']], ['Tighten to 0.6 Nm.', [0.6, 'Nm']]];
   it.each(BEFORE.map((text) => [text]))('after "%s" each of them reads, with nothing asked', (before) => {
     for (const [value, want] of VALUES) {
       const got = parseTorque(`${before} ${value}`);
       expect(reads(got), `${before} ${value}`).toEqual([want]);
       expect(codes(got), `${before} ${value}`).toEqual([]);
+    }
+  });
+  it.each(OTHER.map((text) => [text]))('after "%s" a label and a tightening clause read; a value alone is asked about with that sentence (kind B)', (before) => {
+    for (const [value, want] of VALUES) {
+      const got = parseTorque(`${before} ${value}`);
+      // (Seventh round, decision D5: "Lid on." does not begin as an instruction, and a label behind it is asked about with it too.
+      // Expected [[want], []] for "Torque: 0.6 Nm" and "Torque 0.6 Nm" behind it.)
+      if (before === 'Lid on.' && /^Torque/.test(value)) expect([reads(got), codes(got)], `${before} ${value}`).toEqual([[], [TORQUE_CHECK]]);
+      else if (/^(?:Torque|Tighten)/.test(value)) expect([reads(got), codes(got)], `${before} ${value}`).toEqual([[want], []]);
+      else expect([reads(got), codes(got)], `${before} ${value}`).toEqual([[], [TORQUE_CHECK]]);
     }
   });
 
@@ -257,7 +283,7 @@ describe('R4 and R5 through a pasted procedure: warnings, notes and checks are l
     const other = pasted('1. Fit both heatsinks. Tighten to 0.9 N·m.\nCheck: All eight nuts are tightened to 1.2 N·m.\n2. Fit the top lid.');
     expect(other.torque).toEqual([[], []]);
     expect(other.asked).toEqual(['TORQUE_UNREADABLE', 'TORQUE_CHECK']);
-    expect(other.notes[0]?.message).toBe('"All eight nuts are tightened to 1.2 N·m" could not be read as a torque. Type the value and its unit, or remove the torque.');
+    expect(other.notes[0]?.message).toBe('"All eight nuts are tightened to 1.2 N·m" could not be read as a torque. Type the value and its unit, or choose no torque.');
   });
 
   it('a warning that names another torque, or the same one, makes the torque of its step a question; one that names none does not', () => {
@@ -266,22 +292,30 @@ describe('R4 and R5 through a pasted procedure: warnings, notes and checks are l
     expect(none.asked).toEqual([]);
     const limit = pasted('1. Fit the board. Tighten the nine screws to 0.6 Nm.\nCAUTION: Over 0.8 Nm cracks the board.\nCheck: The board does not rock.\n2. Fit the top lid.');
     expect(limit.torque).toEqual([[], []]);
-    expect(limit.asked).toEqual(['TORQUE_UNREADABLE', 'TORQUE_CHECK']);
-    expect(limit.notes[1]?.check).toMatchObject({ reading: { value: 0.6, unit: 'Nm' }, other: 'Over 0.8 Nm cracks the board' });
+    // (Sixth round, N4: one question for the one odd line, not two. Before: ['TORQUE_UNREADABLE', 'TORQUE_CHECK'].)
+    expect(limit.asked).toEqual(['TORQUE_CHECK']);
+    expect(limit.notes[0]?.check).toMatchObject({ reading: { value: 0.6, unit: 'Nm' }, other: 'Over 0.8 Nm cracks the board' });
     const again = pasted('1. Fit the board. Tighten the nine screws to 0.6 Nm.\nNOTE: 0.6 Nm is the old value.\nCheck: The board does not rock.\n2. Fit the top lid.');
     expect(again.torque).toEqual([[], []]);
     expect(again.asked).toEqual(['TORQUE_CHECK']);
     // A warning that stands between two steps is a line of the step before it too.
     const between = pasted('1. Fit the board. Tighten the nine screws to 0.6 Nm.\nCAUTION: Over 0.8 Nm cracks the board.\n2. Fit the top lid.');
     expect(between.torque[0]).toEqual([]);
-    expect(between.asked).toEqual(['TORQUE_UNREADABLE', 'TORQUE_CHECK']);
+    expect(between.asked).toEqual(['TORQUE_CHECK']);
   });
 
   it('a note or a check that names a torque in a step from which none was read is asked about, never passed over', () => {
-    for (const line of ['NOTE: Tighten to 0.6 Nm.', 'WARNING: Do not exceed 0.8 Nm.', 'Check that the screws are at 0.6 Nm.', 'Make sure the screws are tightened to 0.6 Nm.']) {
+    for (const line of ['NOTE: Tighten to 0.6 Nm.', 'WARNING: Do not exceed 0.8 Nm.', 'Check that the screws are at 0.6 Nm.', 'Check: All screws are tightened to 0.6 Nm.']) {
       const step = pasted(`1. Fit the fan wall. Hold it by its edges.\n${line}\nCheck: The wall does not rock.\n2. Fit the top lid.`);
       expect(step.torque, line).toEqual([[], []]);
       expect(step.asked, line).toEqual(['TORQUE_UNREADABLE']);
+    }
+    // (Sixth round, N1: "Check|Verify|Make sure|Ensure that <thing> is|are tightened|torqued to VALUE" is the plain passive of a
+    // tightening clause, and is read. Before, 'Make sure the screws are tightened to 0.6 Nm.' was asked about.)
+    for (const line of ['Make sure the screws are tightened to 0.6 Nm.', 'Check that all 16 screws are tightened to 0.6 Nm.', 'Ensure that the four nuts are torqued to 0.6 Nm.', 'Verify that the screws are tightened to 0.6 Nm.']) {
+      const step = pasted(`1. Fit the fan wall. Hold it by its edges.\n${line}\nCheck: The wall does not rock.\n2. Fit the top lid.`);
+      expect(step.torque, line).toEqual([[[0.6, 'Nm']], []]);
+      expect(step.asked, line).toEqual([]);
     }
   });
 
@@ -340,7 +374,7 @@ describe('P4, questions that are true', () => {
     expect(sheet('0.6', 'Nm max')).toEqual({ torque: [{ value: 0.6, unit: 'Nm', note: 'max', line: 'r:Steps!2' }], asked: [] });
     expect(sheet('0.6 min', 'Nm max').asked.map((each) => each[0])).toEqual(['TORQUE_UNREADABLE']);
     // A unit this tool cannot show is still said, and no unit is chosen for the author.
-    expect(sheet('0.6', 'kNm').asked).toEqual([['TORQUE_UNIT_UNKNOWN', '"0.6 kNm" is in a unit this tool cannot show. Type the value in N·m, cN·m, in-lb, ft-lb or kgf·cm, or remove the torque.', null]]);
+    expect(sheet('0.6', 'kNm').asked).toEqual([['TORQUE_UNIT_UNKNOWN', '"0.6 kNm" is in a unit this tool cannot show. Type the value in N·m, cN·m, in-lb, ft-lb or kgf·cm, or choose no torque.', null]]);
   });
 
   it('the sentence about a number that could be read two ways says to choose the unit when the text it shows names none', () => {
@@ -423,7 +457,9 @@ describe('P7, small readings', () => {
   it('the same size and value twice in a cell is one torque', () => {
     expect(reads(parseTorqueCell('M3: 0.6 Nm; M3: 0.6 Nm'))).toEqual([[0.6, 'Nm']]);
     expect(reads(parseTorqueCell('M3: 0.6 Nm; M4: 1.2 Nm; M3: 0.6 Nm'))).toEqual([[0.6, 'Nm', 'M3'], [1.2, 'Nm', 'M4']]);
-    expect(reads(parseTorqueCell('M3: 0.6 Nm; M3: 0.8 Nm'))).toEqual([[0.6, 'Nm', 'M3'], [0.8, 'Nm', 'M3']]);
+    // (Sixth round: two torques for one size do not say which screws each is for. Before, both were written with the note "M3".)
+    expect(reads(parseTorqueCell('M3: 0.6 Nm; M3: 0.8 Nm'))).toEqual([]);
+    expect(parseTorqueCell('M3: 0.6 Nm; M3: 0.8 Nm')).toEqual([{ ok: false, code: 'TORQUE_TWO', seen: 'M3: 0.6 Nm; M3: 0.8 Nm' }]);
   });
   it('a limit word that leads in to the second saying of a value is asked about, in a cell and in a sentence', () => {
     for (const got of [parseTorqueCell('0.6 Nm, under 5.3 in-lb'), parseTorque('Tighten to 0.6 Nm, under 5.3 in-lb.'), parseTorque('0.6 Nm (max 5.3 in-lb)')]) {
@@ -459,7 +495,7 @@ describe('P2, the sheet rules', () => {
     expect(got.roles).toEqual(['torque']);
     expect(got.torque).toEqual([[], [], []]);
     expect(got.asked.map((each) => each[0])).toEqual(['TORQUE_UNREADABLE', 'TORQUE_UNREADABLE']);
-    expect(got.asked[0]?.[1]).toBe(`"${heading}: 0.8 Nm" could not be read as a torque. Type the value and its unit, or remove the torque.`);
+    expect(got.asked[0]?.[1]).toBe(`"${heading}: 0.8 Nm" could not be read as a torque. Type the value and its unit, or choose no torque.`);
     expect(got.notes.some((note) => note.code === 'COLUMN_UNUSED')).toBe(false);
   });
 
@@ -499,8 +535,10 @@ describe('P2, the sheet rules', () => {
     // The row with the cell: no torque is written, and the question carries the reading and quotes the cell. The row without: read as ever.
     expect(got.torque).toEqual([[], [[0.6, 'Nm']]]);
     const note = got.notes.find((each) => each.code === TORQUE_CHECK);
-    expect(note).toMatchObject({ level: 'check', step: 's:Steps!2', line: 'r:Steps!2', unit: 'Nm', check: { reading: { value: 2, unit: 'Nm' }, sentence: '2 Nm', other: `${heading}: ${cell}`, rule: 'torque.heading-unit' } });
-    expect(note?.message).toBe(`"2 Nm" was read as 2 N·m. This step also says "${heading}: ${cell}". Keep 2 N·m, type another value and its unit, or remove the torque.`);
+    // (After the sixth round's check, a: the cell is quoted as written, "2", with the heading its unit comes from. This expected
+    // sentence '2 Nm' and the message '"2 Nm" was read as 2 N·m. ...', words the file does not hold.)
+    expect(note).toMatchObject({ level: 'check', step: 's:Steps!2', line: 'r:Steps!2', unit: 'Nm', check: { reading: { value: 2, unit: 'Nm' }, sentence: '2', heading: 'Torque (Nm)', other: `${heading}: ${cell}`, rule: 'torque.heading-unit' } });
+    expect(note?.message).toBe(`"2" in the column "Torque (Nm)" was read as 2 N·m. This step also says "${heading}: ${cell}". Keep 2 N·m, type another value and its unit, or remove the torque.`);
     expect(got.notes.some((each) => each.code === 'COLUMN_UNUSED')).toBe(false);
   });
 
@@ -508,7 +546,10 @@ describe('P2, the sheet rules', () => {
     expect(sheet(['Limit']).roles).toEqual([null]);
     expect(sheet(['Torque', 'Unit', 'Angle']).roles).toEqual(['torque', 'torqueUnit', 'torqueWith']);
     expect(sheet(['Angle', 'Torque']).roles).toEqual(['torqueWith', 'torque']);
-    expect(sheet(['Torque', 'Tool', 'Angle']).roles).toEqual(['torque', 'tool', null]);
+    // (Sixth round, N7: in a sheet with one torque column such a heading goes with the torque wherever it stands. Before: ['torque', 'tool', null].)
+    expect(sheet(['Torque', 'Tool', 'Angle']).roles).toEqual(['torque', 'tool', 'torqueWith']);
+    // In a sheet with two torque columns it does so only beside the torque's columns.
+    expect(sheet(['Torque (Nm)', 'Torque (in-lb)', 'Tool', 'Angle']).roles).toEqual(['torque', 'torque', 'tool', null]);
     // A torque that is asked about anyway stays a question of kind A.
     expect(sheet(['Torque (Nm)', 'Angle'], ['5-7', '90°']).asked.map((each) => each[0])).toEqual(['TORQUE_RANGE']);
   });
@@ -530,14 +571,14 @@ describe('P2, the sheet rules', () => {
     const bare = sheet(['Torque min', 'Torque max'], ['0.6', '0.8'], ['0.7', '0.7'], ['0.6 Nm', '0.8 Nm'], ['0.7 Nm', '0.7 Nm'], ['0.6', '']);
     expect(bare.torque).toEqual([[], [], [], [[0.7, 'Nm']], []]);
     expect(bare.asked).toEqual([
-      ['TORQUE_RANGE', '"min 0.6, max 0.8" is a range. Type the one value to show, or remove the torque.'],
-      ['TORQUE_NO_UNIT', 'The torque "0.7" has no unit. Type the value and choose its unit, or remove the torque.'],
-      ['TORQUE_RANGE', '"min 0.6 Nm, max 0.8 Nm" is a range. Type the one value to show, or remove the torque.'],
-      ['TORQUE_NO_UNIT', 'The torque "0.6" has no unit. Type the value and choose its unit, or remove the torque.'],
+      ['TORQUE_RANGE', '"min 0.6, max 0.8" is a range. Type the one value to show, or choose no torque.'],
+      ['TORQUE_NO_UNIT', 'The torque "0.7" has no unit. Type the value and choose its unit, or choose no torque.'],
+      ['TORQUE_RANGE', '"min 0.6 Nm, max 0.8 Nm" is a range. Type the one value to show, or choose no torque.'],
+      ['TORQUE_NO_UNIT', 'The torque "0.6" has no unit. Type the value and choose its unit, or choose no torque.'],
     ]);
     const headed = sheet(['Min torque (Nm)', 'Max torque (Nm)'], ['0.6', '0.8'], ['0.8', '0.8']);
     expect(headed.torque).toEqual([[], [[0.8, 'Nm']]]);
-    expect(headed.asked).toEqual([['TORQUE_RANGE', '"min 0.6 Nm, max 0.8 Nm" is a range. Type the one value to show, or remove the torque.']]);
+    expect(headed.asked).toEqual([['TORQUE_RANGE', '"min 0.6 Nm, max 0.8 Nm" is a range. Type the one value to show, or choose no torque.']]);
   });
 });
 
@@ -558,7 +599,7 @@ describe('the cost side: the two procedure fixtures and forty ordinary step sent
 
   it('the messy procedure: its one seeded range (kind A), and the same one of kind B', () => {
     const got = count(readFileSync(resolve(DIR, 'procedure-messy.txt'), 'utf8'));
-    expect(got.a.map((note) => note.message)).toEqual(['"Tighten to 0.5 to 0.7 Nm" gives a range. Type the one value to show, or remove the torque.']);
+    expect(got.a.map((note) => note.message)).toEqual(['"Tighten to 0.5 to 0.7 Nm" gives a range. Type the one value to show, or choose no torque.']);
     expect(got.b.map((note) => note.check?.other)).toEqual(['Four nuts on each heatsink, a little at a time, in the order 1 to 4 printed on it']);
     expect(got.torques.map((each) => [each.value.value, each.value.unit])).toEqual([[0.6, 'Nm']]);
   });

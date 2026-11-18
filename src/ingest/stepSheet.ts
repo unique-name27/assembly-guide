@@ -14,7 +14,7 @@ import { NO_TORQUE_CELL, torqueLikeColumns, type ColumnMap, type MappedColumn } 
 import { OTHER_LABEL, type Intake, type IntakeLine, type IntakeNote, type IntakeStep, type Said, type Where } from './intake';
 import { FITTED_WORDS, PACK_WORDS, SKIP_ROW_WORDS } from './lexicon';
 import { NOTE_WORDS, qtyRefused, torqueCheck, torqueRefused, torqueUnitOf } from './noteWords';
-import { calloutAt, foldTorqueUnit, limitOfNote, parseQty, parseSide, parseTorqueCell, parseUnitCell, parseYes, splitList, TORQUE_CHECK, torquesAgree } from './values';
+import { calloutAt, foldTorqueUnit, limitOfNote, looksLikeTorqueUnit, namesTorqueUnit, parseQty, parseSide, parseTorqueCell, parseUnitCell, parseYes, shownOf, splitList, TORQUE_CHECK, torquesAgree, torqueValuesIn } from './values';
 
 /** What a reader of one sheet works with. Shared with the parts-list reader. */
 export interface SheetRead {
@@ -511,6 +511,12 @@ export function readStepSheet(grid: Grid, map: ColumnMap, file: Intake['file'], 
   return intake;
 }
 
+/** The note of a torque's own cell and the Torque note cell of its row, as one note: "max. Four nuts on each heatsink". (A note that ends in a stop, "max.", is not given a second one.) */
+const joinNotes = (own: string | undefined, rowNote: string): string => {
+  const parts = [own, rowNote].filter((part): part is string => part !== undefined && part !== '');
+  return parts.reduce((joined, part) => (joined === '' ? part : `${joined}${/[.!?]$/.test(joined) ? ' ' : '. '}${part}`), '');
+};
+
 /** A torque a Torque cell gave, ready for the step. */
 interface CellTorque {
   value: { value: number; unit: Torque['unit']; note?: string };
@@ -534,8 +540,13 @@ function readTorqueCell(read: SheetRead, r: number, column: MappedColumn, unitTe
   if (column.torqueAsk) return ask('TORQUE_UNREADABLE', torqueRefused('TORQUE_UNREADABLE', `${squeeze(column.heading)}: ${cell.text}`), `${column.heading}: ${cell.text}`);
   // A unit cell may hold a limit or note word beside its unit ("Nm max"): the word is the torque's note, as a limit word of the heading is.
   const unitRead = unitText !== '' ? parseUnitCell(unitText) : null;
-  // A unit column that is filled with something this tool does not carry is never passed over for the heading's unit.
-  if (unitText !== '' && unitRead === null) return ask('TORQUE_UNIT_UNKNOWN', torqueRefused('TORQUE_UNIT_UNKNOWN', `${cell.text} ${unitText}`), `${cell.text} ${unitText}`);
+  // A unit column that is filled with something this tool does not carry is never passed over for the heading's unit. A unit this
+  // tool knows of and cannot show ("kNm") is said as that; anything else in the unit cell ("Nm TBC", "Nm?", "pcs", "-") is said as
+  // what it is, a cell that holds no unit this tool knows, and no unit is chosen for the author from it.
+  if (unitText !== '' && unitRead === null) {
+    if (looksLikeTorqueUnit(unitText)) return ask('TORQUE_UNIT_UNKNOWN', torqueRefused('TORQUE_UNIT_UNKNOWN', `${cell.text} ${unitText}`), `${cell.text} ${unitText}`);
+    return { torques: [], asked: [{ code: 'TORQUE_UNIT_UNKNOWN', message: NOTE_WORDS.torqueUnitCellNot(unitText), unit: null }], text: cell.text, at };
+  }
   const unitCell = unitRead?.unit ?? null;
   const hint: Torque['unit'] | undefined = unitCell ?? column.unitHint;
   // The cell is read whole: every character of it must be accounted for, or nothing is written from it.
@@ -651,17 +662,34 @@ function readTorque(read: SheetRead, r: number, step: IntakeStep, line: IntakeLi
     const text = cellAt(read.grid, r, column.c).text.trim();
     return text === '' ? [] : [`${squeeze(column.heading)}: ${text}`];
   });
+  // And a Check, Note, Caution, Warning or Details cell of the row that names a torque other than the row's own (a value with a
+  // torque unit that is not this torque, or a torque unit with no value): the torque is asked about with that cell, as a
+  // sentence of a step that names another torque makes its torque a question. A cell that says the row's torque again does not.
+  for (const role of ['check', 'note', 'caution', 'warning', 'text'] as const) {
+    for (const column of read.cols(role)) {
+      const text = squeeze(cellAt(read.grid, r, column.c).text);
+      if (text === '' || !namesTorqueUnit(text)) continue;
+      const values = torqueValuesIn(text);
+      if (values.length > 0 && values.every((value) => value !== null && written.some((one) => torquesAgree(one.value, value)))) continue;
+      // (Quoted as a sentence is: without the stop that closes it.)
+      withCells.push(`${squeeze(column.heading)}: ${shownOf(text)}`);
+    }
+  }
   if (withCells.length > 0) {
     for (const one of written) {
-      const note = [one.value.note, noteText].filter((part) => part !== undefined && part !== '').join('. ');
+      const note = joinNotes(one.value.note, noteText);
       const reading = { value: one.value.value, unit: one.value.unit, ...(note !== '' ? { note } : {}) };
-      const check = { reading, sentence: `${firstCell.text.trim()}${one.rule === 'torque.heading-unit' ? ` ${one.value.unit}` : ''}`, other: withCells.join(', ') };
+      // (A cell that holds no unit of its own is quoted as written, with the heading of its column: the unit is that heading's, or
+      // the one in the row's unit cell. "0.6 Nm" was quoted before, words the file does not hold.)
+      const unitColumn = unitText !== '' ? read.cols('torqueUnit')[0] : undefined;
+      const bare = one.rule === 'torque.heading-unit' ? { heading: squeeze(firstCell.column.heading), ...(unitColumn ? { unitHeading: squeeze(unitColumn.heading) } : {}) } : {};
+      const check = { reading, sentence: firstCell.text.trim(), other: withCells.join(', '), ...bare };
       read.notes.push({ code: TORQUE_CHECK, level: 'check', message: torqueCheck(check), unit: one.value.unit, check: { ...check, rule: one.rule }, at: { ...firstCell.at, from: one.from, to: one.to }, ...refs });
     }
     return undefined;
   }
   for (const one of written) {
-    const note = [one.value.note, noteText].filter((part) => part !== undefined && part !== '').join('. ');
+    const note = joinNotes(one.value.note, noteText);
     step.torque.push({
       value: { value: one.value.value, unit: one.value.unit, ...(note !== '' ? { note } : {}), line: line ? line.key : null },
       at: { ...firstCell.at, from: one.from, to: one.to },

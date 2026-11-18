@@ -1,7 +1,7 @@
 // Runs ONE pass of the screenshot checks against the built site, and leaves nothing running.
 //
 //   node tools/shots/run.mjs <wide|mid|phone|looks|big|walk-pose|walk-cost|walk-ui|walk-links|walk-phone|walk-faults|walk-pictures|walk-routes|walk-big> <outDir> [options]
-//   node tools/shots/run.mjs <write-keys|write-wide|write-draft|write-preview|write-fixes|write-second|write-third|write-fourth|write-fourth-picture|write-fifth|write-fifth-small|write-stills-torque|write-inputs|write-picture|write-phone|write-big|write-private|write-faults|write-stills|write-marks> <outDir> [options]
+//   node tools/shots/run.mjs <write-keys|write-wide|write-draft|write-preview|write-fixes|write-second|write-third|write-fourth|write-fourth-picture|write-fifth|write-fifth-small|write-sixth|write-sixth-small|write-sixth-stills|write-stills-torque|write-inputs|write-picture|write-phone|write-big|write-private|write-faults|write-stills|write-marks> <outDir> [options]
 //   node tools/shots/run.mjs <steps.json> <outDir> --size 960x540 [options]
 //
 // It builds nothing itself: run "npm run build" first. It starts the preview server on port 8841
@@ -10,7 +10,7 @@
 // when every step passed and the page logged no error), or 2 when the run could not start.
 //
 // With a name (wide, mid, phone, looks, big, walk-pose, walk-cost, walk-ui, walk-links, walk-phone, walk-faults, walk-pictures, walk-routes, walk-big;
-// write-keys, write-wide, write-draft, write-preview, write-fixes, write-second, write-third, write-fourth, write-fourth-picture, write-fifth, write-fifth-small, write-stills-torque, write-inputs, write-picture, write-phone, write-big, write-private, write-faults,
+// write-keys, write-wide, write-draft, write-preview, write-fixes, write-second, write-third, write-fourth, write-fourth-picture, write-fifth, write-fifth-small, write-sixth, write-sixth-small, write-sixth-stills, write-stills-torque, write-inputs, write-picture, write-phone, write-big, write-private, write-faults,
 // write-stills, write-marks) the step list is first written by tools/shots/make-steps.mjs
 // into <outDir>, from the parts.json the built site serves, and the window size is the one that
 // goes with the name. With a file, give the size yourself.
@@ -27,7 +27,7 @@
 //   --query <text>  put this after "?" in the address, e.g. "q=low&debug=1"; steps files only
 //   --from N, --count M, --force, --gpu   passed on to tools/shot.mjs (see its header)
 //
-// The runs of "Write the steps" (write-keys, write-wide, write-draft, write-preview, write-fixes, write-second, write-third, write-fourth, write-fourth-picture, write-fifth, write-fifth-small, write-stills-torque, write-inputs, write-picture,
+// The runs of "Write the steps" (write-keys, write-wide, write-draft, write-preview, write-fixes, write-second, write-third, write-fourth, write-fourth-picture, write-fifth, write-fifth-small, write-sixth, write-sixth-small, write-sixth-stills, write-stills-torque, write-inputs, write-picture,
 // write-phone, write-big, write-private, write-faults, write-stills, write-marks) are named runs too: tools/shots/make-steps.mjs lists them all.
 //
 // The preview's port is 8841; set SHOTS_PORT to use another one when 8841 is taken by something else.
@@ -43,7 +43,7 @@ const PORT = Number(process.env.SHOTS_PORT) || 8841;
 /** A whole run that takes longer than this has hung; it is stopped. (The longest run, "wide", takes about six minutes.) */
 const RUN_LIMIT_MS = Number(process.env.SHOTS_RUN_LIMIT_MS) || 12 * 60 * 1000;
 const projectDir = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
-const USAGE = 'usage: node tools/shots/run.mjs <wide|mid|phone|looks|big|walk-pose|walk-cost|walk-ui|walk-links|walk-phone|walk-faults|walk-pictures|walk-routes|walk-big|write-keys|write-wide|write-draft|write-preview|write-fixes|write-second|write-third|write-fourth|write-fourth-picture|write-fifth|write-fifth-small|write-stills-torque|write-inputs|write-picture|write-phone|write-big|write-private|write-faults|write-stills|write-marks|steps.json> <outDir> [--size WxH] [--dist dir] [--guide id] [--query text] [--from N] [--count M] [--force] [--gpu]';
+const USAGE = 'usage: node tools/shots/run.mjs <wide|mid|phone|looks|big|walk-pose|walk-cost|walk-ui|walk-links|walk-phone|walk-faults|walk-pictures|walk-routes|walk-big|write-keys|write-wide|write-draft|write-preview|write-fixes|write-second|write-third|write-fourth|write-fourth-picture|write-fifth|write-fifth-small|write-sixth|write-sixth-small|write-sixth-stills|write-stills-torque|write-inputs|write-picture|write-phone|write-big|write-private|write-faults|write-stills|write-marks|steps.json> <outDir> [--size WxH] [--dist dir] [--guide id] [--query text] [--from N] [--count M] [--force] [--gpu]';
 
 const argv = process.argv.slice(2);
 const [what, outArg] = argv;

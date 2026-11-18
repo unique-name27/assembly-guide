@@ -106,13 +106,23 @@ export interface IntakeNote {
    */
   unit?: Torque['unit'] | null;
   /**
+   * On a note about a torque that could not be read (kind A, code TORQUE_... but TORQUE_CHECK): the sentence it quotes holds no
+   * tightening verb, no participle of one and no torque label, so the value in it may not be the torque to tighten to ("The
+   * thread strips at 1.2 Nm"). The safe answer, no torque from this sentence, comes first, and `unit` is null.
+   */
+  mayNotBeTorque?: true;
+  /**
    * On a torque question of kind B (code TORQUE_CHECK, "check this torque"): the torque's own sentence or cell was understood in
    * full, and something else in the step may bear on it. `reading` is what was read, `sentence` the whole sentence (or cell) it
    * was read from, `other` the sentence, line or cell that raised the question, and `rule` the rule that read the torque. The
    * torque is NOT in the step's `torque` list: it is written only when the author keeps it. The note's `at` is where the torque
    * stands, and its `line` the row it is on.
+   * `self` (the self check): nothing else in the step raised the question. The torque's own sentence is not one of the forms the
+   * reader reads without asking, and the question is about that sentence alone; `other` is then ''.
+   * `heading` (a cell of a step sheet that holds no unit of its own): the heading of its column; `sentence` is then the cell as
+   * written ("0.6"), and the unit is the heading's ("Torque (Nm)"), or the one in the cell of the column `unitHeading` ("Unit").
    */
-  check?: { reading: { value: number; unit: Torque['unit']; note?: string }; sentence: string; other: string; rule: string };
+  check?: { reading: { value: number; unit: Torque['unit']; note?: string }; sentence: string; other: string; rule: string; self?: true; heading?: string; unitHeading?: string };
 }
 
 /** The end of the rule of a guide's name that was read from a line with another label than "Title" ("Name:", "Product:"). */

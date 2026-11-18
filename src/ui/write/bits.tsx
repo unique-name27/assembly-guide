@@ -56,11 +56,25 @@ const letGo = (): void => {
   delete rest.area.dataset.rest;
   rest = null;
 };
+/**
+ * A line about the last answer was just written into the card (see alsoShow): where the panel stands under the picture it
+ * keeps the height it had for the item that was answered, so that the card's title, which gets the keyboard, and that line
+ * show together. It gives the height back when the author moves on by a key, or leaves the card.
+ */
+let heldTall = false;
+const dropTall = (): void => {
+  for (const panel of document.querySelectorAll<HTMLElement>('.write-panel[data-item]')) delete panel.dataset.item;
+};
 const endItem = (): void => {
   if (answersNote.peek() !== null) answersNote.value = null;
   if (!item) return;
-  for (const panel of document.querySelectorAll<HTMLElement>('.write-panel[data-item]')) delete panel.dataset.item;
   item = null;
+  if (!heldTall) dropTall();
+};
+const endTall = (): void => {
+  if (!heldTall) return;
+  heldTall = false;
+  if (!item) dropTall();
 };
 /**
  * Counts the answers of the item the keyboard was brought to, and how many of them are further
@@ -339,6 +353,12 @@ function showWithLine(active: HTMLElement): void {
  */
 export function alsoShow(id: string | null): void {
   also = id;
+  if (id === null) {
+    endTall();
+    return;
+  }
+  heldTall = true;
+  for (const panel of document.querySelectorAll<HTMLElement>('.write-panel')) panel.dataset.item = 'on';
 }
 
 /** What has the keyboard stays in view: the whole item when it came by "Next thing that needs you", else the control itself, with the line that belongs to it. */
@@ -425,8 +445,9 @@ export function focusOn(id: string, orElse: string | null = null, whole = false)
 /** A key went down: a keyboard that is still owed a place gets it before the key is acted on. */
 export function handOver(): void {
   giveWanted(false);
-  // (The author goes on: the line about the last answer is no longer brought into view with the keyboard.)
+  // (The author goes on: the line about the last answer is no longer brought into view with the keyboard, and the panel no longer keeps its height for it.)
   also = null;
+  endTall();
 }
 
 /** Where the keyboard goes when the control that had it leaves the page. */
