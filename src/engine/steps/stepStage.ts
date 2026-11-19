@@ -16,6 +16,7 @@
 import type { GuidePlan } from '../../guide/compile';
 import { newStepPose, newWorldPose, restT, stepPoseAt, worldAt, type StepPose, type WorldPose } from '../../guide/pose';
 import type { PartStore } from '../partStore';
+import { readAsOne } from './oneBlock';
 import type { PartStyler } from './styler';
 
 export interface StepState {
@@ -111,6 +112,8 @@ export function createStepStage(host: StepHost): StepStage {
   let inStep = new Uint8Array(0);
   /** Per part: 1 for a part the step on show takes off the picture. */
   let hidden = new Uint8Array(0);
+  /** Per part: 1 for a piece of the step on show that carries its own line (see styler.ts). */
+  let stepLines = new Uint8Array(0);
   let cableDrawn = new Float32Array(0);
   /** The parts whose opacity changed in a frame: room for the biggest step. */
   let changed = new Int32Array(0);
@@ -221,6 +224,20 @@ export function createStepStage(host: StepHost): StepStage {
     hidden.fill(0);
     if (current) for (let listed = 0; listed < current.hide.length; listed++) hidden[current.hide[listed] ?? -1] = 1;
     style.hidden = current && current.hide.length > 0 ? hidden : null;
+    // The pieces that read as one block with another of the step's pieces carry their own line.
+    // Where they sit decides it, once per step: they travel together, and the answer must not
+    // flicker on and off on the way in. (A cable is marked by its route, not by a line round it.)
+    stepLines.fill(0);
+    let anyLine = false;
+    if (current) {
+      const flags = readAsOne(current.movers.map((mover) => (mover.how === 'cable' ? null : mover.seat)));
+      current.movers.forEach((mover, index) => {
+        if (!flags[index]) return;
+        for (const part of mover.parts) stepLines[part] = 1;
+        anyLine = true;
+      });
+    }
+    style.stepLines = anyLine ? stepLines : null;
     style.poseOpacity.set(world.opacity);
     guide.styler.apply();
     // Every part, once: right whatever was on show before.
@@ -261,6 +278,7 @@ export function createStepStage(host: StepHost): StepStage {
       style.shown = null;
       style.inStep = null;
       style.hidden = null;
+      style.stepLines = null;
       style.poseOpacity.fill(1);
       guide.styler.apply();
       world.offsets.fill(0);
@@ -285,6 +303,7 @@ export function createStepStage(host: StepHost): StepStage {
       world = plan ? newWorldPose(plan) : null;
       inStep = new Uint8Array(plan?.count ?? 0);
       hidden = new Uint8Array(plan?.count ?? 0);
+      stepLines = new Uint8Array(plan?.count ?? 0);
       cableDrawn = new Float32Array(plan?.cables.length ?? 0);
       changed = new Int32Array(plan ? Math.max(0, ...plan.steps.map((each) => each.active.length)) : 0);
       emit();

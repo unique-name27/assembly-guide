@@ -7,8 +7,8 @@
  *
  * - A ring is kept small (MARK_RING_MOST): a wide ring round a long or a flat piece holds mostly
  *   other parts, and reads as a mark on those. Such a piece gets a pin.
- * - A ring that would cross another mark (their middles are nearer than their two radii
- *   together) first shrinks, down to RING_SMALLEST, as long as it still holds its piece: a small
+ * - A ring that would cross or touch another mark (their middles are nearer than their two radii
+ *   together and the clearance of clearBetween) first shrinks, down to RING_SMALLEST, as long as it still holds its piece: a small
  *   ring shows the screw inside it, a pin is a plate that covers it. Only where there is no room
  *   for that is it drawn as a pin: rings that cross are a knot nobody can count, a row of pins can
  *   be told apart and counted.
@@ -28,6 +28,15 @@
  *   page, with its number beside it. It gets a ring big enough to stand out, as long as that ring
  *   holds and crosses no other mark; among close neighbours the ring shrinks, and where there is
  *   no room for a ring it is a bigger pin.
+ * - Last of all, no two marks drawn lie on one another or touch: MARK_CLEAR between their lines as
+ *   the page draws them (clearBetween: the line of a mark is MARK_LINE_PX wide, of the mark on show
+ *   SHOWN_LINE_PX, half of it outside the circle). Two marks that touch, whose middles are further
+ *   apart than MARK_GROUP_PX, read as one blotch with two dots. Pins that would touch are moved
+ *   apart along the line through their middles, just far enough, as long as each stays well inside
+ *   the circle that holds its own piece (PIN_REACH); a ring stays round its piece and does not move.
+ *   Where that is not enough they become one mark with their count, as closer marks already do.
+ *   (Moved apart along that line, two pins keep their order on the screen. Which of them the panel
+ *   calls "the left one" is worked out from where they are on the screen, see words.along.)
  */
 import { PIN_RADIUS, RING_GAP, RING_MAX_RADIUS, RING_MIN_RADIUS } from '../marker';
 
@@ -38,18 +47,37 @@ export const SHOWN_RING_LEAST = 18;
 /** ...and never smaller than this: with less room it is a pin of SHOWN_PIN_RADIUS. */
 export const SHOWN_RING_SMALLEST = 12;
 export const SHOWN_PIN_RADIUS = 11;
-/** The mark of the piece on show keeps this far from the next mark. */
-export const SHOWN_CLEAR = 2;
+/**
+ * The line of a mark is drawn this wide (CSS pixels; write.css, `.mark-rings .marker-ring`), half
+ * of it outside the mark's circle...
+ */
+export const MARK_LINE_PX = 2;
+/** ...and the line of the mark of the piece on show this wide (write.css, `g[data-now='true']`). */
+export const SHOWN_LINE_PX = 4;
+/** No two marks drawn come nearer than this to each other, line to line as the page draws them (CSS pixels): a person sees a gap. */
+export const MARK_CLEAR = 2;
+/** The mark of the piece on show keeps this far from the next mark, circle to circle: MARK_CLEAR between the drawn lines. */
+export const SHOWN_CLEAR = MARK_CLEAR + (MARK_LINE_PX + SHOWN_LINE_PX) / 2;
 /** Marks whose middles are nearer than this are drawn as one mark with their count. */
 export const MARK_GROUP_PX = 12;
 /** The one mark of such a group: a pin this big. */
 export const GROUP_PIN_RADIUS = 11;
 /** A ring that would cross another mark shrinks, but never below this (CSS pixels, its radius): a smaller one is no ring to the eye. */
 export const RING_SMALLEST = 8;
-/** A ring that shrank keeps this far from the next mark, line to line. */
-export const RING_CLEAR = 4;
+/** A ring that shrank keeps this far from the next mark, circle to circle: MARK_CLEAR between the drawn lines. */
+export const RING_CLEAR = MARK_CLEAR + MARK_LINE_PX;
 /** A ring that shrank still holds its piece with this much room. */
 export const RING_HOLDS = 2;
+/**
+ * A pin may be moved off the middle of its piece by at most this share of the circle that holds the
+ * piece (the spot's radius, itself three quarters of half the piece's box corner to corner): the pin
+ * then still stands on the piece, not beside it. A pin on a spot the engine found in sight (a
+ * piece whose middle is covered, or is not on the piece) does not move: beside that spot may be
+ * another part.
+ */
+export const PIN_REACH = 0.3;
+/** How often the marks are pushed apart before what still touches is drawn as one mark (a row of pins needs a few dozen; at most 24 marks are drawn). */
+const CLEAR_PASSES = 80;
 
 export interface RingSpot {
   x: number;
@@ -84,6 +112,13 @@ export function ringOf(spot: Pick<RingSpot, 'radius'>): RingShape {
   const pin = spot.radius + RING_GAP > RING_MAX_RADIUS;
   return { kind: pin ? 'pin' : 'ring', radius: pin ? PIN_RADIUS : Math.max(spot.radius + RING_GAP, RING_MIN_RADIUS) };
 }
+
+/**
+ * How far apart the circles of two marks (by their places in the list) must stand: MARK_CLEAR
+ * between their lines as the page draws them, half of each line lying outside its circle. Two pins
+ * that clear by radius alone have dark rims that meet, and read as one blotch with two dots.
+ */
+const clearBetween = (a: number, b: number, shown: number): number => MARK_CLEAR + ((a === shown ? SHOWN_LINE_PX : MARK_LINE_PX) + (b === shown ? SHOWN_LINE_PX : MARK_LINE_PX)) / 2;
 
 /** A pin for a piece: on its middle, or on the spot the engine names for a piece whose middle is not on it. */
 const pinFor = (spot: RingSpot | undefined, radius = PIN_RADIUS): RingShape => ({ kind: 'pin', radius, ...(spot?.pin ? { x: spot.pin.x, y: spot.pin.y } : {}), ...(spot?.thin ? { hollow: true } : {}) });
@@ -142,11 +177,14 @@ export function ringsOf(spots: readonly RingSpot[], shown = -1): RingShape[] {
   // piece on show) a ring takes what that mark leaves. Looked at once, for all of them as they stand.
   const canShrink = (index: number): boolean => seen(index) && index !== shown && drawn[index]?.kind === 'ring' && !drawn[index]?.hidden;
   const radiusOf = (index: number): number => (index === shown ? SHOWN_PIN_RADIUS : (drawn[index]?.radius ?? 0));
-  const crowded = spots.map((_, index) => canShrink(index) && others(index).some((other) => apart(index, other) < radiusOf(index) + radiusOf(other)));
+  // (A ring whose line would come nearer to another mark's than MARK_CLEAR counts as crowded too: no two marks may touch.)
+  const clear = (a: number, b: number): number => clearBetween(a, b, shown);
+  const crowded = spots.map((_, index) => canShrink(index) && others(index).some((other) => apart(index, other) < radiusOf(index) + radiusOf(other) + clear(index, other)));
   const shrunk = spots.map((spot, index) => {
     const shape = drawn[index];
     if (!shape || !crowded[index]) return null;
-    const room = Math.min(...others(index).map((other) => (crowded[other] ? (apart(index, other) - RING_CLEAR) / 2 : apart(index, other) - radiusOf(other) - RING_CLEAR)));
+    // (Between two plain marks the clearance is RING_CLEAR; beside the piece on show, whose line is wider, a little more.)
+    const room = Math.min(...others(index).map((other) => (crowded[other] ? (apart(index, other) - clear(index, other)) / 2 : apart(index, other) - radiusOf(other) - clear(index, other))));
     const least = spot.behind ? RING_SMALLEST : Math.max(RING_SMALLEST, spot.radius + RING_HOLDS);
     const next = Math.min(shape.radius, Math.floor(room));
     return next >= least ? next : null;
@@ -157,7 +195,7 @@ export function ringsOf(spots: readonly RingSpot[], shown = -1): RingShape[] {
   });
   // A ring that still crosses another mark becomes a pin. Looked at for all of them as they stand now, then done: two rings that cross are both pins.
   // (Against the piece on show it is asked for the smallest mark that one can have: its ring then takes the room that is left.)
-  const crossing = drawn.map((shape, index) => seen(index) && index !== shown && shape.kind === 'ring' && others(index).some((other) => apart(index, other) < shape.radius + (other === shown ? SHOWN_PIN_RADIUS : (drawn[other]?.radius ?? 0))));
+  const crossing = drawn.map((shape, index) => seen(index) && index !== shown && shape.kind === 'ring' && others(index).some((other) => apart(index, other) < shape.radius + (other === shown ? SHOWN_PIN_RADIUS : (drawn[other]?.radius ?? 0)) + clear(index, other)));
   crossing.forEach((crosses, index) => {
     // (A piece that is behind another part keeps its mark where the piece is.)
     if (crosses) drawn[index] = spots[index]?.behind ? { kind: 'pin', radius: PIN_RADIUS } : pinFor(spots[index]);
@@ -167,10 +205,149 @@ export function ringsOf(spots: readonly RingSpot[], shown = -1): RingShape[] {
   if (shown >= 0 && seen(shown)) {
     const own = drawn[shown];
     const wanted = Math.max(own?.kind === 'ring' ? own.radius : 0, SHOWN_RING_LEAST);
-    const room = Math.min(Infinity, ...others(shown).map((other) => apart(shown, other) - (drawn[other]?.radius ?? 0) - SHOWN_CLEAR));
+    const room = Math.min(Infinity, ...others(shown).map((other) => apart(shown, other) - (drawn[other]?.radius ?? 0) - clear(shown, other)));
     drawn[shown] = room >= wanted ? { kind: 'ring', radius: wanted } : room >= SHOWN_RING_SMALLEST ? { kind: 'ring', radius: Math.floor(room) } : spots[shown]?.behind ? { kind: 'pin', radius: SHOWN_PIN_RADIUS } : pinFor(spots[shown], SHOWN_PIN_RADIUS);
   }
+  keepClear(drawn, spots, shown, members);
   return drawn;
+}
+
+/**
+ * The last rule of ringsOf: no two marks drawn lie on one another (see the head of this file).
+ * `members`: the pieces each mark of a group stands for, by the place of the mark that carries it.
+ * Changes `drawn` in place: a pin that is moved gets its own `x`, `y`; marks that are made one
+ * are drawn as one mark with their count. Every pair is looked at, a few times over: at most a few
+ * dozen marks are ever drawn.
+ */
+function keepClear(drawn: RingShape[], spots: readonly RingSpot[], shown: number, members: Map<number, number[]>): void {
+  const live = (): number[] => spots.map((_, index) => index).filter((index) => spots[index]?.visible === true && drawn[index] !== undefined && !drawn[index]?.hidden);
+  const home = (index: number): { x: number; y: number } => ({ x: drawn[index]?.x ?? spots[index]?.x ?? 0, y: drawn[index]?.y ?? spots[index]?.y ?? 0 });
+  const piecesOf = (index: number): number[] => (drawn[index]?.count !== undefined ? (members.get(index) ?? [index]) : [index]);
+  // How far a mark may be moved: a ring not at all (it goes round its piece); a pin within PIN_REACH of the piece it stands on,
+  // or of the smallest piece of its group; a pin on a spot the engine found in sight not at all.
+  const reachOf = (index: number): number => {
+    if (drawn[index]?.kind !== 'pin') return 0;
+    const pieces = piecesOf(index).map((each) => spots[each]);
+    if (pieces.some((spot) => !spot || spot.onSpot || spot.pin || spot.thin)) return 0;
+    return PIN_REACH * Math.min(...pieces.map((spot) => spot?.radius ?? 0));
+  };
+  const radiusOf = (index: number): number => drawn[index]?.radius ?? 0;
+  const need = (a: number, b: number): number => radiusOf(a) + radiusOf(b) + clearBetween(a, b, shown);
+  const gap = (places: Map<number, { x: number; y: number }>, a: number, b: number): number => {
+    const one = places.get(a) ?? home(a);
+    const other = places.get(b) ?? home(b);
+    return Math.hypot(other.x - one.x, other.y - one.y);
+  };
+  // Which way b goes from a: along the line through their middles (where they stand now, else where their pieces are).
+  const away = (places: Map<number, { x: number; y: number }>, a: number, b: number): { x: number; y: number } => {
+    const one = places.get(a) ?? home(a);
+    const other = places.get(b) ?? home(b);
+    const pairs = [
+      [other.x - one.x, other.y - one.y],
+      [(spots[b]?.x ?? 0) - (spots[a]?.x ?? 0), (spots[b]?.y ?? 0) - (spots[a]?.y ?? 0)],
+    ];
+    for (const [dx = 0, dy = 0] of pairs) {
+      const length = Math.hypot(dx, dy);
+      if (length > 1e-6) return { x: dx / length, y: dy / length };
+    }
+    return { x: 1, y: 0 };
+  };
+  const touching = (places: Map<number, { x: number; y: number }>, marks: readonly number[]): [number, number][] => {
+    const out: [number, number][] = [];
+    for (let i = 0; i < marks.length; i++) {
+      for (let j = i + 1; j < marks.length; j++) {
+        const a = marks[i] ?? -1;
+        const b = marks[j] ?? -1;
+        if (gap(places, a, b) < need(a, b) - 1e-6) out.push([a, b]);
+      }
+    }
+    return out;
+  };
+  // Moves two marks apart until they clear (and a hair more, so that what was cleared is not found touching again by rounding):
+  // each its share, and where one may go no further, the other the rest.
+  const push = (places: Map<number, { x: number; y: number }>, a: number, b: number, shareOfA: number, reach: (index: number) => number): void => {
+    const deficit = need(a, b) + 0.01 - gap(places, a, b);
+    const way = away(places, a, b);
+    /** Moves a mark `amount` along `sign` times the way, never further from where it stood than it may go; gives how far it went that way. */
+    const move = (index: number, sign: number, amount: number): number => {
+      if (amount <= 0) return 0;
+      const now = places.get(index) ?? home(index);
+      const at = home(index);
+      let x = now.x + sign * way.x * amount;
+      let y = now.y + sign * way.y * amount;
+      const most = reach(index);
+      const off = Math.hypot(x - at.x, y - at.y);
+      if (off > most) {
+        x = at.x + ((x - at.x) * most) / off;
+        y = at.y + ((y - at.y) * most) / off;
+      }
+      places.set(index, { x, y });
+      return sign * ((x - now.x) * way.x + (y - now.y) * way.y);
+    };
+    const gotA = shareOfA > 0 ? move(a, -1, deficit * shareOfA) : 0;
+    const gotB = shareOfA < 1 ? move(b, 1, deficit - gotA) : 0;
+    if (shareOfA > 0 && gotA + gotB < deficit - 1e-9) move(a, -1, deficit - gotA - gotB);
+  };
+  /** Pushes the marks apart, each within its reach; gives where each then stands. */
+  const spread = (marks: readonly number[], reach: (index: number) => number): Map<number, { x: number; y: number }> => {
+    const places = new Map(marks.map((index) => [index, home(index)]));
+    for (let pass = 0; pass < CLEAR_PASSES; pass++) {
+      const pairs = touching(places, marks);
+      if (pairs.length === 0) break;
+      for (const [a, b] of pairs) {
+        const canA = reach(a) > 0;
+        const canB = reach(b) > 0;
+        if (canA || canB) push(places, a, b, canA && canB ? 0.5 : canA ? 1 : 0, reach);
+      }
+    }
+    return places;
+  };
+  // Pushed apart; what still touches is made one mark (pieces in plain sight and pieces behind other parts never are, nor the
+  // piece on show), and all of it is looked at again. Each time two marks become one, so this ends.
+  for (let round = 0; round <= spots.length; round++) {
+    const marks = live();
+    const places = spread(marks, reachOf);
+    const left = touching(places, marks);
+    const join = left.find(([a, b]) => a !== shown && b !== shown && !!spots[a]?.behind === !!spots[b]?.behind);
+    if (join) {
+      const [a, b] = join;
+      const pieces = [...piecesOf(a), ...piecesOf(b)].sort((one, other) => one - other);
+      const lead = pieces[0] ?? a;
+      members.delete(a);
+      members.delete(b);
+      members.set(lead, pieces);
+      for (const index of pieces) drawn[index] = { kind: 'pin', radius: 0, hidden: true };
+      const x = pieces.reduce((sum, index) => sum + (spots[index]?.x ?? 0), 0) / pieces.length;
+      const y = pieces.reduce((sum, index) => sum + (spots[index]?.y ?? 0), 0) / pieces.length;
+      drawn[lead] = { kind: 'pin', radius: GROUP_PIN_RADIUS, count: pieces.length, x, y };
+      continue;
+    }
+    // What can be neither moved apart nor made one: beside the piece on show, or a piece in plain sight beside one that is behind
+    // another part. The mark that is not on show (of two, the one that is behind) is moved as far as it must: a dashed mark
+    // stands where its piece is behind something, and is the one a little out of place does least harm to.
+    let final = places;
+    const forced = new Set<number>();
+    const mover = (a: number, b: number): number => (a === shown ? b : b === shown ? a : spots[a]?.behind ? a : b);
+    // (In a heap of marks the ones moved first may be hemmed in: then, last, every pin may go as far as it must.)
+    const TRIES = 4;
+    for (let tries = 0, still = left; still.length > 0 && tries <= TRIES; tries++) {
+      for (const [a, b] of still) {
+        const index = mover(a, b);
+        forced.add(index);
+        // (A ring cannot leave its piece: it becomes a pin there first.)
+        if (drawn[index]?.kind === 'ring') drawn[index] = spots[index]?.behind ? { kind: 'pin', radius: PIN_RADIUS } : pinFor(spots[index]);
+      }
+      const free = tries === TRIES;
+      final = spread(marks, (index) => (forced.has(index) || (free && drawn[index]?.kind === 'pin') ? Infinity : reachOf(index)));
+      still = touching(final, marks);
+    }
+    for (const index of marks) {
+      const at = final.get(index);
+      const was = home(index);
+      if (at && Math.hypot(at.x - was.x, at.y - was.y) > 1e-3) drawn[index] = { ...(drawn[index] ?? { kind: 'pin', radius: PIN_RADIUS }), x: at.x, y: at.y };
+    }
+    return;
+  }
 }
 
 /** A plate that wants a place: the mark it belongs to (its place in the list of marks) and how big it is drawn (CSS pixels). */

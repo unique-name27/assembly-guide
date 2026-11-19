@@ -28,12 +28,25 @@ export interface StyleState {
   marked?: Uint8Array | null;
   /** look: true while at least one part is marked. Kept beside `marked` so that the mute needs no pass over the parts. */
   markedAny?: boolean;
+  /**
+   * build: per part, 1 for a piece of the step on show that reads as one block with another of
+   * the step's pieces (see oneBlock.ts); null or left out for none. Such a part carries its own
+   * solid line while it is drawn in the step's colour.
+   */
+  stepLines?: Uint8Array | null;
+  /** look: the same for the marked pieces. */
+  markedLines?: Uint8Array | null;
 }
 
-type StoreStyle = Pick<PartStore, 'setTint' | 'setMute' | 'setOpacity' | 'setVisible'>;
+/** A store that cannot draw a part's own line (a stand-in in a test) is simply not asked to. */
+type StoreStyle = Pick<PartStore, 'setTint' | 'setMute' | 'setOpacity' | 'setVisible'> & Partial<Pick<PartStore, 'setOwnLine'>>;
 
-/** How one part is to be drawn. Pure. A part that is wholly see-through is not drawn at all, so it cannot be clicked. */
-export function wantedStyle(part: number, state: StyleState): { visible: boolean; tint: TintKind; opacity: number } {
+/**
+ * How one part is to be drawn. Pure. A part that is wholly see-through is not drawn at all, so it
+ * cannot be clicked. `line`: it carries its own solid line, which only a part in the step's colour
+ * does (the selected part keeps its own treatment).
+ */
+export function wantedStyle(part: number, state: StyleState): { visible: boolean; tint: TintKind; opacity: number; line: boolean } {
   const opacity = Math.min(state.fade[part] ?? 1, state.poseOpacity[part] ?? 1);
   const takenOff = state.mode === 'build' && !!state.hidden && state.hidden[part] === 1;
   const visible = (state.mode === 'look' || state.shown === null || state.shown[part] === 1) && opacity > 0 && !takenOff;
@@ -42,7 +55,9 @@ export function wantedStyle(part: number, state: StyleState): { visible: boolean
   else if (visible && state.mode === 'build' && state.inStep !== null && state.inStep[part] === 1) tint = 'step';
   // Marked parts are drawn like the pieces of a step. The selected part keeps its own tint (tested above).
   else if (visible && state.mode === 'look' && state.marked?.[part] === 1) tint = 'step';
-  return { visible, tint, opacity };
+  const lines = state.mode === 'build' ? state.stepLines : state.markedLines;
+  const line = tint === 'step' && lines?.[part] === 1;
+  return { visible, tint, opacity, line };
 }
 
 /** How far the parts that are not tinted are calmed towards grey. Pure. */
@@ -73,6 +88,7 @@ export function createPartStyler(store: StoreStyle, count: number, firstLook: Lo
   const visible = new Uint8Array(count).fill(1);
   const tint = new Uint8Array(count);
   const opacity = new Float64Array(count).fill(1);
+  const line = new Uint8Array(count);
   let mute = 0;
   const colourOf = (kind: TintKind): string | null => (kind === 'selected' ? look.selection.colour : kind === 'step' ? look.step.colour : null);
 
@@ -92,6 +108,11 @@ export function createPartStyler(store: StoreStyle, count: number, firstLook: Lo
     if (all || wantOpacity !== opacity[part]) {
       opacity[part] = wantOpacity;
       store.setOpacity(part, wantOpacity);
+    }
+    const wantLine = want.line ? 1 : 0;
+    if (wantLine !== line[part] || (all && wantLine !== 0)) {
+      line[part] = wantLine;
+      store.setOwnLine?.(part, want.line);
     }
   };
   const muteNow = (all: boolean) => {

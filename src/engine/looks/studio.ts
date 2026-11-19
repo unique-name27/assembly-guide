@@ -77,6 +77,8 @@ export const STUDIO: Look = {
     ghost: { colour: '#2f7de1', opacity: 0.34 },
     outline: { colour: '#0b2a5c', casing: '#ffffff', dash: 9, gap: 6, rest: 0.6 },
     trail: '#0b2a5c',
+    // The navy of the marks, solid: dark on the blue of the pieces and on the pale floor alike.
+    line: '#0b2a5c',
     route: { colour: '#1557c0', faint: 0.75 },
     tube: { colour: '#1f1f22', metalness: 0, roughness: 0.9 },
   },

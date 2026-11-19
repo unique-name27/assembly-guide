@@ -1,7 +1,7 @@
 // Where one piece stands among the pieces of its row, counted along the way the row runs ("second from the left").
 import { describe, expect, it } from 'vitest';
 import { machineAxes } from '../ui/labels';
-import { placeInRow } from './controller';
+import { ACROSS_APART_PX, placeAcross, placeInRow } from './controller';
 import { standinModel } from './testkit';
 
 // A machine with z up and its front towards -y: a person facing the front has +x on the right.
@@ -44,6 +44,20 @@ describe('the place of a piece in its row', () => {
     expect(placeInRow(corners, 1, axes)).toBe(null);
     expect(placeInRow([[1, 2, 3]], 0, axes)).toBe(null);
     expect(placeInRow([[1, 2, 3], [1, 2, 3]], 0, axes)).toBe(null);
+  });
+
+  it('where a piece stands from the left of the picture: by where the camera sees each piece now', () => {
+    const heads = ['a', 'b', 'c'];
+    // Seen from the front: the same order as the machine's own.
+    expect(heads.map((_, at) => placeAcross(heads, at, new Map([['a', 100], ['b', 160], ['c', 220]])))).toEqual([1, 2, 3]);
+    // Seen from the rear: the other way round.
+    expect(heads.map((_, at) => placeAcross(heads, at, new Map([['a', 220], ['b', 160], ['c', 100]])))).toEqual([3, 2, 1]);
+    // The two heatsinks at 320 x 568, as "Write the steps" drew them: the one on show (the machine's left one) at x 168, the other at 152.
+    expect(placeAcross(['left', 'right'], 0, new Map([['left', 168.3], ['right', 152]]))).toBe(2);
+    // Not known: a piece out of the picture, or two that stand one behind the other as the camera sees them.
+    expect(placeAcross(heads, 0, new Map([['a', 100], ['b', 160]]))).toBe(null);
+    expect(placeAcross(heads, 0, new Map([['a', 100], ['b', 100 + ACROSS_APART_PX / 2], ['c', 220]]))).toBe(null);
+    expect(placeAcross(heads, 0, new Map())).toBe(null);
   });
 
   it('the eight GPU modules of the stand-in stand in one row, counted from the left', () => {

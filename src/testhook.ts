@@ -88,6 +88,14 @@ export interface GuideHook {
   ghosted(): string[];
   /** Every part that is drawn see-through right now, with how solid it is drawn (0 to 1). */
   fadedParts(): { id: string; opacity: number }[];
+  /**
+   * Read-only: the ids of the parts that have their own thin solid line on show right now (a piece in the step's colour
+   * that would read as one block with a neighbour), in the order of parts.json; empty for none. While building and in
+   * "Look around" (marked parts) alike. A hidden or wholly faded part is not in it; one behind something is.
+   */
+  ownLines(): string[];
+  /** The colour the canvas shows at each point (CSS pixels), [red, green, blue] from 0 to 255, [] off the canvas. It draws one frame to read it: ask for whether nothing is drawn at rest before, not after. */
+  pixelsAt(points: { x: number; y: number }[]): number[][];
   /** The canvas edges the camera treats as covered by panels, in CSS pixels. */
   insets(): Insets;
   /** Name of the look the guide is drawn in: studio, blueprint or night. */
@@ -529,6 +537,8 @@ export function installTestHook(engine: Engine | null, startError: unknown, guid
     leads: (id) => engine?.leads(id) ?? [],
     ghosted: () => engine?.ghosted() ?? [],
     fadedParts: () => engine?.fadedParts() ?? [],
+    ownLines: () => engine?.ownLines() ?? [],
+    pixelsAt: (points) => engine?.pixelsAt(points) ?? points.map(() => []),
     insets: () => engine?.viewInsets() ?? { left: 0, top: 0, right: 0, bottom: 0 },
     look: () => engine?.look().name ?? '',
     setLook: (name) => engine?.setLook(name),

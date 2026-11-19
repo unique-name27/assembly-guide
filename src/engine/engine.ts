@@ -26,6 +26,7 @@ import { TIERS, type Tier } from './quality';
 import { createStage, type PerfState, type QualityState } from './stage';
 import { createCableDraw, type CableDraw } from './steps/cableDraw';
 import { markSpots, marksAt, marksKey, type Covered, type MarkSpot, type Project, type StepMark } from './steps/marks';
+import { readAsOne } from './steps/oneBlock';
 import { boxMeetsOutline, outlineOf } from './steps/outline';
 import { createSeatMarks, type SeatMarks } from './steps/seatMarks';
 import { createStepStage, type StepStage, type StepState } from './steps/stepStage';
@@ -214,6 +215,17 @@ export interface Engine {
   stepRoutePasses(): ReturnType<CableDraw['passes']>;
   /** While building, for checks: the seat outlines of the step on show as they are drawn (see SeatMarks.outlinesDrawn). */
   stepOutlinesDrawn(): ReturnType<SeatMarks['outlinesDrawn']>;
+  /**
+   * For checks, while building or not: the ids of the parts whose own solid line is drawn right
+   * now (PartStore.setOwnLine), in the order of parts.json. A part that is hidden or wholly faded
+   * is not in it; one that is drawn but behind something is.
+   */
+  ownLines(): string[];
+  /**
+   * For checks: the colour drawn at each point of the canvas (CSS pixels), as [red, green, blue] from 0 to 255 ([] for a point
+   * off it). It draws one frame and reads it in the same task: the canvas keeps no copy of a frame once it is shown.
+   */
+  pixelsAt(points: readonly { x: number; y: number }[]): number[][];
   /** While building, for timing: works the marks over the picture out again exactly as after a drawn frame, and tells the page when they changed. Returns how many marks the step has. */
   stepMarksAgain(): number;
   /** While building: the share of the lines of sight to where this step's pieces go that are clear, counting a faded part as clear (0 to 1; 1 outside build mode). */
@@ -1655,9 +1667,56 @@ export function createEngine(canvas: HTMLCanvasElement, options: EngineOptions =
   };
   const removeRingListener = stage.onFrame(emitRings);
   const removeBehindListener = stage.onSettle(() => lookBehindMarks());
-  /** `rings`: the parts of each piece that gets a ring (see markedRings). */
-  const setMarked = (indices: number[], rings: number[][]) => {
+  /**
+   * Which marked parts carry a line of their own: those of a marked piece that reads as one block
+   * with another marked piece (oneBlock.ts), as they sit in the assembled model (the blow-up moves
+   * them, and the line goes with them, but the answer stays). Every piece counts, not only the ones
+   * that get a ring. A cable is marked by its own shape and gets none. Null when none does.
+   */
+  const markedLinesOf = (seen: ReadonlySet<number>, pieces: readonly (readonly string[])[] | undefined): Uint8Array | null => {
+    if (!guide || seen.size < 2) return null;
+    const open = guide;
+    const groups: number[][] = [];
+    const grouped = new Set<number>();
+    for (const piece of pieces ?? []) {
+      const group: number[] = [];
+      for (const id of piece) {
+        const index = open.indexOfId.get(id);
+        if (index !== undefined && seen.has(index) && !grouped.has(index)) {
+          group.push(index);
+          grouped.add(index);
+        }
+      }
+      if (group.length > 0) groups.push(group);
+    }
+    for (const index of seen) if (!grouped.has(index)) groups.push([index]);
+    if (groups.length < 2) return null;
+    const boxes = groups.map((group): BoxTuple | null => {
+      if (group.every((index) => open.parts.parts[index]?.class === 'cable')) return null;
+      const low: [number, number, number] = [Infinity, Infinity, Infinity];
+      const high: [number, number, number] = [-Infinity, -Infinity, -Infinity];
+      for (const index of group) {
+        for (let k = 0; k < 3; k++) {
+          low[k] = Math.min(low[k] ?? 0, open.assembledBoxes[index * 6 + k] ?? 0);
+          high[k] = Math.max(high[k] ?? 0, open.assembledBoxes[index * 6 + 3 + k] ?? 0);
+        }
+      }
+      return [low, high];
+    });
+    const flags = readAsOne(boxes);
+    if (!flags.some(Boolean)) return null;
+    const lines = new Uint8Array(open.parts.parts.length);
+    groups.forEach((group, at) => {
+      if (flags[at]) for (const index of group) lines[index] = 1;
+    });
+    return lines;
+  };
+  /** `rings`: the parts of each piece that gets a ring (see markedRings). `lines`: per part, 1 for a marked piece that carries its own line (see markedLinesOf); null for none. */
+  const setMarked = (indices: number[], rings: number[][], lines: Uint8Array | null = null) => {
     if (!guide) return;
+    const state = guide.styler.state;
+    const sameLines = (state.markedLines ?? null) === lines || (!!lines && !!state.markedLines && lines.length === state.markedLines.length && lines.every((flag, at) => flag === state.markedLines?.[at]));
+    state.markedLines = lines;
     const sameRings = rings.length === markedRings.length && rings.every((group, at) => group.length === markedRings[at]?.length && group.every((index, n) => index === markedRings[at]?.[n]));
     if (!sameRings) {
       // (The same parts with other rings: only where the rings go changes, on the next frame.)
@@ -1676,9 +1735,15 @@ export function createEngine(canvas: HTMLCanvasElement, options: EngineOptions =
     const look = () => {
       if (!sameRings && rings.length > 0) lookBehindMarks(true);
     };
-    if (indices.length === markedParts.length && indices.every((index, at) => index === markedParts[at])) return look();
+    if (indices.length === markedParts.length && indices.every((index, at) => index === markedParts[at])) {
+      // The same parts, told apart as other pieces: only who carries a line of its own may change.
+      if (!sameLines) {
+        guide.styler.apply();
+        stage.invalidate();
+      }
+      return look();
+    }
     markedParts = indices;
-    const state = guide.styler.state;
     if (indices.length === 0) {
       state.marked = null;
       state.markedAny = false;
@@ -3702,6 +3767,35 @@ export function createEngine(canvas: HTMLCanvasElement, options: EngineOptions =
 
     stepOutlinesDrawn: () => (guide && building ? guide.seatMarks.outlinesDrawn() : []),
 
+    ownLines: () => (guide ? guide.store.ownLines().map((index) => guide?.parts.parts[index]?.id ?? '').filter((id) => id !== '') : []),
+
+    pixelsAt(points) {
+      const canvas = stage.canvas;
+      const { width, height } = stage.size();
+      if (!(width > 0 && height > 0) || contextGone()) return points.map(() => []);
+      stage.renderNow();
+      try {
+        const copy = document.createElement('canvas');
+        copy.width = canvas.width;
+        copy.height = canvas.height;
+        const paint = copy.getContext('2d', { willReadFrequently: true });
+        if (!paint) return points.map(() => []);
+        paint.drawImage(canvas, 0, 0);
+        const data = paint.getImageData(0, 0, copy.width, copy.height).data;
+        const across = copy.width / width;
+        const down = copy.height / height;
+        return points.map(({ x, y }) => {
+          const px = Math.floor(x * across);
+          const py = Math.floor(y * down);
+          if (!(px >= 0 && py >= 0 && px < copy.width && py < copy.height)) return [];
+          const at = (py * copy.width + px) * 4;
+          return [data[at] ?? 0, data[at + 1] ?? 0, data[at + 2] ?? 0];
+        });
+      } catch {
+        return points.map(() => []);
+      }
+    },
+
     stepMarksAgain() {
       emitMarks();
       return marksNow.length;
@@ -3908,7 +4002,7 @@ export function createEngine(canvas: HTMLCanvasElement, options: EngineOptions =
           rings.push([index]);
         }
       }
-      setMarked([...seen], rings);
+      setMarked([...seen], rings, markedLinesOf(seen, pieces));
     },
 
     takeClicks(taker) {

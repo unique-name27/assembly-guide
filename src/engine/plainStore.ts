@@ -27,11 +27,16 @@ import {
   type Object3D,
   type Raycaster,
 } from 'three';
+import type { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js';
+import { LineSegments2 } from 'three/examples/jsm/lines/LineSegments2.js';
+import type { LineSegmentsGeometry } from 'three/examples/jsm/lines/LineSegmentsGeometry.js';
 import type { PartEntry } from '../schema/parts';
 import type { LoadedGeometry } from './loader';
 import { finishFor, muteColour, type MaterialLibrary } from './materials';
 import type { EdgeStyle, FadeWindow, PartStore } from './partStore';
 import { matrixFromMat34 } from './space';
+import { solidLine, staticSegments } from './steps/lines';
+import { ownOutline } from './steps/pieceEdges';
 
 /** A fastener geometry is instanced once at least this many parts share it. */
 const INSTANCE_MIN = 8;
@@ -49,6 +54,16 @@ export const VEIL_ORDER = 1;
 export const FADED_ORDER = 2;
 /** The edge lines of a faded part come after its colour, which is nearly solid outside the window and would cover them. */
 const FADED_EDGE_ORDER = 3;
+/**
+ * A part's own line (setOwnLine) is drawn with the see-through things, before the seat marks'
+ * see-through copies (see seatMarks.ts): a piece on its way into its seat keeps its line. While the
+ * part itself is faded it comes after the part's colour instead, as the edge lines do.
+ */
+export const OWN_LINE_ORDER = 0.35;
+/** Its width in CSS pixels, at every pixel ratio (WebGL's own lines are always one device pixel). */
+export const OWN_LINE_PX = 1.5;
+/** How strong the edge lines of a piece with its own line are drawn, in a look that draws edge lines (see edgeUnderLine). */
+export const EDGE_UNDER_LINE_OPACITY = 0.4;
 /** A window this big holds the whole picture: faded parts are see-through all over. */
 const NO_WINDOW = 1e9;
 /**
@@ -255,6 +270,12 @@ export function createPlainStore({ parts, geometries, materials: firstMaterials,
   let edgeFaint: LineBasicMaterial | null = null;
   /** For the lines on a tinted part: the usual line colour would be lost on the tint. */
   let edgeOnTint: LineBasicMaterial | null = null;
+  /**
+   * For the lines on a tinted part that has its own solid line (setOwnLine): pale and faint. In the
+   * dark colour of edgeOnTint, the thirty fins of a heatsink are a dark hatch in which the dark line
+   * round the piece is lost, and two heatsinks side by side read as one hatched slab again.
+   */
+  let edgeUnderLine: LineBasicMaterial | null = null;
   /** The edge lines of each shape, worked out once per shape and crease angle. */
   const edgeShapes = new Map<BufferGeometry, EdgesGeometry>();
   let edgeCrease = -1;
@@ -265,7 +286,76 @@ export function createPlainStore({ parts, geometries, materials: firstMaterials,
     edgeSolid?.dispose();
     edgeFaint?.dispose();
     edgeOnTint?.dispose();
-    edgeSolid = edgeFaint = edgeOnTint = null;
+    edgeUnderLine?.dispose();
+    edgeSolid = edgeFaint = edgeOnTint = edgeUnderLine = null;
+  };
+  /** Which material a part's edge lines are drawn with now (null while the look draws none). */
+  const edgeInkOf = (partIndex: number): LineBasicMaterial | null => {
+    if (!edgeSolid || !edgeFaint) return null;
+    if ((tints[partIndex] ?? null) !== null && edgeOnTint) return withOwnLine.has(partIndex) && edgeUnderLine ? edgeUnderLine : edgeOnTint;
+    return (opacity[partIndex] ?? 1) < 1 ? edgeFaint : edgeSolid;
+  };
+
+  // ---- A part's own solid line (setOwnLine) ----
+  // Made when a part is given one and taken down when it loses it: only the few pieces that read
+  // as one block with a neighbour ever have one, so nothing here grows with the model.
+
+  /** The line round each shape, in the shape's own frame: worked out once per shape and kept. */
+  const ownShapes = new Map<BufferGeometry, LineSegmentsGeometry>();
+  const ownLineObjects: (LineSegments2 | undefined)[] = [];
+  /** The parts that have an own line, drawn or not. */
+  const withOwnLine = new Set<number>();
+  /** The same window through faded parts as the parts' own materials follow (see followWindow). */
+  const lineFollowsWindow = (ink: LineMaterial) => {
+    ink.uniforms.fadeWindow = fadeWindow;
+    ink.uniforms.fadeEdge = fadeEdge;
+    // Should a later three.js word that line differently, the line is simply as faded all over as its part is inside the window.
+    ink.fragmentShader = 'uniform vec4 fadeWindow;\nuniform vec2 fadeEdge;\n' + ink.fragmentShader.replace('float alpha = opacity;', 'float alpha = mix( opacity, 1.0, fadeEdge.y * smoothstep( 1.0, 1.0 + fadeEdge.x, length( ( gl_FragCoord.xy - fadeWindow.xy ) / fadeWindow.zw ) ) );');
+  };
+  const makeOwnLine = (partIndex: number): LineSegments2 | undefined => {
+    const slot = slots[partIndex];
+    if (!slot) return undefined;
+    const geometry = slot.mesh.geometry;
+    let shape = ownShapes.get(geometry);
+    if (!shape) {
+      shape = staticSegments(ownOutline(geometry));
+      ownShapes.set(geometry, shape);
+    }
+    // Tested against depth, so the far edges hide behind the piece; pulled a touch towards the
+    // camera, as the seat outline is, so it does not flicker on the faces it lies on.
+    const ink = solidLine(materials.look.step.line, OWN_LINE_PX, true);
+    ink.polygonOffset = true;
+    ink.polygonOffsetFactor = -2;
+    ink.polygonOffsetUnits = -8;
+    lineFollowsWindow(ink);
+    const line = new LineSegments2(shape, ink);
+    line.name = 'own-line';
+    line.matrixAutoUpdate = false;
+    line.raycast = () => {}; // never the answer to "what was clicked"
+    line.userData.noAO = true;
+    drawnMatrix(partIndex, line.matrix);
+    line.matrixWorldNeedsUpdate = true;
+    root.add(line);
+    return line;
+  };
+  /** Makes a part's own line show what the part shows: drawn or not, how solid, the look's colour. */
+  const styleOwnLine = (partIndex: number) => {
+    const line = ownLineObjects[partIndex];
+    if (!line) return;
+    const alpha = opacity[partIndex] ?? 1;
+    line.visible = (visible[partIndex] ?? true) && alpha > 0;
+    line.material.opacity = alpha;
+    line.material.color.set(materials.look.step.line);
+    line.renderOrder = alpha < 1 ? FADED_EDGE_ORDER : OWN_LINE_ORDER;
+  };
+  const dropOwnLine = (partIndex: number) => {
+    const line = ownLineObjects[partIndex];
+    if (line) {
+      line.removeFromParent();
+      line.material.dispose();
+    }
+    ownLineObjects[partIndex] = undefined;
+    withOwnLine.delete(partIndex);
   };
 
   /**
@@ -280,6 +370,11 @@ export function createPlainStore({ parts, geometries, materials: firstMaterials,
     if (line) {
       line.matrix.copy(scratch);
       line.matrixWorldNeedsUpdate = true;
+    }
+    const own = ownLineObjects[partIndex];
+    if (own) {
+      own.matrix.copy(scratch);
+      own.matrixWorldNeedsUpdate = true;
     }
     if (slot.veil) {
       slot.veil.matrix.copy(scratch);
@@ -339,9 +434,11 @@ export function createPlainStore({ parts, geometries, materials: firstMaterials,
     const tint = tints[partIndex] ?? null;
     const alpha = opacity[partIndex] ?? 1;
     const faded = alpha < 1;
+    styleOwnLine(partIndex);
     const line = edgeLines[partIndex];
-    if (line && edgeSolid && edgeFaint) {
-      line.material = tint !== null && edgeOnTint ? edgeOnTint : faded ? edgeFaint : edgeSolid;
+    const ink = edgeInkOf(partIndex);
+    if (line && ink) {
+      line.material = ink;
       line.renderOrder = faded ? FADED_EDGE_ORDER : 0;
     }
     if (faded && !slot.veil) {
@@ -527,6 +624,7 @@ export function createPlainStore({ parts, geometries, materials: firstMaterials,
       edgeSolid = solid;
       edgeFaint = faint;
       edgeOnTint = onTint;
+      edgeUnderLine = new LineBasicMaterial({ color: style.colour, transparent: true, opacity: EDGE_UNDER_LINE_OPACITY, depthWrite: false });
       slots.forEach((slot, partIndex) => {
         const geometry = slot.mesh.geometry;
         let shape = edgeShapes.get(geometry);
@@ -535,7 +633,7 @@ export function createPlainStore({ parts, geometries, materials: firstMaterials,
           edgeShapes.set(geometry, shape);
         }
         const isFaded = (opacity[partIndex] ?? 1) < 1;
-        const line = new LineSegments(shape, (tints[partIndex] ?? null) !== null ? onTint : isFaded ? faint : solid);
+        const line = new LineSegments(shape, edgeInkOf(partIndex) ?? solid);
         line.renderOrder = isFaded ? FADED_EDGE_ORDER : 0;
         line.name = 'edges';
         line.matrixAutoUpdate = false;
@@ -555,6 +653,7 @@ export function createPlainStore({ parts, geometries, materials: firstMaterials,
       visible[partIndex] = show;
       const line = edgeLines[partIndex];
       if (line) line.visible = show;
+      styleOwnLine(partIndex);
       if (slot.veil) {
         slot.veil.visible = show;
         layerFor(slot.veil, partIndex);
@@ -580,6 +679,28 @@ export function createPlainStore({ parts, geometries, materials: firstMaterials,
       tints[partIndex] = colour;
       restyle(partIndex);
       onRecolour(); // a tint changes no outline, so the shadow stays as it is
+    },
+
+    setOwnLine(partIndex, on) {
+      if (!slots[partIndex] || withOwnLine.has(partIndex) === on) return;
+      if (on) {
+        const line = makeOwnLine(partIndex);
+        if (!line) return;
+        ownLineObjects[partIndex] = line;
+        withOwnLine.add(partIndex);
+        styleOwnLine(partIndex);
+      } else dropOwnLine(partIndex);
+      // Its edge lines, where the look draws them, step back behind the line, or come forward again.
+      const edges = edgeLines[partIndex];
+      const ink = edgeInkOf(partIndex);
+      if (edges && ink) edges.material = ink;
+      onRecolour(); // a line casts no shadow
+    },
+
+    ownLines() {
+      const out: number[] = [];
+      for (const partIndex of withOwnLine) if (ownLineObjects[partIndex]?.visible) out.push(partIndex);
+      return out.sort((a, b) => a - b);
     },
 
     setOpacity(partIndex, value) {
@@ -704,6 +825,9 @@ export function createPlainStore({ parts, geometries, materials: firstMaterials,
 
     dispose() {
       for (const slot of slots) slot?.own?.dispose();
+      for (const partIndex of [...withOwnLine]) dropOwnLine(partIndex);
+      for (const shape of ownShapes.values()) shape.dispose();
+      ownShapes.clear();
       clearEdges();
       for (const shape of edgeShapes.values()) shape.dispose();
       edgeShapes.clear();

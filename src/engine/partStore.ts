@@ -49,6 +49,15 @@ export interface PartStore {
   /** Tints a part, or clears the tint with null. */
   setTint(partIndex: number, colour: ColorRepresentation | null): void;
   /**
+   * Gives a part a thin solid line of its own (or takes it away): along its own edges when they
+   * are few, else along the twelve edges of its box in its own frame, in the look's `step.line`
+   * colour. It goes wherever the part goes, is drawn only while the part is, and is as strong as
+   * the part. For a piece in the step's colour that would read as one block with its neighbour.
+   */
+  setOwnLine(partIndex: number, on: boolean): void;
+  /** The parts whose own line is drawn right now (not hidden, not wholly faded), in index order. */
+  ownLines(): number[];
+  /**
    * Draws every part with the materials of another look or quality tier. Tints, fades, positions
    * and what is hidden stay as they are; the colour a tint mixes with follows the new look.
    */

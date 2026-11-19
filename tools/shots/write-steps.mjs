@@ -29,6 +29,8 @@
 //   write-stills-torque
 //                  the stills of the torque questions, for the design check: those of the fourth round (the end of
 //                  tools/shots/write-fourth.mjs), then those of the fifth (the end of tools/shots/write-fifth.mjs)
+//   own-lines      two pieces side by side in the step's colour read as two (their own lines, their own seat frames), in
+//                  the player, on the print page and here, and no two marks lie on one another (tools/shots/own-lines.mjs)
 //   write-wide     a still of every state, each with the texts the screens must show
 //   write-draft    two decisions, a reload (the same card, both decisions), the draft in the list,
 //                  saved as a file, deleted, opened again from the file; a draft changed by another
@@ -52,6 +54,7 @@ import { sixthRuns } from './write-sixth.mjs';
 import { fixRuns } from './write-fixes.mjs';
 import { fourthRuns } from './write-fourth.mjs';
 import { moreRuns } from './write-more.mjs';
+import { ownLineRuns } from './own-lines.mjs';
 import { secondRuns } from './write-second.mjs';
 import { thirdRuns } from './write-third.mjs';
 
@@ -1645,5 +1648,7 @@ export function writeRuns({ js, verdict, walkKit, walkUi, projectDir, outDir, bi
   const torqueRun = torqueStills.length + fifthStills.length > 0 ? [...torqueStills, ...fifthStills, { name: 'verdict', eval: js(verdict) }] : noFixtures;
   // What the fifth check found on the screens: two runs, and the stills of the round (write-sixth.mjs).
   const sixth = fixable && existsSync(join(fixtures, 'sources', 'procedure-clean.txt')) && existsSync(join(fixtures, 'expected', 'procedure-clean.decisions.json')) ? sixthRuns({ js, jw, verdict, fresh, ready, file, fixtures }) : { 'write-sixth': noFixtures, 'write-sixth-small': noFixtures, 'write-sixth-stills': noFixtures };
-  return { 'write-keys': keysRun, 'write-wide': wideRun, 'write-draft': draftRun, 'write-preview': previewRun, 'write-fixes': fixes['write-fixes'], ...second, ...third, ...fourthNamed, ...fifthNamed, ...sixth, 'write-stills-torque': torqueRun, ...more };
+  // Two pieces side by side read as two, in the player, on the print page and here; and no two marks lie on one another (own-lines.mjs).
+  const ownLines = existsSync(join(fixtures, 'steps-messy.xlsx')) ? ownLineRuns({ js, jw, verdict, fresh, ready, file }) : { 'own-lines': noFixtures };
+  return { 'write-keys': keysRun, 'write-wide': wideRun, 'write-draft': draftRun, 'write-preview': previewRun, 'write-fixes': fixes['write-fixes'], ...second, ...third, ...fourthNamed, ...fifthNamed, ...sixth, 'write-stills-torque': torqueRun, ...more, ...ownLines };
 }

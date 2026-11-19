@@ -198,6 +198,13 @@ export interface Look {
     outline: { colour: string; casing: string; dash: number; gap: number; rest: number };
     /** The dashed line from the waiting piece to its seat. */
     trail: string;
+    /**
+     * The thin SOLID line a piece gets of its own when it would otherwise read as one block with
+     * a neighbour in the same colour (two heatsinks side by side). Solid, because dashes mean
+     * "where it goes"; this line is the piece itself. It must stand out against `colour`, the fill
+     * of the piece, above all: where two pieces meet, it is the line between them.
+     */
+    line: string;
     /** The line that draws a cable's route; `faint` is the strength of the whole route shown before it draws (0 to 1). */
     route: { colour: string; faint: number };
     /** Surface of a cable drawn from its route alone, once its step is over. */
@@ -303,6 +310,8 @@ export function contrastPairs(look: Look): { what: string; a: string; b: string;
     { what: 'the dashed outline at a seat, or its second tone, against the far background', a: clearerOn(look.background.top, look.step.outline.colour, look.step.outline.casing), b: look.background.top, least: 3 },
     { what: "the dashed outline at a seat, or its second tone, against a piece in the step's colour", a: clearerOn(look.step.colour, look.step.outline.colour, look.step.outline.casing), b: look.step.colour, least: 3 },
     { what: 'the two tones of the dashed outline against each other', a: look.step.outline.colour, b: look.step.outline.casing, least: 3 },
+    // The line between two pieces in the step's colour lies on that colour on both sides.
+    { what: "a piece's own solid line against a piece in the step's colour", a: look.step.line, b: look.step.colour, least: 3 },
     ...Object.entries(look.classes).map(([name, finish]) => ({ what: `the dashed outline at a seat, or its second tone, against the fill of a part of class "${name}"`, a: clearerOn(finish.colour, look.step.outline.colour, look.step.outline.casing), b: finish.colour, least: 3 })),
     { what: 'the line from a waiting piece to its seat, or its second tone, against the floor', a: clearerOn(floor, look.step.trail, look.step.outline.casing), b: floor, least: 3 },
     { what: 'the line from a waiting piece to its seat, or its second tone, against the far background', a: clearerOn(look.background.top, look.step.trail, look.step.outline.casing), b: look.background.top, least: 3 },

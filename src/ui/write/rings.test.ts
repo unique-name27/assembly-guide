@@ -2,9 +2,30 @@
 // big to ring, and pins on pieces that stand so close together that their rings would cover each other.
 import { describe, expect, it } from 'vitest';
 import { PIN_RADIUS, RING_GAP, RING_MAX_RADIUS, RING_MIN_RADIUS } from '../marker';
-import { GROUP_PIN_RADIUS, MARK_GROUP_PX, MARK_RING_MOST, plateSpots, RING_CLEAR, RING_SMALLEST, ringOf, ringsOf, SHOWN_CLEAR, SHOWN_PIN_RADIUS, SHOWN_RING_LEAST, SHOWN_RING_SMALLEST, type RingSpot } from './rings';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { GROUP_PIN_RADIUS, MARK_CLEAR, MARK_GROUP_PX, MARK_LINE_PX, MARK_RING_MOST, PIN_REACH, plateSpots, RING_CLEAR, RING_SMALLEST, ringOf, ringsOf, SHOWN_CLEAR, SHOWN_LINE_PX, SHOWN_PIN_RADIUS, SHOWN_RING_LEAST, SHOWN_RING_SMALLEST, type RingShape, type RingSpot } from './rings';
 
 const at = (x: number, y: number, radius: number, visible = true, behind = false, onSpot = false): RingSpot => ({ x, y, radius, visible, behind, onSpot });
+
+/**
+ * The pairs of marks drawn (by their places in the list) whose LINES come nearer than MARK_CLEAR to
+ * each other, as the page draws them: half of each line lies outside its circle, and the line of the
+ * mark on show (`shown`) is the wider one.
+ */
+const clearOf = (spots: readonly RingSpot[], drawn: readonly RingShape[], shown = -1): string[] => {
+  const out: string[] = [];
+  const marks = drawn.map((shape, index) => ({ shape, index, spot: spots[index] })).filter(({ shape, spot }) => !!spot && spot.visible && !shape.hidden);
+  const rim = (mark: { shape: RingShape; index: number }) => mark.shape.radius + (mark.index === shown ? SHOWN_LINE_PX : MARK_LINE_PX) / 2;
+  for (const one of marks) {
+    for (const other of marks) {
+      if (other.index <= one.index || !one.spot || !other.spot) continue;
+      const apart = Math.hypot((other.shape.x ?? other.spot.x) - (one.shape.x ?? one.spot.x), (other.shape.y ?? other.spot.y) - (one.shape.y ?? one.spot.y));
+      if (apart < rim(one) + rim(other) + MARK_CLEAR - 1e-6) out.push(`${one.index}+${other.index}: ${apart.toFixed(2)} px apart, radii ${one.shape.radius} and ${other.shape.radius}`);
+    }
+  }
+  return out;
+};
 
 describe('the ring of one piece', () => {
   it('goes round the piece with a little room, and never gets smaller than can be seen', () => {
@@ -78,9 +99,11 @@ describe('the rings of several pieces', () => {
       { kind: 'ring', radius: RING_SMALLEST },
       { kind: 'ring', radius: RING_SMALLEST },
     ]);
+    // (16 px apart two pins of 9 px would lie on one another: each is moved 3 px out, along the line through them, so that
+    // their lines, 1 px outside each circle, keep MARK_CLEAR.)
     expect(ringsOf([at(100, 100, 30, true, true), at(116, 100, 30, true, true)])).toEqual([
-      { kind: 'pin', radius: PIN_RADIUS },
-      { kind: 'pin', radius: PIN_RADIUS },
+      { kind: 'pin', radius: PIN_RADIUS, x: expect.closeTo(97, 1), y: 100 },
+      { kind: 'pin', radius: PIN_RADIUS, x: expect.closeTo(119, 1), y: 100 },
     ]);
   });
 
@@ -95,9 +118,19 @@ describe('the rings of several pieces', () => {
       expect((drawn[0]?.radius ?? 0) + (drawn[1]?.radius ?? 0), `gap ${gap}`).toBeLessThanOrEqual(gap - RING_CLEAR);
       expect((drawn[0]?.radius ?? 0) + (drawn[2]?.radius ?? 0), `gap ${gap}`).toBeLessThanOrEqual(gap - RING_CLEAR);
     }
-    // Closer than two rings of RING_SMALLEST with their clearance: pins, as before (a row of pins can be counted, a knot cannot).
-    for (const gap of [13, 16, 19]) expect(ringsOf([at(600, 200, 3), at(600 + gap, 200, 3), at(600, 200 + gap, 3)]).map((shape) => shape.kind), `gap ${gap}`).toEqual(['pin', 'pin', 'pin']);
-    expect(ringsOf([at(600, 200, 3), at(629, 200, 3)])).toEqual([ringOf({ radius: 3 }), ringOf({ radius: 3 })]);
+    // Closer than two rings of RING_SMALLEST with their clearance: pins, as before (a row of pins can be counted, a knot cannot);
+    // pins of screws that would lie on one another cannot be moved off such small pieces, and are one mark with their count.
+    for (const gap of [13, 16, 19]) {
+      const drawn = ringsOf([at(600, 200, 3), at(600 + gap, 200, 3), at(600, 200 + gap, 3)]);
+      expect(drawn.map((shape) => shape.kind), `gap ${gap}`).toEqual(['pin', 'pin', 'pin']);
+      expect(drawn.filter((shape) => !shape.hidden).reduce((sum, shape) => sum + (shape.count ?? 1), 0), `gap ${gap}`).toBe(3);
+    }
+    expect(ringsOf([at(600, 200, 3), at(613, 200, 3), at(600, 213, 3)])[0]).toEqual({ kind: 'pin', radius: GROUP_PIN_RADIUS, count: 3, x: 1813 / 3, y: 613 / 3 });
+    // (Two whole rings of 14 px need 32 px between their middles: 28 for the two, half of each 2 px line, and MARK_CLEAR between
+    // the lines. At 31 px they shrink a little.)
+    expect(RING_CLEAR).toBe(MARK_CLEAR + MARK_LINE_PX);
+    expect(ringsOf([at(600, 200, 3), at(632, 200, 3)])).toEqual([ringOf({ radius: 3 }), ringOf({ radius: 3 })]);
+    expect(ringsOf([at(600, 200, 3), at(631, 200, 3)])).toEqual([{ kind: 'ring', radius: 13 }, { kind: 'ring', radius: 13 }]);
     // A ring never shrinks so far that it no longer holds its piece: a piece of 12 px with a neighbour 24 px away gets a pin.
     expect(ringsOf([at(600, 200, 12), at(624, 200, 12)]).map((shape) => shape.kind)).toEqual(['pin', 'pin']);
     // A dashed ring that would cross a solid one: both give way; no ring is left that crosses another mark.
@@ -112,37 +145,47 @@ describe('the rings of several pieces', () => {
   });
 
   it('the ring of the piece on show holds no neighbour: it shrinks to the room it has, and with no room it is a bigger pin', () => {
-    // Modules 30 px apart: pins of 9 px beside it leave 30 - 9 - 2 = 19 px.
-    const row = Array.from({ length: 4 }, (_, index) => at(600 + index * 30, 200, 80));
+    // Modules 33 px apart: pins of 9 px beside it leave 33 - 9 - 5 = 19 px (SHOWN_CLEAR: 2 px between the lines, and half of
+    // its own 4 px line and of the pin's 2 px line).
+    expect(SHOWN_CLEAR).toBe(MARK_CLEAR + (MARK_LINE_PX + SHOWN_LINE_PX) / 2);
+    const row = Array.from({ length: 4 }, (_, index) => at(600 + index * 33, 200, 80));
     expect(ringsOf(row, 1)[1]).toEqual({ kind: 'ring', radius: SHOWN_RING_LEAST });
-    // 24 px apart: 13 px of room, a smaller ring.
-    const closer = Array.from({ length: 4 }, (_, index) => at(600 + index * 24, 200, 80));
-    expect(ringsOf(closer, 1)[1]).toEqual({ kind: 'ring', radius: 24 - PIN_RADIUS - SHOWN_CLEAR });
-    expect(24 - PIN_RADIUS - SHOWN_CLEAR).toBeGreaterThanOrEqual(SHOWN_RING_SMALLEST);
+    // 27 px apart: 13 px of room, a smaller ring.
+    const closer = Array.from({ length: 4 }, (_, index) => at(600 + index * 27, 200, 80));
+    expect(ringsOf(closer, 1)[1]).toEqual({ kind: 'ring', radius: 27 - PIN_RADIUS - SHOWN_CLEAR });
+    expect(27 - PIN_RADIUS - SHOWN_CLEAR).toBeGreaterThanOrEqual(SHOWN_RING_SMALLEST);
+    expect(clearOf(closer, ringsOf(closer, 1), 1)).toEqual([]);
     // 15 px apart, as the eight GPU modules stand seen from the side: no room for a ring that holds no neighbour.
     const tight = Array.from({ length: 4 }, (_, index) => at(600 + index * 15, 200, 80));
     const drawn = ringsOf(tight, 1);
-    expect(drawn[1]).toEqual({ kind: 'pin', radius: SHOWN_PIN_RADIUS });
-    expect(drawn[0]).toEqual({ kind: 'pin', radius: PIN_RADIUS });
-    // Whatever the spacing, no other mark has its middle inside the mark of the piece on show.
+    expect(drawn[1]).toMatchObject({ kind: 'pin', radius: SHOWN_PIN_RADIUS });
+    expect(drawn[0]).toMatchObject({ kind: 'pin', radius: PIN_RADIUS });
+    // (The pins are moved apart along the row, and keep their order.)
+    expect(clearOf(tight, drawn, 1)).toEqual([]);
+    expect(drawn.map((shape, index) => shape.x ?? tight[index]?.x ?? 0)).toEqual([...drawn.map((shape, index) => shape.x ?? tight[index]?.x ?? 0)].sort((a, b) => a - b));
+    // Whatever the spacing, no other mark has its middle inside the mark of the piece on show, and no two marks touch.
     for (const gap of [13, 15, 18, 22, 26, 30, 40]) {
       const spots = Array.from({ length: 5 }, (_, index) => at(600 + index * gap, 200, 80));
       const shapes = ringsOf(spots, 2);
       const mine = shapes[2];
       if (!mine) throw new Error('no shape');
+      const mineAt = mine.x ?? spots[2]?.x ?? 0;
       spots.forEach((spot, index) => {
-        if (index !== 2 && !shapes[index]?.hidden) expect(Math.hypot((shapes[index]?.x ?? spot.x) - 660 - (gap - 30) * 2, 0), `gap ${gap}`).toBeGreaterThanOrEqual(mine.radius);
+        if (index !== 2 && !shapes[index]?.hidden) expect(Math.abs((shapes[index]?.x ?? spot.x) - mineAt), `gap ${gap}`).toBeGreaterThanOrEqual(mine.radius);
       });
+      expect(clearOf(spots, shapes, 2), `gap ${gap}`).toEqual([]);
     }
   });
 
   it('a ring beside the piece on show does not cross its mark either: it becomes a pin, and the piece on show takes the room', () => {
-    // Two heatsinks 29 px apart, each of which would get a ring of 43 px.
-    const drawn = ringsOf([at(500, 200, 37), at(529, 200, 37)], 0);
+    // Two heatsinks 32 px apart, each of which would get a ring of 43 px.
+    const drawn = ringsOf([at(500, 200, 37), at(532, 200, 37)], 0);
     expect(drawn).toEqual([
       { kind: 'ring', radius: SHOWN_RING_LEAST },
       { kind: 'pin', radius: PIN_RADIUS },
     ]);
+    // 29 px apart: the ring of the piece on show takes the room it has, its line 2 px clear of the pin's.
+    expect(ringsOf([at(500, 200, 37), at(529, 200, 37)], 0)[0]).toEqual({ kind: 'ring', radius: 29 - PIN_RADIUS - SHOWN_CLEAR });
     // Far apart, both keep their rings.
     expect(ringsOf([at(500, 200, 37), at(700, 200, 37)], 0).map((shape) => shape.kind)).toEqual(['ring', 'ring']);
   });
@@ -170,9 +213,11 @@ describe('the rings of several pieces', () => {
     const drawn = ringsOf(heap);
     expect(drawn.map((shape) => shape.count ?? (shape.hidden ? 0 : 1))).toEqual([2, 2, 0, 0]);
     const withShown = ringsOf([at(100, 100, 40), at(104, 100, 40), at(108, 100, 40)], 1);
-    expect(withShown[1]).toEqual({ kind: 'pin', radius: SHOWN_PIN_RADIUS });
+    expect(withShown[1]).toMatchObject({ kind: 'pin', radius: SHOWN_PIN_RADIUS });
     expect(withShown[0]?.count).toBe(2);
     expect(withShown[2]?.hidden).toBe(true);
+    // (The mark of the group and the mark of the piece on show stood on one spot: they are moved apart, each on its own pieces.)
+    expect(clearOf([at(100, 100, 40), at(104, 100, 40), at(108, 100, 40)], withShown, 1)).toEqual([]);
   });
 
   it('a piece whose middle is covered while enough of it is in sight gets a pin on the spot the engine names', () => {
@@ -222,6 +267,111 @@ describe('the rings of several pieces', () => {
     expect(edge[0]?.y).toBeGreaterThanOrEqual(0);
     expect((edge[0]?.x ?? 0) + plate.width).toBeLessThanOrEqual(400);
     expect(plateSpots([null], [{ mark: 0, ...plate }])).toEqual([{ x: 0, y: 0 }]);
+  });
+
+  it('two pins further apart than MARK_GROUP_PX but nearer than their two radii (the two heatsinks on a small phone) are moved apart, just far enough, and keep their order', () => {
+    // As the two heatsinks stand at 320 x 568 seen from the side: big pieces, their middles 15 px apart.
+    const pair = [at(150, 260, 60), at(162, 251, 60)];
+    const drawn = ringsOf(pair);
+    expect(drawn.map((shape) => shape.kind)).toEqual(['pin', 'pin']);
+    expect(drawn.some((shape) => shape.hidden || shape.count !== undefined)).toBe(false);
+    expect(clearOf(pair, drawn)).toEqual([]);
+    const [a, b] = drawn;
+    if (!a || !b) throw new Error('no shapes');
+    const apart = Math.hypot((b.x ?? 0) - (a.x ?? 0), (b.y ?? 0) - (a.y ?? 0));
+    // Just far enough: two radii, the half of each line outside its circle, and MARK_CLEAR between the lines; no more.
+    expect(apart).toBeCloseTo(2 * PIN_RADIUS + MARK_LINE_PX + MARK_CLEAR, 1);
+    // With one of them on show (its pin bigger, its line twice as wide), as "Show in the picture" leaves them: their lines too
+    // are MARK_CLEAR apart, not touching.
+    const onShow = ringsOf(pair, 0);
+    expect(onShow.map((shape) => [shape.kind, shape.radius])).toEqual([
+      ['pin', SHOWN_PIN_RADIUS],
+      ['pin', PIN_RADIUS],
+    ]);
+    expect(clearOf(pair, onShow, 0)).toEqual([]);
+    const between = Math.hypot((onShow[1]?.x ?? 0) - (onShow[0]?.x ?? 0), (onShow[1]?.y ?? 0) - (onShow[0]?.y ?? 0));
+    expect(between).toBeCloseTo(SHOWN_PIN_RADIUS + PIN_RADIUS + (SHOWN_LINE_PX + MARK_LINE_PX) / 2 + MARK_CLEAR, 1);
+    // Along the line through their middles: each moved by the same amount, the left one to the left, and each still on its piece.
+    expect(a.x ?? 0).toBeLessThan(150);
+    expect(b.x ?? 0).toBeGreaterThan(162);
+    expect(Math.hypot((a.x ?? 0) - 150, (a.y ?? 0) - 260)).toBeCloseTo(Math.hypot((b.x ?? 0) - 162, (b.y ?? 0) - 251), 5);
+    expect(((a.y ?? 0) - 260) / ((a.x ?? 0) - 150)).toBeCloseTo(-9 / 12, 5);
+    expect(Math.hypot((a.x ?? 0) - 150, (a.y ?? 0) - 260)).toBeLessThanOrEqual(PIN_REACH * 60);
+  });
+
+  it('a pin that cannot be moved far enough while it stays on its piece is one mark with its neighbour, with their count', () => {
+    // Two pieces of 10 px whose rings would cross, middles 13 px apart: pins of 9 px, which may move 3 px each, and need 7 more.
+    const drawn = ringsOf([at(300, 300, 10), at(313, 300, 10)]);
+    expect(drawn).toEqual([{ kind: 'pin', radius: GROUP_PIN_RADIUS, count: 2, x: 306.5, y: 300 }, { kind: 'pin', radius: 0, hidden: true }]);
+    // A pin on a spot the engine found in sight (the middle of its piece is covered) is not moved: beside it may be another part.
+    const onSpot = [at(300, 300, 60, true, false, true), at(314, 300, 60)];
+    const shapes = ringsOf(onSpot);
+    expect(shapes[0]).toEqual({ kind: 'pin', radius: PIN_RADIUS });
+    expect(shapes[1]).toEqual({ kind: 'pin', radius: PIN_RADIUS, x: expect.closeTo(322, 1), y: 300 });
+    expect(clearOf(onSpot, shapes)).toEqual([]);
+  });
+
+  it('a ring is never moved off its piece: one that would touch a mark shrinks, and a pin pushed towards it gives way on its own', () => {
+    // A small screw with its ring (14 px), and a big board whose middle is 24 px away: the ring would come within 1 px of the
+    // board's pin, and shrinks (keeping RING_CLEAR); the pin stays on the middle of the board.
+    const spots = [at(300, 300, 3), at(324, 300, 80)];
+    const drawn = ringsOf(spots);
+    expect(drawn).toEqual([{ kind: 'ring', radius: 24 - PIN_RADIUS - RING_CLEAR }, { kind: 'pin', radius: PIN_RADIUS }]);
+    // Two pins too close beside a ring: the pins move apart, the one beside the ring away from it; the ring stays where it is.
+    const row = [at(300, 300, 3), at(330, 300, 80), at(342, 300, 80)];
+    const shapes = ringsOf(row);
+    expect(shapes[0]).toMatchObject({ kind: 'ring' });
+    expect(shapes[0]?.x).toBeUndefined();
+    expect(clearOf(row, shapes)).toEqual([]);
+  });
+
+  it('pieces in plain sight and pieces behind other parts, and the piece on show, are never made one mark: the other mark is moved clear', () => {
+    const mixed = [at(300, 300, 10), at(310, 300, 10, true, true)];
+    const drawn = ringsOf(mixed);
+    expect(drawn.some((shape) => shape.hidden || shape.count !== undefined)).toBe(false);
+    expect(clearOf(mixed, drawn)).toEqual([]);
+    // (The one behind another part is the one moved further: it is drawn dashed, where its piece is behind something. The
+    // other stays on its piece.)
+    expect(Math.abs((drawn[0]?.x ?? 300) - 300)).toBeLessThanOrEqual(PIN_REACH * 10 + 1e-9);
+    expect(Math.abs((drawn[1]?.x ?? 310) - 310)).toBeGreaterThan(Math.abs((drawn[0]?.x ?? 300) - 300));
+    const withShown = [at(300, 300, 5), at(311, 300, 5), at(500, 300, 5)];
+    const shapes = ringsOf(withShown, 0);
+    expect(shapes.some((shape) => shape.hidden || shape.count !== undefined)).toBe(false);
+    expect(shapes[0]).toMatchObject({ kind: 'pin', radius: SHOWN_PIN_RADIUS });
+    expect(clearOf(withShown, shapes, 0)).toEqual([]);
+  });
+
+  it('whatever the marked pieces and wherever they stand, no two marks drawn lie on one another, and every piece is counted once', () => {
+    // A fixed series of made-up pictures: a few dozen pieces of every size, some behind other parts, some on a spot, one on show.
+    let seed = 7;
+    const next = (): number => {
+      seed = (seed * 16807) % 2147483647;
+      return seed / 2147483647;
+    };
+    for (let picture = 0; picture < 1000; picture++) {
+      const many = 2 + Math.floor(next() * 22);
+      const spread = 20 + next() * 300;
+      const spots = Array.from({ length: many }, () => at(400 + next() * spread, 300 + next() * spread * 0.6, 2 + next() * 90, next() > 0.05, next() < 0.2, next() < 0.1));
+      const shown = next() < 0.5 ? Math.floor(next() * many) : -1;
+      const drawn = ringsOf(spots, shown);
+      expect(clearOf(spots, drawn, shown), `picture ${picture}`).toEqual([]);
+      const seen = spots.filter((spot) => spot.visible).length;
+      expect(drawn.filter((shape, index) => spots[index]?.visible && !shape.hidden).reduce((sum, shape) => sum + (shape.count ?? 1), 0), `picture ${picture}`).toBe(seen);
+      if (shown >= 0 && spots[shown]?.visible) expect(drawn[shown]?.hidden, `picture ${picture}`).not.toBe(true);
+    }
+  });
+
+  it('the widths of the lines it keeps clear are the widths the page draws (write.css)', () => {
+    const css = readFileSync(resolve(process.cwd(), 'src', 'ui', 'write', 'write.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    const widthIn = (selector: string): number | null => {
+      const at = css.indexOf(selector + ' {');
+      if (at < 0) return null;
+      const rule = css.slice(at, css.indexOf('}', at));
+      const found = /stroke-width:\s*([\d.]+)px/.exec(rule);
+      return found ? Number(found[1]) : null;
+    };
+    expect(widthIn('.mark-rings .marker-ring')).toBe(MARK_LINE_PX);
+    expect(widthIn(".mark-rings g[data-now='true'] .marker-ring")).toBe(SHOWN_LINE_PX);
   });
 
   it('gives one shape for each spot, in order, and nothing for none', () => {

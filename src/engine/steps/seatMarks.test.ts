@@ -8,8 +8,8 @@ import { kitGuide, kitParts } from '../../guide/testkit';
 import type { Box3 } from '../../schema/parts';
 import type { LoadedGeometry } from '../loader';
 import { STUDIO } from '../looks/studio';
-import { FADED_ORDER, VEIL_ORDER } from '../plainStore';
-import { boxEdges, createSeatMarks, GHOST_DEPTH_ORDER, GHOST_ORDER, OUTLINE_ORDER, seatRows, TRAIL_ORDER } from './seatMarks';
+import { FADED_ORDER, OWN_LINE_ORDER, VEIL_ORDER } from '../plainStore';
+import { boxEdges, createSeatMarks, GHOST_DEPTH_ORDER, GHOST_ORDER, OUTLINE_ORDER, seatFrames, seatRows, TRAIL_ORDER } from './seatMarks';
 
 const box = (x: number, y: number, z: number, w: number, d: number, h: number): Box3 => [
   [x, y, z],
@@ -51,6 +51,82 @@ describe('which pieces share an outline', () => {
     // The mainboard and each of its nine screws; the lid and each of its sixteen.
     expect(rows('fit-mainboard')).toHaveLength(10);
     expect(rows('close-lid')).toHaveLength(17);
+  });
+});
+
+describe('which pieces share a dashed frame round their seats', () => {
+  const heatsinks = [
+    { item: 0, how: 'slide' as const, seat: box(125, 295, 19, 94, 110, 55) },
+    { item: 0, how: 'slide' as const, seat: box(229, 295, 19, 94, 110, 55) },
+  ];
+
+  it('gives two pieces that read as one block a frame each, though they are one row', () => {
+    expect(seatRows(heatsinks, 900)).toEqual([0, 0]);
+    expect(seatFrames(heatsinks, 900)).toEqual([0, 1]);
+  });
+
+  it('keeps one frame round a row of thin plates', () => {
+    const modules = [0, 1, 2, 3, 4, 5, 6, 7].map((k) => ({ item: 0, how: 'slide' as const, seat: box(48.8 + k * 9.5, 280, 14, 3.8, 133.3, 31.25) }));
+    expect(seatFrames(modules, 900)).toEqual([0, 0, 0, 0, 0, 0, 0, 0]);
+  });
+
+  it('numbers the frames in the order of their first piece, with a row and pieces by themselves mixed', () => {
+    const modules = [0, 1, 2].map((k) => ({ item: 1, how: 'slide' as const, seat: box(500 + k * 9.5, 280, 14, 3.8, 133.3, 31.25) }));
+    expect(seatFrames([modules[0], heatsinks[0], modules[1], heatsinks[1], modules[2]].filter((each) => each !== undefined), 900)).toEqual([0, 1, 0, 2, 0]);
+  });
+
+  it('leaves a cable out of the rule', () => {
+    const cable = { item: 2, how: 'cable' as const, seat: box(219, 295, 19, 10, 110, 55) };
+    expect(seatFrames([heatsinks[0] ?? cable, cable], 900)).toEqual([0, 1]);
+  });
+
+  it('finds the frames of the stand-in', () => {
+    const files = standin();
+    const plan = compileGuide(files.guide, files.parts);
+    const size = Math.hypot(448, 800, 176);
+    const frames = (name: string) => {
+      const step = plan.steps.find((each) => each.id === name);
+      const count = new Map<number, number>();
+      for (const frame of seatFrames(step?.movers ?? [], size)) count.set(frame, (count.get(frame) ?? 0) + 1);
+      return [...count.values()];
+    };
+    expect(frames('fit-heatsinks')).toEqual([1, 1]);
+    // Four power supplies that touch side by side: a frame each.
+    expect(frames('slide-in-power-supplies')).toEqual([1, 1, 1, 1]);
+    // Rows of things keep their one frame.
+    expect(frames('fit-memory')).toEqual([8, 8]);
+    expect(frames('gpu-modules')).toEqual([8]);
+    expect(frames('slide-in-drives')).toEqual([8]);
+    expect(frames('seat-processors')).toEqual([1, 1]);
+    expect(frames('fit-mainboard')).toHaveLength(10);
+  });
+
+  it('draws them, counts them truthfully, and keeps the dashed lines to the seats as they were', () => {
+    const files = standin();
+    const plan = compileGuide(files.guide, files.parts);
+    const size = Math.hypot(448, 800, 176);
+    const geometries = new Map<string, LoadedGeometry>(files.parts.parts.map((part) => [part.g, { geometry: new BoxGeometry(10, 10, 10), nodeMatrix: new Matrix4() }]));
+    const marks = createSeatMarks(STUDIO.step, size);
+    const look = (name: string, t: number) => {
+      const step = plan.steps.findIndex((each) => each.id === name);
+      marks.setStep(plan, step, geometries, files.parts.parts);
+      marks.update(stepPoseAt(plan, step, t, newStepPose(plan, step)));
+      return { count: marks.count(), drawn: marks.outlinesDrawn() };
+    };
+    const heatsinks = look('fit-heatsinks', 0);
+    expect(heatsinks.drawn).toHaveLength(2);
+    expect(heatsinks.drawn.every((each) => each.shown && each.testsDepth)).toBe(true);
+    expect(heatsinks.count).toEqual({ ghosts: 2, outlines: 2, trails: 2 });
+    expect(look('fit-heatsinks', 1).count).toEqual({ ghosts: 0, outlines: 2, trails: 0 });
+    // Four frames, and still a dashed line at each end of the row, not one per supply.
+    const supplies = look('slide-in-power-supplies', 0);
+    expect(supplies.drawn).toHaveLength(4);
+    expect(supplies.count).toEqual({ ghosts: 4, outlines: 4, trails: 2 });
+    const memory = look('fit-memory', 0);
+    expect(memory.drawn).toHaveLength(2);
+    expect(memory.count.outlines).toBe(16);
+    marks.dispose();
+    for (const each of geometries.values()) each.geometry.dispose();
   });
 });
 
@@ -137,7 +213,8 @@ describe('the marks at the seats', () => {
   });
 
   it('are drawn before the parts that are faded, so they show through them', () => {
-    const orders = [TRAIL_ORDER, GHOST_DEPTH_ORDER, GHOST_ORDER, OUTLINE_ORDER, VEIL_ORDER, FADED_ORDER];
+    // (A piece's own line comes before the see-through copies, so a piece keeps it on its way into its copy.)
+    const orders = [TRAIL_ORDER, OWN_LINE_ORDER, GHOST_DEPTH_ORDER, GHOST_ORDER, OUTLINE_ORDER, VEIL_ORDER, FADED_ORDER];
     expect([...orders].sort((a, b) => a - b)).toEqual(orders);
     expect(new Set(orders).size).toBe(orders.length);
     expect(TRAIL_ORDER).toBeGreaterThan(0);

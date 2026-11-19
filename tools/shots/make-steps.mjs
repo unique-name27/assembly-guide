@@ -74,7 +74,11 @@
 //                                                   the other runs of "Write the steps": every input file, the picture beside the
 //                                                   review, a phone, a big model, the network switched off, a draft where a guide
 //                                                   should be, and the stills (the header of tools/shots/write-more.mjs says what each holds)
-//   node tools/shots/run.mjs m7-touch <outDir>      a touch screen with a home bar at 390 x 844, 320 x 568, 844 x 390 and 768 x 1024: every
+//   node tools/shots/run.mjs own-lines <outDir>     960 x 540 and 320 x 568: the two heatsinks read as two pieces (their own lines,
+//                                                   two seat frames, a line between them in the picture) in three looks, the
+//                                                   memory modules as before, the print page, and "Write the steps": no two
+//                                                   marks lie on one another (tools/shots/own-lines.mjs)
+//   node tools/shots/run.mjs m7-touch <outDir>     a touch screen with a home bar at 390 x 844, 320 x 568, 844 x 390 and 768 x 1024: every
 //                                                   control of every screen (dialogs and the print page too) 44 px, in the window, clear of the home bar
 //   node tools/shots/run.mjs m7-keys <outDir>       960 x 540: the whole player and the print page by real keys alone; the keyboard always in view
 //   node tools/shots/run.mjs m7-scan <outDir>       960 x 540 and 390 x 844, three looks: the accessibility scan (tools/shots/scan.mjs)
@@ -167,6 +171,8 @@ export const RUNS = {
   'write-faults': { size: '960x540', file: 'steps-write-faults.json', faulty: true },
   'write-stills': { size: '960x540', file: 'steps-write-stills.json' },
   'write-marks': { size: '960x540', file: 'steps-write-marks.json' },
+  // Two pieces side by side read as two; marks never lie on one another (tools/shots/own-lines.mjs).
+  'own-lines': { size: '960x540', file: 'steps-own-lines.json' },
   // M7: touch layout, keys only, the accessibility scan, the print page (tools/shots/m7-steps.mjs).
   'm7-touch': { size: '390x844', file: 'steps-m7-touch.json' },
   'm7-keys': { size: '960x540', file: 'steps-m7-keys.json' },

@@ -97,6 +97,9 @@ export const BLUEPRINT: Look = {
     ghost: { colour: '#58e0a6', opacity: 0.3 },
     outline: { colour: '#d7ffec', casing: '#06172f', dash: 9, gap: 6, rest: 0.6 },
     trail: '#d7ffec',
+    // The colour of the edge lines on a tinted part (edges.onSelected), so that where the two lie
+    // on the same edge the wider one simply covers the thinner: one line, not two side by side.
+    line: '#06172f',
     route: { colour: '#58e0a6', faint: 0.8 },
     tube: fill('#0e3060'),
   },

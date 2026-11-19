@@ -71,6 +71,8 @@ export const NIGHT: Look = {
     ghost: { colour: '#4cc2ff', opacity: 0.32 },
     outline: { colour: '#eaf6ff', casing: '#05070a', dash: 9, gap: 6, rest: 0.6 },
     trail: '#eaf6ff',
+    // Near black: the pieces are a light blue, and what lies between two of them is in shade.
+    line: '#05070a',
     route: { colour: '#4cc2ff', faint: 0.8 },
     tube: { colour: '#34353b', metalness: 0, roughness: 0.85 },
   },

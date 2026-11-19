@@ -99,6 +99,27 @@ const files = standin();
 const standinPlan = compileGuide(files.guide, files.parts);
 const kitPlan = compileGuide(kitGuide(), kitParts());
 
+describe("the step stage: a piece's own line", () => {
+  it('is asked for the pieces of the step that read as one block, for the whole step, and for no other', () => {
+    const { stage, styler } = rig(standinPlan);
+    const idOf = (index: number) => files.parts.parts[index]?.id ?? '';
+    const withLine = () => [...(styler.state.stepLines ?? [])].flatMap((flag, index) => (flag === 1 ? [idOf(index)] : []));
+    const heatsinks = standinPlan.steps.findIndex((step) => step.id === 'fit-heatsinks');
+    for (const t of [0, 0.5, 1]) {
+      stage.show(heatsinks, t);
+      expect(withLine()).toEqual(['standin-4u#0/heatsink-0#0', 'standin-4u#0/heatsink-1#0']);
+    }
+    stage.seek(0.3);
+    expect(withLine()).toHaveLength(2);
+    // The memory modules stand as a row of things: none.
+    stage.show(standinPlan.steps.findIndex((step) => step.id === 'fit-memory'));
+    expect(styler.state.stepLines ?? null).toBeNull();
+    stage.show(heatsinks);
+    stage.leave();
+    expect(styler.state.stepLines ?? null).toBeNull();
+  });
+});
+
 describe('the step stage: what is on show', () => {
   it('starts in "Look around", with nothing touched', () => {
     const { stage, store, seen } = rig(kitPlan);

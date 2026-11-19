@@ -37,8 +37,12 @@ export interface PictureEngine {
   markParts?(ids: readonly string[] | null, pieces?: readonly (readonly string[])[]): void;
   marked?(): string[];
   frameParts?(ids: readonly string[], pieces?: readonly (readonly string[])[], focus?: number, faint?: boolean): void;
-  /** Tells where the marked pieces are on the picture, which of them are behind another part, and for which of those the parts in front are drawn faint; only `markSpots` is listened to. */
-  on?(type: 'markSpots', listener: (spots: readonly { id: string; behind: boolean; faint?: boolean }[]) => void): () => void;
+  /**
+   * Tells where the marked pieces are on the picture (`spot`, in CSS pixels; `pin`, where the pin of
+   * a piece whose middle is not on it stands), which of them are behind another part, and for which
+   * of those the parts in front are drawn faint; only `markSpots` is listened to.
+   */
+  on?(type: 'markSpots', listener: (spots: readonly { id: string; behind: boolean; faint?: boolean; spot?: { x: number; visible: boolean }; pin?: { x: number } }[]) => void): () => void;
   /** `keepView`: a named view the whole model is already held in stays that view (see the engine). */
   frameAll?(keepView?: boolean): void;
   takeClicks?(taker: ((id: string) => boolean) | null): void;
@@ -77,6 +81,12 @@ export interface MarkFacts {
   shown: { id: string; number: number } | null;
   /** The id of the first part of every piece, in order. */
   heads: readonly string[];
+  /**
+   * Where each piece that carries a mark and is in the picture stands across it, as the camera sees
+   * it now (CSS pixels from the left), by the id of its first part. The machine's left can be the
+   * picture's right (a picture taken from the rear): the sentence about the piece on show says so.
+   */
+  across: ReadonlyMap<string, number>;
 }
 
 export interface Picture {
@@ -115,6 +125,8 @@ export interface Picture {
   behind(): number;
   /** True while the parts in front of the marked pieces that are behind are drawn faint. */
   faint(): boolean;
+  /** Where each piece that carries a mark stands across the picture as the engine last said (see MarkFacts.across). */
+  across(): ReadonlyMap<string, number>;
   /**
    * The page says how many dashed marks it has drawn for the pieces that are behind other parts
    * (it draws pieces that stand closer together than a mark is wide as one mark with their count).
@@ -137,7 +149,11 @@ export function createPicture(engine: PictureEngine, describe: (facts: MarkFacts
   /** The parts in front of those are drawn faint. */
   let faintNow = false;
   /** What is marked now: the pieces that carry a mark (by the id of their first part), and the rest of what the sentence is made from. */
-  let now: { ringed: string[]; facts: Omit<MarkFacts, 'behind' | 'faint' | 'behindMarks'> } | null = null;
+  let now: { ringed: string[]; facts: Omit<MarkFacts, 'behind' | 'faint' | 'behindMarks' | 'across'> } | null = null;
+  /** Where the engine last said each marked piece is across the picture (see MarkFacts.across). */
+  let acrossNow: ReadonlyMap<string, number> = new Map();
+  /** The pieces in sight in the order they stand from the left of the picture: the sentence is made again only when it changes. */
+  let orderNow = '';
   /** The camera was last sent to parts, and has not been sent back to the whole model since. */
   let onParts = false;
   /** How many dashed marks the page last drew (see drawn); null until it says. */
@@ -145,7 +161,7 @@ export function createPicture(engine: PictureEngine, describe: (facts: MarkFacts
   const behindNow = (): number => (now ? now.ringed.reduce((sum, id) => sum + (behindIds.has(id) ? 1 : 0), 0) : 0);
   const say = () => {
     const held = now;
-    words.value = held ? describe({ ...held.facts, behind: behindNow(), behindMarks: dashedMarks, faint: faintNow && behindNow() > 0 }) : '';
+    words.value = held ? describe({ ...held.facts, behind: behindNow(), behindMarks: dashedMarks, faint: faintNow && behindNow() > 0, across: acrossNow }) : '';
   };
   /** The pieces handed to the engine: the first RINGS_MOST get a mark, so a piece on show that comes later takes the last of those places. */
   const ringedPieces = (pieces: readonly (readonly string[])[], at: number | undefined): readonly (readonly string[])[] => {
@@ -178,10 +194,18 @@ export function createPicture(engine: PictureEngine, describe: (facts: MarkFacts
   };
   // The engine says which of the marked pieces are behind another part (when the marks change, and
   // when the picture comes to rest from another side): the sentence then says how many.
+  // And where they stand across the picture: when the camera has come round to the other side, the
+  // piece the sentence calls "the left one" (the machine's left) is drawn on the right, and the
+  // sentence says so. It is made again only when the order from the left changes, not as the view moves.
   engine.on?.('markSpots', (spots) => {
     const next = new Set(spots.filter((each) => each.behind).map((each) => each.id));
     const faint = spots.some((each) => each.behind && each.faint === true);
-    if (faint === faintNow && next.size === behindIds.size && [...next].every((id) => behindIds.has(id))) return;
+    const across = new Map<string, number>();
+    for (const each of spots) if (each.spot?.visible) across.set(each.id, each.pin?.x ?? each.spot.x);
+    const order = [...across].sort((a, b) => a[1] - b[1]).map(([id]) => id).join('\n');
+    acrossNow = across;
+    if (order === orderNow && faint === faintNow && next.size === behindIds.size && [...next].every((id) => behindIds.has(id))) return;
+    orderNow = order;
     behindIds = next;
     faintNow = faint;
     say();
@@ -198,6 +222,7 @@ export function createPicture(engine: PictureEngine, describe: (facts: MarkFacts
     numbers,
     shown,
     behind: behindNow,
+    across: () => acrossNow,
     faint: () => faintNow && behindNow() > 0,
     drawn(behindMarks) {
       const next = Number.isFinite(behindMarks) && behindMarks >= 0 ? Math.round(behindMarks) : null;

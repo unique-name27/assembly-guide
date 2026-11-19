@@ -30,16 +30,16 @@ function recorder() {
 
 describe('wantedStyle', () => {
   it('draws every part, plain, in "Look around"', () => {
-    expect(wantedStyle(1, state(3))).toEqual({ visible: true, tint: 'none', opacity: 1 });
+    expect(wantedStyle(1, state(3))).toEqual({ visible: true, tint: 'none', opacity: 1, line: false });
     // What a step would show or tint plays no part outside build mode.
-    expect(wantedStyle(1, state(3, { shown: new Uint8Array(3), inStep: new Uint8Array([1, 1, 1]) }))).toEqual({ visible: true, tint: 'none', opacity: 1 });
+    expect(wantedStyle(1, state(3, { shown: new Uint8Array(3), inStep: new Uint8Array([1, 1, 1]) }))).toEqual({ visible: true, tint: 'none', opacity: 1, line: false });
   });
 
   it('while building, draws only what is shown and tints the step\'s own pieces', () => {
     const building = state(3, { mode: 'build', shown: new Uint8Array([1, 1, 0]), inStep: new Uint8Array([0, 1, 0]) });
-    expect(wantedStyle(0, building)).toEqual({ visible: true, tint: 'none', opacity: 1 });
-    expect(wantedStyle(1, building)).toEqual({ visible: true, tint: 'step', opacity: 1 });
-    expect(wantedStyle(2, building)).toEqual({ visible: false, tint: 'none', opacity: 1 });
+    expect(wantedStyle(0, building)).toEqual({ visible: true, tint: 'none', opacity: 1, line: false });
+    expect(wantedStyle(1, building)).toEqual({ visible: true, tint: 'step', opacity: 1, line: false });
+    expect(wantedStyle(2, building)).toEqual({ visible: false, tint: 'none', opacity: 1, line: false });
   });
 
   it('puts the selection tint over the step tint', () => {
@@ -50,7 +50,7 @@ describe('wantedStyle', () => {
 
   it('gives a selected part that is not drawn nothing at all', () => {
     const building = state(3, { mode: 'build', shown: new Uint8Array([1, 1, 0]), inStep: new Uint8Array([0, 1, 0]), selected: 2 });
-    expect(wantedStyle(2, building)).toEqual({ visible: false, tint: 'none', opacity: 1 });
+    expect(wantedStyle(2, building)).toEqual({ visible: false, tint: 'none', opacity: 1, line: false });
   });
 
   it('takes the more see-through of the fade and the pose, and does not draw a part that is wholly see-through', () => {
@@ -59,7 +59,7 @@ describe('wantedStyle', () => {
     const now = state(3, { fade, poseOpacity });
     expect(wantedStyle(0, now).opacity).toBe(0.14);
     expect(wantedStyle(1, now).opacity).toBe(0.5);
-    expect(wantedStyle(2, now)).toEqual({ visible: false, tint: 'none', opacity: 0 });
+    expect(wantedStyle(2, now)).toEqual({ visible: false, tint: 'none', opacity: 0, line: false });
   });
 });
 
@@ -143,7 +143,7 @@ describe('the styler', () => {
 describe('marked parts ("Write the steps")', () => {
   it('gives a marked part the tint of a step in "Look around", and none while building', () => {
     const marked = new Uint8Array([0, 1, 1]);
-    expect(wantedStyle(1, state(3, { marked, markedAny: true }))).toEqual({ visible: true, tint: 'step', opacity: 1 });
+    expect(wantedStyle(1, state(3, { marked, markedAny: true }))).toEqual({ visible: true, tint: 'step', opacity: 1, line: false });
     expect(wantedStyle(0, state(3, { marked, markedAny: true })).tint).toBe('none');
     // While building, only the step's own pieces are tinted: a mark left over plays no part.
     const building = state(3, { mode: 'build', shown: new Uint8Array([1, 1, 1]), inStep: new Uint8Array([1, 0, 0]), marked, markedAny: true });
@@ -173,5 +173,64 @@ describe('marked parts ("Write the steps")', () => {
     expect(wantedMute(styler.state, STUDIO)).toBe(0);
     styler.apply();
     expect(calls).toEqual(['mute 0', 'tint 1 null']);
+  });
+});
+
+describe("a piece's own line", () => {
+  /** A store that can also draw a part's own line. */
+  function lineRecorder() {
+    const { calls, store } = recorder();
+    return { calls, store: { ...store, setOwnLine: (part: number, on: boolean) => void calls.push(`line ${part} ${on}`) } };
+  }
+
+  it('is carried by a piece of the step that reads as one block, for as long as it is in the step colour', () => {
+    const stepLines = new Uint8Array([0, 1, 1, 1]);
+    const building = state(4, { mode: 'build', shown: new Uint8Array([1, 1, 1, 0]), inStep: new Uint8Array([1, 1, 1, 1]), stepLines });
+    expect(wantedStyle(0, building).line).toBe(false); // in the step, but by itself
+    expect(wantedStyle(1, building).line).toBe(true);
+    expect(wantedStyle(3, building).line).toBe(false); // not drawn: no line
+    // The selected part keeps its own treatment, and no line.
+    expect(wantedStyle(2, { ...building, selected: 2 }).line).toBe(false);
+    // Faded, or fading in: the line stays (the store draws it as strong as the part).
+    const fading = { ...building, poseOpacity: new Float32Array([1, 0.5, 1, 1]) };
+    expect(wantedStyle(1, fading)).toEqual({ visible: true, tint: 'step', opacity: 0.5, line: true });
+    // What a step said plays no part in "Look around", nor what was marked while building.
+    expect(wantedStyle(1, state(4, { stepLines, inStep: new Uint8Array([1, 1, 1, 1]) })).line).toBe(false);
+    expect(wantedStyle(1, { ...building, markedLines: stepLines, stepLines: null }).line).toBe(false);
+  });
+
+  it('is carried by a marked piece that reads as one block in "Look around"', () => {
+    const now = state(3, { marked: new Uint8Array([1, 1, 0]), markedAny: true, markedLines: new Uint8Array([1, 1, 1]) });
+    expect(wantedStyle(0, now).line).toBe(true);
+    expect(wantedStyle(2, now).line).toBe(false); // not marked, so not in the step colour
+  });
+
+  it('is written only when it changes, and goes with the step', () => {
+    const { calls, store } = lineRecorder();
+    const styler = createPartStyler(store, 3, STUDIO);
+    Object.assign(styler.state, { mode: 'build', shown: new Uint8Array([1, 1, 1]), inStep: new Uint8Array([0, 1, 1]), stepLines: new Uint8Array([0, 1, 1]) });
+    styler.apply();
+    expect(calls.filter((call) => call.startsWith('line'))).toEqual(['line 1 true', 'line 2 true']);
+    calls.length = 0;
+    styler.applyFor([1, 2]);
+    expect(calls).toEqual([]);
+    // The selection takes one of them over.
+    styler.state.selected = 1;
+    styler.apply();
+    expect(calls.filter((call) => call.startsWith('line'))).toEqual(['line 1 false']);
+    calls.length = 0;
+    Object.assign(styler.state, { mode: 'look', shown: null, inStep: null, stepLines: null, selected: null });
+    styler.apply();
+    expect(calls.filter((call) => call.startsWith('line'))).toEqual(['line 2 false']);
+  });
+
+  it('is written again after a change of look', () => {
+    const { calls, store } = lineRecorder();
+    const styler = createPartStyler(store, 2, STUDIO);
+    Object.assign(styler.state, { mode: 'build', shown: new Uint8Array([1, 1]), inStep: new Uint8Array([1, 1]), stepLines: new Uint8Array([1, 1]) });
+    styler.apply();
+    calls.length = 0;
+    styler.reapply();
+    expect(calls.filter((call) => call.startsWith('line'))).toEqual(['line 0 true', 'line 1 true']);
   });
 });

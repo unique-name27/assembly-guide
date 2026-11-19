@@ -447,11 +447,15 @@ export const words = {
    * Where one part stands among the parts of its row, counted along the way the row runs: "second
    * from the left". `of`: how many parts the row has; of two, the part is "the left one" or "the
    * right one" (the front one, the rear one; the top one, the bottom one). Left and right are the
-   * machine's own, as everywhere in this mode.
+   * machine's own, as everywhere in this mode. `seen`: for a row from the left, where the part
+   * stands from the left of the picture as the camera sees it now (null when that is not known).
+   * When the picture shows the row another way (a view from the rear: the machine's left is on the
+   * right), the words say both, so that what is said stays true to what is drawn.
    */
-  along: (rank: number, from: 'left' | 'front' | 'top', of?: number) => {
-    if (of === 2 && (rank === 1 || rank === 2)) return `the ${rank === 1 ? from : from === 'left' ? 'right' : from === 'front' ? 'rear' : 'bottom'} one`;
-    return `${ORDINALS[rank] ?? `number ${rank}`} from the ${from}`;
+  along: (rank: number, from: 'left' | 'front' | 'top', of?: number, seen: number | null = null): string => {
+    const say = (at: number): string => (of === 2 && (at === 1 || at === 2) ? `the ${at === 1 ? from : from === 'left' ? 'right' : from === 'front' ? 'rear' : 'bottom'} one` : `${ORDINALS[at] ?? `number ${at}`} from the ${from}`);
+    if (from !== 'left' || seen === null || seen === rank) return say(rank);
+    return `${say(rank)} seen from the front (${say(seen)} in the picture)`;
   },
   /** Where the part on show is: its place along the row when the row runs in one line; else the part of the machine it is in. One place, not both. */
   placeOnShow: (along: string | null, where: string | null) => along ?? where,

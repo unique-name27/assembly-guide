@@ -151,6 +151,16 @@ describe('what is marked in the picture, in words', () => {
     expect(words.along(2, 'top', 2)).toBe('the bottom one');
     expect(words.along(2, 'left', 8)).toBe('second from the left');
     expect(words.marked(2, 'Heatsink', 'Centre, at the bottom', RINGS_MOST, false, { shown: { number: 1, place: words.placeOnShow(words.along(1, 'left', 2), 'Centre, at the bottom') } })).toBe('2 parts marked: Heatsink. On show: part 1 of 2, the left one.');
+    // The picture agrees (the part is also the first from the left of the picture): the same words.
+    expect(words.along(1, 'left', 2, 1)).toBe('the left one');
+    // The picture is taken from the rear: the machine's left one is drawn on the right, and the words say both.
+    expect(words.along(1, 'left', 2, 2)).toBe('the left one seen from the front (the right one in the picture)');
+    expect(words.marked(2, 'Heatsink', 'Centre, at the bottom', RINGS_MOST, false, { shown: { number: 1, place: words.placeOnShow(words.along(1, 'left', 2, 2), 'Centre, at the bottom') } })).toBe(
+      '2 parts marked: Heatsink. On show: part 1 of 2, the left one seen from the front (the right one in the picture).',
+    );
+    expect(words.along(2, 'left', 8, 7)).toBe('second from the left seen from the front (seventh from the left in the picture)');
+    // Front and top do not turn round with the camera: those words stand as they are.
+    expect(words.along(1, 'front', 2, 2)).toBe('the front one');
     // The dashed marks are counted as they are drawn: pieces that stand close together share one mark, with their count beside it.
     expect(words.marked(16, 'Memory module', 'Rear left', RINGS_MOST, false, { behind: 8, behindMarks: 1 })).toBe('16 parts marked: Memory module. The first: rear left. 8 are behind other parts (one dashed mark, with ×8 beside it).');
     expect(words.marked(16, 'Memory module', 'Rear left', RINGS_MOST, false, { behind: 16, behindMarks: 2 })).toBe('16 parts marked: Memory module. The first: rear left. All 16 are behind other parts (2 dashed marks, with counts beside them).');

@@ -208,6 +208,24 @@ export function placeInRow(middles: readonly (readonly number[])[], index: numbe
   return { rank: way.along.filter((each) => each < mine).length + 1, from: way.from };
 }
 
+/** Two pieces nearer together than this across the picture (CSS pixels) cannot be said to stand one left of the other there. */
+export const ACROSS_APART_PX = 2;
+
+/**
+ * Where one piece stands from the left of the picture among the pieces of its row (1 for the
+ * first), as the camera sees them now: `across` gives each piece's place across the picture by the
+ * id of its first part (`heads`). Null when that cannot be told: a piece not in the picture, or two
+ * that stand nearly one behind the other as seen from the camera.
+ */
+export function placeAcross(heads: readonly string[], index: number, across: ReadonlyMap<string, number>): number | null {
+  const places = heads.map((head) => across.get(head));
+  const mine = places[index];
+  if (mine === undefined || places.some((place) => place === undefined)) return null;
+  const sorted = [...(places as number[])].sort((a, b) => a - b);
+  for (let at = 1; at < sorted.length; at++) if ((sorted[at] ?? 0) - (sorted[at - 1] ?? 0) < ACROSS_APART_PX) return null;
+  return (places as number[]).filter((place) => place < mine).length + 1;
+}
+
 export type Writer = ReturnType<typeof createWriter>;
 
 export function createWriter(deps: WriterDeps) {
@@ -235,8 +253,11 @@ export function createWriter(deps: WriterDeps) {
     const part = partById.map.get(id);
     return part ? partWhere(part, file) : null;
   };
-  /** Where the piece on show is, in words: counted along its row when the pieces stand in one ("second from the left"; of two, "the left one"), else the part of the machine it is in. `heads`: the first part of every piece of the row. */
-  const placeOnShow = (heads: readonly string[], at: number): string | null => {
+  /**
+   * Where the piece on show is, in words: counted along its row when the pieces stand in one ("second from the left"; of two, "the left one"), else the part of the machine it is in. `heads`: the first part of every piece of the row.
+   * `across`: where the pieces stand across the picture now (see MarkFacts.across). Left and right are the machine's own; when the picture shows them the other way round, the words say so.
+   */
+  const placeOnShow = (heads: readonly string[], at: number, across: ReadonlyMap<string, number>): string | null => {
     const file = model.peek()?.parts;
     const id = heads[at];
     if (!file || id === undefined) return null;
@@ -245,10 +266,11 @@ export function createWriter(deps: WriterDeps) {
     const axes = machineAxes(file);
     const middles = boxes.map((box) => (box ? [0, 1, 2].map((axis) => ((box[0][axis] ?? 0) + (box[1][axis] ?? 0)) / 2) : null));
     const rank = axes && middles.every((middle) => middle !== null) ? placeInRow(middles as number[][], at, axes) : null;
-    return words.placeOnShow(rank ? words.along(rank.rank, rank.from, heads.length) : null, whereOf(id));
+    const seen = rank?.from === 'left' ? placeAcross(heads, at, across) : null;
+    return words.placeOnShow(rank ? words.along(rank.rank, rank.from, heads.length, seen) : null, whereOf(id));
   };
-  const picture: Picture = createPicture(engine, ({ count, first, what, asked, behind, behindMarks, shownBeyond, faint, shown, heads }) =>
-    model.peek() ? words.marked(count, what, whereOf(first), RINGS_MOST, asked, { behind, behindMarks, shownBeyond, faint, shown: shown ? { number: shown.number, place: placeOnShow(heads, shown.number - 1) } : null }) : '',
+  const picture: Picture = createPicture(engine, ({ count, first, what, asked, behind, behindMarks, shownBeyond, faint, shown, heads, across }) =>
+    model.peek() ? words.marked(count, what, whereOf(first), RINGS_MOST, asked, { behind, behindMarks, shownBeyond, faint, shown: shown ? { number: shown.number, place: placeOnShow(heads, shown.number - 1, across) } : null }) : '',
   );
 
   const screen = signal<WriteScreen>('off');
@@ -1147,7 +1169,8 @@ export function createWriter(deps: WriterDeps) {
       else picture.frame(marks.ids, marks.pieces);
       const row = viewNow()?.rows.get(rowKey);
       const heads = marks.pieces.map((each) => each[0] ?? '');
-      return say(words.showing(marks.asked ? marks.what : (row?.name ?? ''), index + 1, count, marks.asked, count > 1 && !marks.asked ? placeOnShow(heads, index) : null));
+      // (Where the pieces stand across the picture is as the engine last said: the camera may still move after "Show in the picture".)
+      return say(words.showing(marks.asked ? marks.what : (row?.name ?? ''), index + 1, count, marks.asked, count > 1 && !marks.asked ? placeOnShow(heads, index, picture.across()) : null));
     },
 
     // ---- preview ----

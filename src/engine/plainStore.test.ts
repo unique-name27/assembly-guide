@@ -1,11 +1,15 @@
 // Checks the plain part store without a browser: sliding parts (single meshes and instanced
 // fasteners), fading them, and that bounds and picking follow a part that has moved.
-import { Box3, BoxGeometry, Color, InstancedMesh, Matrix4, Mesh, Raycaster, Vector2, Vector3, Vector4, type Intersection, type MeshStandardMaterial, type WebGLRenderer } from 'three';
+import { Box3, BoxGeometry, Color, CylinderGeometry, InstancedMesh, Matrix4, Mesh, Raycaster, Vector2, Vector3, Vector4, type Intersection, type MeshStandardMaterial, type WebGLRenderer } from 'three';
+import type { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js';
+import type { LineSegments2 } from 'three/examples/jsm/lines/LineSegments2.js';
+import type { LineSegmentsGeometry } from 'three/examples/jsm/lines/LineSegmentsGeometry.js';
 import { describe, expect, it } from 'vitest';
 import type { Mat34, PartEntry } from '../schema/parts';
 import type { LoadedGeometry } from './loader';
+import { NIGHT } from './looks/night';
 import { createMaterialLibrary, STUDIO } from './materials';
-import { createPlainStore, FADED_ORDER, HIDDEN_LAYER, VEIL_ORDER } from './plainStore';
+import { createPlainStore, EDGE_UNDER_LINE_OPACITY, FADED_ORDER, HIDDEN_LAYER, OWN_LINE_ORDER, OWN_LINE_PX, VEIL_ORDER } from './plainStore';
 
 const at = (x: number, y: number, z: number): Mat34 => [1, 0, 0, x, 0, 1, 0, y, 0, 0, 1, z];
 
@@ -430,6 +434,135 @@ describe('plain part store: moving a few parts, and parts that are not drawn', (
     expect(late.every((child) => child.layers.mask === ((1 << HIDDEN_LAYER) >>> 0))).toBe(true);
     store.setVisible(4, true);
     expect(pick(store, above, new Vector3(100, 200, 0))).toBe(4);
+  });
+});
+
+describe("plain part store: a part's own line", () => {
+  const ownLineOf = (store: ReturnType<typeof build>['store'], at: number) =>
+    store.object3d.children.filter((child): child is LineSegments2 => child.name === 'own-line').find((line) => {
+      // The line of part `at` sits where that part is drawn.
+      const centre = new Vector3().setFromMatrixPosition(line.matrix);
+      const box = store.boundsOf(at, new Box3());
+      return box.containsPoint(centre);
+    });
+
+  it('is made when asked for, in the look\'s colour, wide, tested against depth, and never clicked', () => {
+    const { store, calls } = build();
+    expect(store.ownLines()).toEqual([]);
+    const before = calls.recolour;
+    store.setOwnLine(1, true);
+    store.setOwnLine(1, true); // twice is once
+    expect(store.ownLines()).toEqual([1]);
+    expect(calls.recolour).toBe(before + 1);
+    expect(calls.reshape).toBe(0); // a line casts no shadow
+    const line = ownLineOf(store, 1);
+    const ink = line?.material as LineMaterial;
+    expect(ink.color.getHexString()).toBe(STUDIO.step.line.slice(1));
+    expect(ink.linewidth).toBe(OWN_LINE_PX);
+    expect(ink.dashed).toBe(false); // solid: dashes mean "where it goes"
+    expect(ink.depthTest).toBe(true);
+    expect(ink.polygonOffset && ink.polygonOffsetUnits < 0).toBe(true);
+    expect(line?.renderOrder).toBe(OWN_LINE_ORDER);
+    expect(line?.userData.noAO).toBe(true);
+    // The board is a box: its own twelve edges.
+    expect((line?.geometry as LineSegmentsGeometry).getAttribute('instanceStart').count).toBe(12);
+    // A click passes through it to the part.
+    expect(pick(store, new Vector3(100, 0, 500), new Vector3(100, 0, 0))).toBe(1);
+    store.setOwnLine(1, false);
+    expect(store.ownLines()).toEqual([]);
+    expect(store.object3d.children.some((child) => child.name === 'own-line')).toBe(false);
+  });
+
+  it('goes round the box of a shape with many edges, not along each of them', () => {
+    const parts = [part('finned', 'module', 'g0000', 0, 0, 0)];
+    const geometries = new Map<string, LoadedGeometry>([['g0000', { geometry: new CylinderGeometry(5, 5, 10, 32), nodeMatrix: new Matrix4() }]]);
+    const store = createPlainStore({ parts, geometries, materials: createMaterialLibrary(STUDIO), onRecolour: () => {}, onReshape: () => {} });
+    store.setOwnLine(0, true);
+    const line = store.object3d.children.find((child) => child.name === 'own-line') as LineSegments2;
+    expect(line.geometry.getAttribute('instanceStart').count).toBe(12);
+    store.dispose();
+  });
+
+  it('follows the part: every move, hidden or not, faded or fading in, and a change of look', () => {
+    const { store } = build();
+    store.setOwnLine(1, true);
+    const line = ownLineOf(store, 1) as LineSegments2;
+    store.setOffsetsFor([1], [0, 0, 40]);
+    expect(line.matrix.elements.slice(12, 15)).toEqual([100, 0, 40]);
+    store.setOffsets(offsetsFor(10, { 1: [0, 7, 0] }));
+    expect(line.matrix.elements.slice(12, 15)).toEqual([100, 7, 0]);
+    // Not drawn: no line.
+    store.setVisible(1, false);
+    expect(line.visible).toBe(false);
+    expect(store.ownLines()).toEqual([]);
+    store.setVisible(1, true);
+    expect(store.ownLines()).toEqual([1]);
+    // As strong as the part, and drawn after its colour while it is see-through, following the window.
+    store.setOpacity(1, 0.3);
+    const ink = line.material;
+    expect(ink.opacity).toBeCloseTo(0.3, 6);
+    expect(line.renderOrder).toBeGreaterThan(FADED_ORDER);
+    expect(ink.fragmentShader).toContain('fadeWindow');
+    expect(ink.fragmentShader).not.toContain('float alpha = opacity;');
+    store.setOpacity(1, 0);
+    expect(store.ownLines()).toEqual([]);
+    store.setOpacity(1, 1);
+    expect(line.renderOrder).toBe(OWN_LINE_ORDER);
+    expect(ink.opacity).toBe(1);
+    // Another look: its colour.
+    store.setMaterials(createMaterialLibrary(NIGHT));
+    expect(ink.color.getHexString()).toBe(NIGHT.step.line.slice(1));
+  });
+
+  it('in a look that draws edge lines, the edges of a tinted piece with its own line step back: pale and faint, so the dark line round it is not lost in them', () => {
+    const { store } = build();
+    store.setEdges({ colour: '#dbe9ff', fadedOpacity: 0.28, creaseDeg: 28, onSelected: '#06172f' });
+    const edges = store.object3d.children.filter((child) => child.name === 'edges') as Mesh[];
+    const board = edges[1];
+    store.setTint(1, STUDIO.step.colour);
+    const onTint = board?.material as MeshStandardMaterial;
+    expect(onTint.color.getHexString()).toBe('06172f');
+    store.setOwnLine(1, true);
+    const under = board?.material as MeshStandardMaterial;
+    expect(under.color.getHexString()).toBe('dbe9ff');
+    expect(under.transparent).toBe(true);
+    expect(under.opacity).toBe(EDGE_UNDER_LINE_OPACITY);
+    // Restyled (a fade, a new tint), it stays so; edge lines made again for a new look are made so.
+    store.setOpacity(1, 0.5);
+    store.setOpacity(1, 1);
+    expect(board?.material).toBe(under);
+    store.setEdges({ colour: '#dbe9ff', fadedOpacity: 0.28, creaseDeg: 28, onSelected: '#06172f' });
+    const again = (store.object3d.children.filter((child) => child.name === 'edges') as Mesh[])[1];
+    expect((again?.material as MeshStandardMaterial).opacity).toBe(EDGE_UNDER_LINE_OPACITY);
+    // Without its line, the dark lines of a tinted part are back.
+    store.setOwnLine(1, false);
+    expect((again?.material as MeshStandardMaterial).color.getHexString()).toBe('06172f');
+  });
+
+  it('works for a fastener drawn with many others in one instanced mesh', () => {
+    const { store } = build();
+    store.setOwnLine(4, true); // screw-2
+    const line = ownLineOf(store, 4) as LineSegments2;
+    expect(line.matrix.elements.slice(12, 15)).toEqual([100, 200, 0]);
+    store.setOffsetsFor([4], [0, 0, 60]);
+    expect(line.matrix.elements.slice(12, 15)).toEqual([100, 200, 60]);
+    store.setOpacity(4, 0.3); // drawn by a stand-in meanwhile
+    store.setOffsetsFor([4], [0, 0, 90]);
+    expect(line.matrix.elements.slice(12, 15)).toEqual([100, 200, 90]);
+    expect(store.ownLines()).toEqual([4]);
+  });
+
+  it('leaves nothing behind', () => {
+    const { store } = build();
+    const before = store.object3d.children.length;
+    for (const index of [0, 1, 4, 5]) store.setOwnLine(index, true);
+    expect(store.object3d.children.length).toBe(before + 4);
+    for (const index of [0, 1, 4, 5]) store.setOwnLine(index, false);
+    expect(store.object3d.children.length).toBe(before);
+    store.setOwnLine(0, true);
+    store.dispose();
+    expect(store.object3d.children).toHaveLength(0);
+    expect(store.ownLines()).toEqual([]);
   });
 });
 
