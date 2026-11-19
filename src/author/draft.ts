@@ -82,7 +82,8 @@ export type RowUse =
       kind: string;
       /** Empty while "which ones" is still open. */
       pieces: Piece[];
-      how: 'cad-name' | 'pn' | 'alias' | 'name' | 'author';
+      /** 'pn-name': the row's part number is written inside the part's CAD name. */
+      how: 'cad-name' | 'pn' | 'pn-name' | 'alias' | 'name' | 'author';
       score?: number;
       which: 'all' | 'holds' | 'author';
       /** The pieces are the tool's offer, not yet pressed. */

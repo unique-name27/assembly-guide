@@ -3,15 +3,20 @@
 
 // Order matters: the first rule that matches wins, so "fan cable" is a cable and "gpu screw" a fastener.
 // A cage is named after what it holds ("drive cage", "fan cage", "card cage") but is itself sheet
-// metal, so it is checked before the boards and modules it would otherwise be mistaken for.
+// metal, so it is checked before the boards and modules it would otherwise be mistaken for. A
+// shroud, a duct or a baffle is likewise named after the fan it guides air from ("fan shroud") but
+// is itself plastic, so it is checked before the modules. A GPU is the one exception: a "GPU
+// shroud" is the cooler cover that comes on the card, so it stays part of the module.
 const RULES = [
   ['fastener', ['screw', 'bolt', 'nut', 'washer', 'standoff', 'rivet']],
   ['cable', ['cable', 'cbl', 'harness', 'wire']],
   ['sheet', ['cage']],
   ['pcb', ['pcb', 'board', 'backplane', 'dimm', 'card', 'socket']],
+  ['module', ['gpu']],
+  ['plastic', ['shroud', 'duct', 'baffle']],
   ['module', ['gpu', 'psu', 'power[-_ ]?supply', 'fan', 'drive', 'ssd', 'nvme', 'cpu', 'heatsink']],
-  ['sheet', ['chassis', 'tub', 'lid', 'cover', 'bracket', 'cage', 'tray', 'bezel', 'rail', 'plate']],
-  ['plastic', ['shroud', 'duct', 'latch', 'handle', 'label', 'tab']],
+  ['sheet', ['chassis', 'tub', 'lid', 'cover', 'bracket', 'cage', 'tray', 'bezel', 'rail', 'plate', 'panel', 'shell', 'housing', 'enclosure']],
+  ['plastic', ['latch', 'handle', 'label', 'tab']],
 ];
 
 /**

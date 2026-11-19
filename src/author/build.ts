@@ -109,7 +109,7 @@ export function buildGuide(draft: DraftFile, parts: PartsFile, mode: 'final' | '
       const count = use?.as === 'noShape' ? use.qty : use?.as === 'parts' ? use.pieces.length : 0;
       if (row.said.qty !== undefined && row.said.qty !== count) said.qty = row.said.qty;
       const how = use?.as === 'parts' ? use.how : 'author';
-      if (how === 'pn') byNumber += 1;
+      if (how === 'pn' || how === 'pn-name') byNumber += 1;
       else if (how === 'name') byName += 1;
       else byAuthor += 1;
       const extra: Obj = {};

@@ -45,6 +45,32 @@ describe('classify by name', () => {
     expect(byName('PSU cage screw')).toBe('fastener');
   });
 
+  it('classes panels, shells, housings and enclosures as sheet metal, also with underscores between the words', () => {
+    expect(byName('cnc_milled_front_panel_al')).toBe('sheet');
+    expect(byName('cnc_milled_bottom_shell_al')).toBe('sheet');
+    expect(byName('REAR-PANEL')).toBe('sheet');
+    expect(byName('fan housing')).toBe('module');
+    expect(byName('Housing_Lower')).toBe('sheet');
+    expect(byName('enclosure base')).toBe('sheet');
+    // Buried inside another word, they do not count.
+    expect(classByName('panelling')).toBeNull();
+    expect(classByName('shellac')).toBeNull();
+  });
+
+  it('classes a shroud, a duct or a baffle as plastic, even when it is named after the fan it serves', () => {
+    expect(byName('3d_printed_fan_shroud_pc')).toBe('plastic');
+    expect(byName('fan shroud')).toBe('plastic');
+    expect(byName('FAN-DUCT')).toBe('plastic');
+    expect(byName('3d_printed_backflow_baffle_pc')).toBe('plastic');
+    expect(byName('cpu baffle')).toBe('plastic');
+    // The fan itself is still a module, and a GPU's own shroud stays part of the GPU.
+    expect(byName('cots_Vendor_FAN50 v7')).toBe('module');
+    expect(byName('GPU-SHROUD')).toBe('module');
+    // A screw or a cable named after the shroud is still a screw or a cable.
+    expect(byName('shroud screw')).toBe('fastener');
+    expect(byName('duct cable')).toBe('cable');
+  });
+
   it('classes the stand-in server names as authored', () => {
     const expected = {
       'MS-0304-ZN_SCREW-M3X4': 'fastener',

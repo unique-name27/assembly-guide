@@ -487,6 +487,36 @@ describe('namedProblem and "Worth checking"', () => {
   });
 });
 
+describe('"Worth checking": a row said to have no shape, against the names an exporter writes', () => {
+  // The two lift handles renamed as some exporters name a bought part: the vendor's number inside the name, a version at the end.
+  const handle = 'cots_Alder-Brandt_GN_425-8-88-BT v4';
+  const exported: PartsFile = { ...parts, parts: parts.parts.map((part) => (part.name === 'LIFT-HANDLE' ? { ...part, name: handle } : part)) };
+  const exportedKinds = kindsOf(exported);
+  const HEADINGS = ['Step', 'Instruction', 'Part number', 'Part name', 'Quantity', 'Name in the CAD file', 'Not in the 3D model'];
+  const draftOf = (rows: (string | number)[][]): DraftFile => {
+    const grid = gridFromRows([HEADINGS, ...rows.map((row) => row.map(String))], { sheet: 'Steps' });
+    const header = findHeader(grid);
+    if (!header) throw new Error('a heading row');
+    return newDraft(readStepSheet(grid, mapColumns(grid, header, 'steps'), { name: 'typed.xlsx', type: 'xlsx', sheet: 'Steps' }), exported, { ...SEED, name: 'typed.xlsx' });
+  };
+  const said = (draft: DraftFile) => worthChecking(draft, exported, exportedKinds).filter((each) => each.code === 'NOSHAPE_BUT_IN_MODEL').map((each) => [each.row, each.message]);
+
+  it('the number written inside the CAD name, or the CAD name without its version: the line is given', () => {
+    // (Before: neither row was given the line. The number was looked for only among the model's own numbers, and the
+    // name only as written, version and all.)
+    const draft = draftOf([
+      [1, 'Fit the handles', 'GN 425-8-88-BT', 'Handle', 2, '', 'yes'],
+      [2, 'Fit the handles again', '', 'Grip', 2, 'cots_Alder-Brandt_GN_425-8-88-BT', 'yes'],
+      [3, 'Stick on the label', 'LBL-20417', 'Warranty label', 1, '', 'yes'],
+    ]);
+    expect(draft.rows.map((row) => row.use?.as)).toEqual(['noShape', 'noShape', 'noShape']);
+    expect(said(draft)).toEqual([
+      [typed(1), `Your file says "Handle" is not in the 3D model, but the model has 2 parts called ${handle}.`],
+      [typed(2), `Your file says "Grip" is not in the 3D model, but the model has 2 parts called ${handle}.`],
+    ]);
+  });
+});
+
 describe('helpers for the screens', () => {
   it('after a hand match the page may ask, once, whether to remember the name', () => {
     const draft = sheetDraft([

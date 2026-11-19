@@ -1,7 +1,7 @@
 // The command people run: STEP file in, guide bundle out.
 //
 //   node tools/convert/convert.mjs <step file> --id <guideId>
-//        [--out <folder>] [--max-seconds N] [--up +Z] [--front -Y] [--hints <file>]
+//        [--out <folder>] [--max-seconds N] [--up +Z] [--front -Y] [--hints <file> | --hints none]
 //
 // WHERE IT WRITES. A guide this project publishes on purpose (its id is in package.json under
 // "pages" -> "guides", or its folder is already under public/guides) goes to public/guides/<id>.
@@ -38,8 +38,14 @@
 //          sockets soldered to it). Left out: only sub-assemblies used more than once are units.
 //   Ids are the ones in parts.json; convert once without hints to get them. --hints <file> names
 //   the file; without it, <step file stem>.hints.json beside the STEP file is used when it is
-//   there. The command prints which hints file it used, or that it used none. An id that matches
-//   nothing fails the checks (a typo is never ignored), and nothing is written.
+//   there; --hints none uses no hints file at all, not even that one. The command prints which
+//   hints file it used, or that it used none. An id that matches nothing fails the checks (a typo
+//   is never ignored), and nothing is written.
+//   When the report suggests sets of parts that are fitted as one piece (EXPLODE_UNITS_SUGGESTED),
+//   the command writes them as a ready hints file, .cache/convert/<hash>/suggested.hints.json, and
+//   prints the command line that converts again with it (hints.mjs suggestionLines). When the
+//   checks failed it writes no file and prints no command, only the sets' ids. A run without a
+//   suggestion removes that file, unless it is the hints file the run was given.
 // Exit codes: 0 pass or warnings, 1 failed checks (or the file could not be read),
 // 3 ran out of --max-seconds (run the same command again to continue), 2 bad arguments.
 // When the checks fail, a guide that is already in the output folder is left exactly as it was
@@ -56,9 +62,9 @@ import { createReadStream, existsSync, readFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from './cli_args.mjs';
-import { hintsLine, loadHints } from './hints.mjs';
+import { hintsLine, loadHints, suggestionLines } from './hints.mjs';
 import { chooseOut } from './out_dir.mjs';
-import { blowUpSeconds, checkOptions, notFinishedLine, outcomeLines, pack, packTimeLine, readProgress, withDefaults } from './pack.mjs';
+import { blowUpSeconds, checkOptions, directionLine, notFinishedLine, outcomeLines, pack, packTimeLine, readProgress, withDefaults } from './pack.mjs';
 import { formatReport } from './report.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -66,11 +72,12 @@ const ROOT = resolve(HERE, '..', '..');
 const PYTHON = join(ROOT, '.venv', 'Scripts', 'python.exe');
 const READER = join(HERE, 'read_ocp.py');
 const USAGE = [
-  'Usage: node tools/convert/convert.mjs <step file> --id <guideId> [--out <folder>] [--max-seconds N] [--up +Z] [--front -Y] [--hints <file>]',
+  'Usage: node tools/convert/convert.mjs <step file> --id <guideId> [--out <folder>] [--max-seconds N] [--up +Z] [--front -Y] [--hints <file> | --hints none]',
   '  --out <folder>  where the guide is written. Left out: guides-private/<guideId>, or public/guides/<guideId> for a guide this project publishes.',
   '  --hints <file>  a JSON file naming the base and the parts that move as one piece:',
   '                  { "base": ["<part or group id>", ...], "units": ["<group id>", ["<part id>", "<part id>", ...], ...] }',
   '                  Without it, <step file stem>.hints.json beside the STEP file is used when it exists.',
+  '  --hints none    use no hints file at all, not even one beside the STEP file (a file really called "none": --hints ./none).',
 ].join('\n');
 
 function sha256OfFile(path) {
@@ -135,6 +142,7 @@ async function main() {
   console.log(`  output: ${relative(ROOT, outDir) || outDir}`);
   if (outNote) console.log(`  ${outNote}`);
   console.log(`  ${hintsLine(hinted, stepFile)}`);
+  console.log(`  ${directionLine(settings, options)}`);
 
   const readerArgs = [READER, stepFile, cacheDir];
   if (maxSeconds !== undefined) readerArgs.push('--max-seconds', String(maxSeconds));
@@ -171,6 +179,7 @@ async function main() {
   console.log(`Reading time: ${readSeconds.toFixed(1)}s including starting Python (the reader's "time:" line above splits the rest)`);
   console.log(packTimeLine(result.seconds));
   for (const line of outcomeLines(result, relative(ROOT, outDir) || outDir)) console.log(line);
+  for (const line of suggestionLines({ report: result.report, parts: result.parts, cacheDir, stepFile, outDir, settings, options, hinted })) console.log(line);
   return result.report.result === 'fail' ? 1 : 0;
 }
 

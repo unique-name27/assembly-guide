@@ -26,7 +26,7 @@ function Finish({ writer }: { writer: Writer }) {
   const inSteps = new Set<number>();
   draft.steps.forEach((step) => step.rows.forEach((key) => { const row = view.rows.get(key); if (row) view.partsOf(row).forEach((part) => inSteps.add(part)); }));
   const done = draft.rows.filter((row) => row.use !== null && row.use.as !== 'out');
-  const byNumber = done.filter((row) => row.use?.as === 'parts' && row.use.how === 'pn').length;
+  const byNumber = done.filter((row) => row.use?.as === 'parts' && (row.use.how === 'pn' || row.use.how === 'pn-name')).length;
   const byName = done.filter((row) => row.use?.as === 'parts' && row.use.how === 'name').length;
   const byYou = done.length - byNumber - byName;
   const usedCallouts = new Set(draft.steps.flatMap((step) => step.before));

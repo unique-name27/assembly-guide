@@ -122,6 +122,97 @@ describe('rebind: every kind of change', () => {
     ]);
   });
 
+  describe('a CAD name that changed only in the version ending the exporter raises on every save', () => {
+    const named = (file, id, name, pn = null) => (file.parts = file.parts.map((each) => (each.id === `${R}/${id}` ? { ...each, name, pn } : each)));
+
+    it('is the same part: no step needs the author, and one line names it', () => {
+      const a = revA();
+      named(a, 'shroud#0', 'SHROUD v6');
+      const b = revB((file) => named(file, 'shroud#0', 'SHROUD v7'));
+      const guide = guideFor(a);
+      const result = rebind(guide, b, a);
+      expect(result.fits).toBe(true);
+      expect(result.model.relabelled).toEqual([]);
+      expect(result.model.versions).toEqual([`${R}/shroud#0`]);
+      expect(result.lines).toContain('  Only the version number in the name changed (1): "SHROUD v6" is now "SHROUD v7". It is the same part and needs nothing from you: box#0/shroud#0.');
+      expect(result.lines).not.toContain('  Nothing: every part has the same name, part number, shape and place.');
+      expect(stepLine(result, 'cover')).toBe('  Step 2 "Fit the cover": still fits.');
+      expect(result.lines.at(-1)).toBe('Every step still fits the new model.');
+      // Nothing is marked in the copy, so the guide check and "Write the steps" have nothing to settle.
+      const copy = rebindCopy(guide, result, b, '2026-11-18');
+      expect(copy.bindings.cover._rebind).toBeUndefined();
+      expect(copy._rebind).toBeUndefined();
+    });
+
+    it('counts repeats in that one line', () => {
+      const a = revA();
+      for (const id of ['screw-0#0', 'screw-1#0', 'screw-2#0']) named(a, id, 'SCREW v1');
+      const b = revB((file) => {
+        for (const id of ['screw-0#0', 'screw-1#0', 'screw-2#0']) named(file, id, 'SCREW v2');
+      });
+      const result = rebind(guideFor(a), b, a);
+      expect(result.fits).toBe(true);
+      expect(result.lines).toContain('  Only the version number in the name changed (3): "SCREW v1" is now "SCREW v2" (3 parts). They are the same parts and need nothing from you: box#0/screw-0#0, box#0/screw-1#0, box#0/screw-2#0.');
+    });
+
+    it('still asks the author when the part number changed as well, or the name changed in more than its ending', () => {
+      const a = revA();
+      named(a, 'shroud#0', 'SHROUD v6', 'PN-100');
+      named(a, 'lid#0', 'LID v6');
+      const b = revB((file) => {
+        named(file, 'shroud#0', 'SHROUD v7', 'PN-200');
+        named(file, 'lid#0', 'TOP LID v7');
+      });
+      const result = rebind(guideFor(a), b, a);
+      expect(result.fits).toBe(false);
+      expect(result.model.relabelled.sort()).toEqual([`${R}/lid#0`, `${R}/shroud#0`]);
+      expect(stepLine(result, 'cover')).toBe('  Step 2 "Fit the cover": NEEDS YOU. Air cover ("cover"): box#0/shroud#0 (SHROUD v6) has the same shape and place, but its part number changed from PN-100 to PN-200.');
+      expect(stepLine(result, 'lid')).toContain('its name in the CAD file changed from LID v6 to TOP LID v7');
+    });
+
+    it('is not "the same" when the part also moved or changed shape: it is not in that line, and the author is asked', () => {
+      const a = revA();
+      named(a, 'shroud#0', 'SHROUD v6');
+      named(a, 'lid#0', 'LID v6');
+      const b = revB((file) => {
+        named(file, 'shroud#0', 'SHROUD v7');
+        named(file, 'lid#0', 'LID v7');
+        file.parts = file.parts.map((each) => (each.id === `${R}/shroud#0` ? { ...each, m: at(190, 20, 5) } : each.id === `${R}/lid#0` ? { ...each, g: 'g0005' } : each));
+      });
+      const result = rebind(guideFor(a), b, a);
+      expect(result.fits).toBe(false);
+      expect(result.model.versions).toEqual([]);
+      expect(result.lines.some((line) => line.includes('Only the version number'))).toBe(false);
+      expect(result.model.moved).toEqual([`${R}/shroud#0`]);
+      expect(stepLine(result, 'cover')).toBe('  Step 2 "Fit the cover": NEEDS YOU. Air cover ("cover"): box#0/shroud#0 (SHROUD v6) moved 40.0 mm.');
+      expect(stepLine(result, 'lid')).toContain('NEEDS YOU. Lid ("lid"): box#0/lid#0 (LID v6) changed shape (same place)');
+    });
+
+    it('says so for a group too, the whole product among them, in a line like it', () => {
+      const a = revA();
+      a.groups = [{ id: R, name: 'BOX v3', inst: null, parent: null }];
+      const b = revB((file) => (file.groups = [{ id: R, name: 'BOX v4', inst: null, parent: null }]));
+      const result = rebind(guideFor(a), b, a);
+      expect(result.fits).toBe(true);
+      expect(result.model.groupVersions).toEqual([R]);
+      expect(result.lines).toContain('  Only the version number in the name of a group of parts changed (1): "BOX v3" is now "BOX v4" (box#0). That needs nothing from you.');
+      expect(result.lines).not.toContain('  Nothing: every part has the same name, part number, shape and place.');
+    });
+
+    it('is believed under a new id too, as for any part that only changed its id (a guide written before ids left the ending out)', () => {
+      const a = revA();
+      a.parts = a.parts.map((each) => (each.id === `${R}/shroud#0` ? { ...each, id: `${R}/shroud-v6#0`, name: 'SHROUD v6' } : each));
+      const guide = guideFor(a);
+      guide.bindings.cover.pieces = [`${R}/shroud-v6#0`];
+      const b = revB((file) => named(file, 'shroud#0', 'SHROUD v7'));
+      const result = rebind(guide, b, a);
+      expect(result.model.renamed).toEqual([[`${R}/shroud-v6#0`, `${R}/shroud#0`]]);
+      expect(result.model.versions).toEqual([`${R}/shroud-v6#0`]);
+      expect(result.fits).toBe(true);
+      expect(rebindCopy(guide, result, b, '2026-11-18').bindings.cover.pieces).toEqual([`${R}/shroud#0`]);
+    });
+  });
+
   it('a new id with the same shape in the same place but another name is another part: not carried over', () => {
     const a = revA();
     // A left bracket is replaced by a separately modelled right one: the same counts and box, its own name.
@@ -219,6 +310,17 @@ describe('rebind: every kind of change', () => {
     expect(result.model.added).toEqual([`${R}/label#0`]);
     expect(result.fits).toBe(true);
     expect(result.lines).toContain('  box#0/label#0 (LABEL)');
+  });
+
+  it('renamed where only a group above it changed its id: the whole ids are given, so the words say what changed', () => {
+    const a = revA();
+    a.parts = a.parts.map((each) => (each.id === `${R}/shroud#0` ? { ...each, id: `${R}/kit-a#0/shroud#0` } : each));
+    const guide = guideFor(a);
+    guide.bindings.cover.pieces = [`${R}/kit-a#0/shroud#0`];
+    const b = revB((file) => (file.parts = file.parts.map((each) => (each.id === `${R}/shroud#0` ? { ...each, id: `${R}/kit-b#0/shroud#0` } : each))));
+    const result = rebind(guide, b, a);
+    expect(result.model.renamed).toEqual([[`${R}/kit-a#0/shroud#0`, `${R}/kit-b#0/shroud#0`]]);
+    expect(stepLine(result, 'cover')).toBe('  Step 2 "Fit the cover": still fits. ("cover": box#0/kit-a#0/shroud#0 is now called box#0/kit-b#0/shroud#0 (same shape, same place).)');
   });
 
   it('renamed with the same shape in the same place: still fits, and the copy carries the new id', () => {

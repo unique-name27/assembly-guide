@@ -232,21 +232,36 @@ async function main() {
   for (const name of ['c', 'c2']) {
     const notes = [];
     const out = outOf(name);
-    if (name === 'c2') cpSync(outOf('ref'), out, { recursive: true });
-    let killedIn = null;
-    let armed = false;
-    run = await convert(step, out, [], (child, log) => {
-      if (armed || !/read_ocp: complete in/.test(log)) return;
-      armed = true;
-      // About halfway through packing; the blow-up is nearly all of it.
-      setTimeout(() => {
-        killedIn = /Wrote model\.glb/.test(log) ? 'too late' : 'packing';
-        killTree(child);
-      }, Math.max(50, packSeconds * 500));
-    });
-    const first = run;
-    if (/Wrote model\.glb/.test(first.log) || killedIn !== 'packing') notes.push('FAIL: the packing ended before the kill could happen');
-    else notes.push('killed while packing');
+    // A small model packs in half a second, and a kill aimed at the middle of that can land after
+    // it. That says nothing about stopping and carrying on, so the kill is tried again at other
+    // moments; only when none of them lands inside the packing is the case left untried.
+    const moments = [0.5, 0.35, 0.65, 0.25, 0.75, 0.15];
+    let landed = false;
+    let first = null;
+    for (const share of moments) {
+      rmSync(out, { recursive: true, force: true });
+      if (name === 'c2') cpSync(outOf('ref'), out, { recursive: true });
+      let killedIn = null;
+      let armed = false;
+      first = await convert(step, out, [], (child, log) => {
+        if (armed || !/read_ocp: complete in/.test(log)) return;
+        armed = true;
+        // The blow-up is nearly all of the packing.
+        setTimeout(() => {
+          killedIn = /Wrote model\.glb/.test(log) ? 'too late' : 'packing';
+          killTree(child);
+        }, Math.max(50, packSeconds * 1000 * share));
+      });
+      landed = !/Wrote model\.glb/.test(first.log) && killedIn === 'packing';
+      if (landed) break;
+    }
+    if (!landed) {
+      rmSync(out, { recursive: true, force: true });
+      rows.push({ name, what: name === 'c' ? 'tree killed while packing' : 'killed while packing over a guide', codes: 'not tried', glb: '-', parts: '-', report: '-', ok: true, untried: true, notes: [`not tried: the packing takes only ${packSeconds.toFixed(2)} s, too short to stop in the middle (${moments.length} tries)`] });
+      console.log(`  case ${name}: could not be tried (the packing is too short to stop in the middle)`);
+      continue;
+    }
+    notes.push('killed while packing');
     if (name === 'c') {
       const leftHere = finishedFiles(out);
       if (leftHere.length) notes.push(`FAIL: after the kill, the output folder holds ${leftHere.join(', ')}`);
@@ -276,12 +291,15 @@ async function main() {
   console.log('');
   console.log('case  what                                    exit codes      model.glb  parts.json  _report.json  result');
   for (const r of rows) {
-    console.log(`${r.name.padEnd(5)} ${r.what.padEnd(39)} ${r.codes.padEnd(15)} ${r.glb.padEnd(10)} ${r.parts.padEnd(11)} ${r.report.padEnd(13)} ${r.ok ? 'ok' : 'FAILED'}`);
+    console.log(`${r.name.padEnd(5)} ${r.what.padEnd(39)} ${r.codes.padEnd(15)} ${r.glb.padEnd(10)} ${r.parts.padEnd(11)} ${r.report.padEnd(13)} ${r.untried ? 'not tried' : r.ok ? 'ok' : 'FAILED'}`);
     for (const note of r.notes) console.log(`        ${note}`);
   }
   const failed = rows.filter((r) => !r.ok).length;
+  const untried = rows.filter((r) => r.untried).length;
   console.log('');
-  console.log(failed ? `${failed} case(s) FAILED. The log of every run is in ${join(work, 'logs')}.` : 'Every case passed: a stopped conversion carries on when the same command is run again, and gives the same files.');
+  if (failed) console.log(`${failed} case(s) FAILED. The log of every run is in ${join(work, 'logs')}.`);
+  else if (untried) console.log(`Every case that could be tried passed: a stopped conversion carries on when the same command is run again, and gives the same files. ${untried} case(s) could not be tried, because this model packs too quickly to be stopped in the middle; a larger model tries them.`);
+  else console.log('Every case passed: a stopped conversion carries on when the same command is run again, and gives the same files.');
 
   rmSync(cacheDir, { recursive: true, force: true });
   if (!parsed.options.keep && !workExisted) rmSync(work, { recursive: true, force: true });

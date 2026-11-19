@@ -22,9 +22,38 @@ export function slugify(text) {
     .replace(/^-+|-+$/g, '');
 }
 
-/** Slug for one occurrence: instance name, else product name, else the caller's unnamed fallback. */
+// The version ending some CAD exporters add to every name and raise on every save: one space, "v"
+// and digits at the very end of a product name ("Cover v10"), or just before the ":1" an instance
+// name ends with ("Cover v10:1"). It says nothing about which part this is, so the id leaves it
+// out: a re-save that only raised it keeps every id, and the hints and guides written for them.
+const PRODUCT_VERSION = /(?<=\S) v\d+$/;
+const INSTANCE_VERSION = /(?<=\S) v\d+(?=:\d+$)/;
+
+/** A product name without the exporter's version ending ("Cover v10" -> "Cover"). Names shown to people keep it. */
+export function productNameForId(name) {
+  return typeof name === 'string' ? name.replace(PRODUCT_VERSION, '') : name;
+}
+
+/** An instance name without the exporter's version ending ("Cover v10:1" -> "Cover:1"). */
+export function instanceNameForId(name) {
+  return typeof name === 'string' ? name.replace(INSTANCE_VERSION, '') : name;
+}
+
+/** True when two CAD names are the same once the exporter's version ending is left out of both, and differ with it. */
+export function onlyVersionDiffers(a, b) {
+  if (typeof a !== 'string' || typeof b !== 'string' || a === b) return false;
+  return instanceNameForId(productNameForId(a)) === instanceNameForId(productNameForId(b));
+}
+
+/**
+ * Slug for one occurrence: instance name, else product name, else the caller's unnamed fallback.
+ * A name that is nothing but its version ending once that is left out keeps the ending (so it does
+ * not fall back to another name).
+ */
 export function slugFor(node, unnamedSlug) {
-  return slugify(node.instanceName) || slugify(node.productName) || unnamedSlug(node);
+  const inst = slugify(instanceNameForId(node.instanceName)) || slugify(node.instanceName);
+  const product = slugify(productNameForId(node.productName)) || slugify(node.productName);
+  return inst || product || unnamedSlug(node);
 }
 
 /**

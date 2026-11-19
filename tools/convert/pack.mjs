@@ -80,6 +80,18 @@ export function checkOptions({ id, up, front }) {
   }
 }
 
+/**
+ * One line for the terminal: which way is up, which side is the front, and how to change the front.
+ * Which side is the front cannot be worked out from the shapes, so the person has to look.
+ * @param {{ up: string, front: string }} settings  after withDefaults
+ * @param {{ up?: string, front?: string }} given    the options as typed
+ */
+export function directionLine({ up, front }, given = {}) {
+  const sideways = FRONT_VALUES.filter((value) => value[1] !== up[1]);
+  const byDefault = (key) => (given[key] === undefined ? ' (the default)' : '');
+  return `Up is ${up}${byDefault('up')} and the front faces ${front}${byDefault('front')}. The FRONT label on the floor of the viewer goes on that side. If it is on the wrong side, convert again with --front and one of ${sideways.join(', ')}.`;
+}
+
 /** Fills in the defaults for options that were left out: up +Z, and the front that goes with the up axis. */
 export function withDefaults({ id, up, front }) {
   const resolvedUp = up ?? '+Z';

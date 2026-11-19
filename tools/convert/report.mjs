@@ -32,15 +32,34 @@ function editDistance(a, b) {
   return row[b.length];
 }
 
-/** The real id closest to a mistyped one, or null when nothing is close. */
-export function closestId(wrong, ids) {
-  let best = null;
+/** The ending of an id: its last number and its "#n" ("...-plain-v1-2#0" ends in "2#0"), or null. */
+const endingOf = (id) => /(\d+#\d+)$/.exec(id)?.[1] ?? null;
+
+/**
+ * The real ids closest to a mistyped one: none when nothing is close. When several are equally
+ * close, only those with the same ending as the mistyped id are kept (a person who copies the
+ * suggestion must not bind the wrong screw of a row); more than one left means none can be picked.
+ * @returns {string[]}
+ */
+export function closestIds(wrong, ids) {
+  let best = [];
   let least = Infinity;
   for (const id of ids) {
     const distance = editDistance(wrong, id);
-    if (distance < least) [best, least] = [id, distance];
+    if (distance < least) [best, least] = [[id], distance];
+    else if (distance === least) best.push(id);
   }
-  return best !== null && least <= Math.max(2, Math.floor(wrong.length / 4)) ? best : null;
+  if (!(least <= Math.max(2, Math.floor(wrong.length / 4)))) return [];
+  if (best.length < 2) return best;
+  const ending = endingOf(wrong);
+  const same = best.filter((id) => ending !== null && endingOf(id) === ending);
+  return same.length === 1 ? same : best;
+}
+
+/** The real id closest to a mistyped one, or null when nothing is close or several are just as close. */
+export function closestId(wrong, ids) {
+  const found = closestIds(wrong, ids);
+  return found.length === 1 ? found[0] : null;
 }
 
 const RANK = { pass: 0, warn: 1, fail: 2 };
@@ -54,6 +73,31 @@ const count = (n) => n.toLocaleString('en-US');
 const plural = (n, one, many = `${one}s`) => `${count(n)} ${n === 1 ? one : many}`;
 const megabytes = (bytes) => (bytes / (1024 * 1024)).toFixed(2);
 const TRIANGLES = 'triangles (the small flat pieces every 3D shape is built from)';
+
+/** At most this many different names are spelt out for one set; the rest are counted. */
+export const SET_NAMES_SHOWN = 4;
+
+/**
+ * A set of parts in words, for a person: the parts that are not fasteners first, then the
+ * fasteners, with parts of the same name counted once ('4 x "M4 screw"'), and only the first few
+ * names spelt out when there are many.
+ * @param {{ name: string | null, fastener: boolean }[]} members
+ */
+export function setInWords(members) {
+  const byName = new Map();
+  for (const member of [...members.filter((m) => !m.fastener), ...members.filter((m) => m.fastener)]) {
+    const key = member.name ?? '';
+    byName.set(key, (byName.get(key) ?? 0) + 1);
+  }
+  const words = [...byName].map(([name, n]) => {
+    const what = name ? `"${name}"` : n === 1 ? 'a part without a name' : 'parts without a name';
+    return n === 1 ? what : `${count(n)} x ${what}`;
+  });
+  const shown = words.slice(0, SET_NAMES_SHOWN);
+  const hidden = [...byName.values()].slice(SET_NAMES_SHOWN).reduce((sum, n) => sum + n, 0);
+  if (hidden) shown.push(plural(hidden, 'other part'));
+  return shown.length === 1 ? shown[0] : `${shown.slice(0, -1).join(', ')} and ${shown.at(-1)}`;
+}
 
 /**
  * @param {object} facts
@@ -69,7 +113,8 @@ const TRIANGLES = 'triangles (the small flat pieces every 3D shape is built from
  * @param {string[]} [facts.emptyGroupIds]  groups (sub-assemblies) with nothing inside
  * @param {number} facts.assemblyDiagonal   millimetres
  * @param {number[] | null} [facts.assemblySize]   overall x, y, z extent in millimetres
- * @param {{ id: string, name: string | null, g: string, colour: string | null, mirrored: boolean }[]} facts.parts
+ * @param {{ id: string, name: string | null, g: string, colour: string | null, mirrored: boolean, class?: string }[]} facts.parts
+ *        (class is used to count the fasteners in a suggested set of parts)
  * @param {{ g: string, shape: string, name: string | null, tris: number, uses: number, trisOriginal: number, trisWelded: number, cap: number }[]} facts.geos
  *        `shape` is the source shape key, the same for a geometry and its mirrored variant;
  *        trisOriginal is the count as tessellated, trisWelded after welding, tris as written
@@ -251,13 +296,14 @@ export function buildReport(facts) {
       const sentences = [];
       if (unknownIds.length) {
         const listed = unknownIds.map((id) => {
-          const meant = closestId(id, allIds);
-          return meant ? `"${id}" (did you mean "${meant}"?)` : `"${id}"`;
+          const meant = closestIds(id, allIds);
+          if (meant.length === 1) return `"${id}" (did you mean "${meant[0]}"?)`;
+          return meant.length > 1 ? `"${id}" (there are several close names, so none is suggested: look it up in parts.json)` : `"${id}"`;
         });
         sentences.push(`${named} ${unknownIds.length === 1 ? 'names an id that is' : `names ${count(unknownIds.length)} ids that are`} not in this model: ${listed.join(', ')}. Nothing was guessed in ${unknownIds.length === 1 ? 'its' : 'their'} place.`);
       }
       sentences.push(...problems);
-      sentences.push('Correct the hints file and convert again. The ids to use are the ones in parts.json; converting once without a hints file gives you that list.');
+      sentences.push('Correct the hints file and convert again. The ids to use are the ones in parts.json; converting once without a hints file gives you that list (add --hints none, so that a hints file beside the STEP file is not used either).');
       add('EXPLODE_HINTS', 'fail', sentences.join(' '), { file, unknownIds, problems });
     } else if (used) {
       const said = [];
@@ -280,7 +326,7 @@ export function buildReport(facts) {
     const blowUpData = { ids: fallbackIds, layers, base: facts.explode.baseId, baseParts: baseIds.length, movesAsOnePiece: facts.explode.units, pastALip: facts.explode.lipIds ?? [] };
     if (fallbackIds.length) {
       const one = fallbackIds.length === 1;
-      add('EXPLODE_FALLBACK', 'warn', `${plural(fallbackIds.length, 'part is', 'parts are')} boxed in: whichever way ${one ? 'it goes' : 'they go'}, something that never comes off is in the way, or ${one ? 'it is' : 'they are'} locked together with another part, so no straight way out was found. In the blow-up ${one ? 'it is' : 'they are'} simply lifted straight up (a screw: along its own length) and may pass through another part on the way. Look at ${one ? 'it' : 'them'} in the blow-up; if that looks wrong, the direction can be set by hand when the guide is written.`, blowUpData);
+      add('EXPLODE_FALLBACK', 'warn', `${plural(fallbackIds.length, 'part is', 'parts are')} boxed in: whichever way ${one ? 'it goes' : 'they go'}, something that never comes off is in the way, or ${one ? 'it is' : 'they are'} locked together with another part, so no straight way out was found. In the blow-up ${one ? 'it is' : 'they are'} simply lifted straight up (a screw: along its own length) and may pass through another part on the way. Look at ${one ? 'it' : 'them'} in the blow-up; if that looks wrong, the direction can be set by hand when the guide is written. If parts are put together first and fitted as one piece (fans screwed under a cover, say), list them under "units" in a hints file and convert again: then they come off together.`, blowUpData);
     } else if (layers === 0) {
       add('EXPLODE_FALLBACK', 'pass', 'There is only one part, so there is nothing to blow apart.', blowUpData);
     } else {
@@ -289,6 +335,23 @@ export function buildReport(facts) {
 
     // Which part everything is taken off. Named, so that a wrong pick is seen.
     const nameOfId = (id) => parts.find((p) => p.id === id)?.name ?? null;
+
+    // Boxed-in screws on the inside of a part that comes off: the set is probably fitted as one piece.
+    const suggested = facts.explode.suggestedUnits ?? [];
+    if (suggested.length) {
+      const fastenerIds = new Set(parts.filter((p) => p.class === 'fastener').map((p) => p.id));
+      const boxedIn = new Set(fallbackIds);
+      const screws = suggested.flat().filter((id) => fastenerIds.has(id) && boxedIn.has(id)).length;
+      const many = suggested.length > 1;
+      const sets = suggested.map((ids, n) => `${many ? `set ${n + 1}: ` : ''}${setInWords(ids.map((id) => ({ name: nameOfId(id), fastener: fastenerIds.has(id) })))}`);
+      const opening = screws === 1 ? '1 of the boxed-in parts is a screw or similar fastener that sits' : `${count(screws)} of the boxed-in parts are screws or similar fasteners that sit`;
+      add(
+        'EXPLODE_UNITS_SUGGESTED',
+        'warn',
+        `${opening} on the inside of a part that could come off, so ${screws === 1 ? 'it' : 'they'} cannot be taken out while the product is closed. That usually means ${many ? 'each set below is' : 'the set below is'} put together first and fitted as one piece. ${many ? 'The sets are' : 'The set is'} ${sets.join('; ')}. To try ${many ? 'them' : 'it'}, list ${many ? 'each set' : 'the set'} under "units" in a hints file, convert again and look at the blow-up again. When it can, the convert command writes such a file for you and prints the command that uses it.`,
+        { ids: suggested.flat(), units: suggested },
+      );
+    }
     const baseData = { ids: baseIds, source: facts.explode.baseSource ?? 'auto' };
     // A part that comes off downwards goes through where a floor would be: the base may be missing its floor.
     const downIds = facts.explode.leaving?.downIds ?? [];
@@ -355,8 +418,13 @@ export function buildReport(facts) {
     let lifted = '';
     if (coverIds.length && coverAir > facts.explode.gap + 0.5) {
       Object.assign(spreadData, { coverIds, coverAirMm: coverAir });
-      const coverName = nameOfId(coverIds[0]);
-      lifted = ` ${coverIds.length === 1 ? `The cover${coverName ? ` ("${coverName}")` : ''} is` : `${plural(coverIds.length, 'cover')} are each`} lifted about ${count(Math.round(coverAir))} mm clear of the parts under ${coverIds.length === 1 ? 'it' : 'them'}, so that those can be seen from the side.`;
+      // One cover may be a set of parts that moves as one piece: it is still one cover.
+      const coverSets = facts.explode.coverSets ?? coverIds.map((id) => ({ ids: [id], largestId: id }));
+      const [first] = coverSets;
+      const coverName = nameOfId(first.largestId);
+      const others = first.ids.length - 1;
+      const named = others === 0 ? (coverName ? ` ("${coverName}")` : '') : ` (${coverName ? `"${coverName}"` : 'a part without a name'} and the ${others === 1 ? 'one part that moves' : `${count(others)} parts that move`} with it)`;
+      lifted = ` ${coverSets.length === 1 ? `The cover${named} is` : `${plural(coverSets.length, 'cover')} are each`} lifted about ${count(Math.round(coverAir))} mm clear of the parts under ${coverSets.length === 1 ? 'it' : 'them'}, so that those can be seen from the side.`;
     }
     const rule = `${BLOWN_SIZE_LIMIT} times its own assembled size${size ? ` or ${BLOWN_WHOLE_LIMIT} times the model's longest side (${count(Math.round(longest))} mm), whichever is more` : ''}`;
     if (tooFar) {

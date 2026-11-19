@@ -77,7 +77,9 @@ export interface PartEntry {
   /**
    * Stable, readable id: slash-joined path of `<slug>#<n>` segments, e.g.
    * `standin-4u#0/gpu-tray#0/gpu-3#0`. The slug comes from the instance name, else the product
-   * name, else `unnamed-<geoHash6>`; `n` counts earlier siblings with the same slug.
+   * name, else `unnamed-<geoHash6>`; `n` counts earlier siblings with the same slug. The version
+   * ending a CAD exporter adds on every save (" v10", or " v6" before ":1") is left out of the slug,
+   * so a re-save keeps the ids; `name` and `inst` keep it.
    */
   id: string;
   /** Product (part) name exactly as it appears in the STEP file, or null when the file has none. */

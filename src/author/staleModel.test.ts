@@ -144,6 +144,31 @@ describe('recheckModel: what a revision of the CAD does to a draft', () => {
     expect(asked?.message).toBe('Nothing in the model matches "Orange tab at the front left corner". It found ORIENTATION-TAB before; that part is no longer in the model.');
   });
 
+  it('a part whose CAD name changed only in the version the exporter writes at its end (" v6" to " v7"): nothing is asked', () => {
+    const named = (list: PartEntry[], name: (part: PartEntry) => string): PartsFile => ({ ...parts, source: { ...parts.source, sha256: 'exported' }, parts: list.map((part) => (part.inst === 'orientation-tab' ? { ...part, name: name(part) } : part)) });
+    const v6 = named(parts.parts, () => 'ORIENTATION-TAB v6');
+    const before = draftFromGuide(hand, v6, SEED);
+    const v7 = { ...named(v6.parts, () => 'ORIENTATION-TAB v7'), source: { ...parts.source, sha256: 'exported-again' } };
+    // (Before, this row was opened again with no part: the note of what it found said ORIENTATION-TAB v6.)
+    const out = recheckModel(before, v7);
+    expect(out.reopened).toEqual([]);
+    const tab = out.draft.rows.find((row) => row.bindingKey === 'corner-tab');
+    expect(tab).toMatchObject({ use: { as: 'parts', pieces: (rowOf('corner-tab')?.use as { pieces: unknown }).pieces }, by: 'author' });
+    expect(tab?.again).toBeUndefined();
+    // Its note now says what the model calls it.
+    expect(tab?.use).toMatchObject({ seen: [{ cad: 'ORIENTATION-TAB v7' }] });
+    expect(openQuestions(out.draft, v7, kindsOf(v7)).some((question) => question.row === tab?.key)).toBe(false);
+    // Saved and opened on the new model, it is the same.
+    const opened = readDraftFile(JSON.parse(draftText(before)), v7);
+    if (!opened.ok) throw new Error(opened.problems.join(' '));
+    expect(draftRuns(before, v7)).toBe(true);
+    // A name that changed in any other way is still the author's to look at.
+    for (const other of ['ORIENTATION-TAB-B v7', 'ORIENTATION-TAB V7', 'ORIENTATION-TAB v6 copy', 'orientation-tab v7']) {
+      const renamed = { ...named(v6.parts, () => other), source: { ...parts.source, sha256: 'exported-again' } };
+      expect(recheckModel(before, renamed).reopened, other).toEqual([tab?.key]);
+    }
+  });
+
   it('a draft saved before rows carried a fingerprint is still opened, and compared on what it has', () => {
     const old = { ...draft, rows: draft.rows.map((row) => (row.use?.as === 'parts' ? { ...row, use: (({ where: _w, ...rest }) => rest)(row.use) } : row)) };
     const out = recheckModel(old, converted((list) => list.map((part) => (part.inst === 'orientation-tab' ? moved(part, 10) : part))));

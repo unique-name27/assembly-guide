@@ -4,6 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import { EXPLODE, boxesOverlap, cleanAxis, exitDistance, explodeAnalysis, fastenerAxis, peel, pieceBoxes, resolveHints, rigidUnits, shiftBox, spreadDistances, surfaceSamples } from './explode.mjs';
 import { IDENTITY, boxOfPositions } from './matrix.mjs';
+import { isClosed, solidSide } from './meshcheck.mjs';
 import { findingLine, passThroughs } from './pathcheck.mjs';
 import { cuboid, cylinder, merged, slab } from './testmeshes.mjs';
 
@@ -219,6 +220,165 @@ describe('a screw through a plate', () => {
     expect(side.of('cap')).toMatchObject({ axis: [0, 0, 1], layer: 1 });
     expect(side.of('screw').dist - side.of('plate').dist).toBeCloseTo(9 + EXPLODE.hoverGapShare * side.info.gap, 2);
     expect(side.of('screw').host).toBe('root#0/plate');
+  });
+});
+
+describe('a part made of two bodies, and a screw whose thread overlaps it', () => {
+  // The plate is ONE part made of two solid bodies that share a whole face, as a real exporter
+  // writes a panel drawn as two bodies: on the left a body with a square hole 3 mm across (built
+  // from four blocks), on the right a plain block against it. The edges of the shared face are
+  // used by four triangles, so the strict "closed" test calls the plate open. The screw's shank
+  // is 0.1 mm fatter than the hole, the way a modelled thread overlaps the part it is in.
+  const holed = () => [slab(10, 10, 2, 28.5, 50, 5), slab(31.5, 10, 2, 50, 50, 5), slab(28.5, 10, 2, 31.5, 28.5, 5), slab(28.5, 31.5, 2, 31.5, 50, 5)];
+  const plate = (right = slab(50, 10, 2, 90, 50, 5)) => merged(...holed(), right);
+  const screw = () => merged(cylinder(3, 5, 7, 12, 30, 30), cylinder(1.6, 2, 5, 12, 30, 30));
+  const rows = (plateMesh) => [TRAY, { id: 'plate', mesh: plateMesh, class: 'sheet' }, { id: 'screw', mesh: screw(), class: 'fastener' }];
+
+  it('sees that the plate has an inside although it is not closed, and that the shank overlaps it', () => {
+    expect(isClosed(plate())).toBe(false);
+    expect(solidSide(plate())).toBe(1);
+    // The shank reaches 1.6 mm from the screw's middle; the hole's walls are 1.5 mm from it.
+    expect(boxesOverlap([[28.4, 29, 2], [31.6, 31, 5]], [[31.5, 10, 2], [50, 50, 5]])).toBe(true);
+  });
+
+  it('takes the screw out along its own axis first and the plate after it, with nothing boxed in', () => {
+    const result = analyse(rows(plate()));
+    expect(result.info.baseId).toBe('root#0/tray');
+    expect(result.of('screw')).toMatchObject({ axis: [0, 0, 1], layer: 1 });
+    expect(result.of('plate')).toMatchObject({ axis: [0, 0, 1], layer: 2 });
+    expect(result.info.fallbackIds).toEqual([]);
+    expect(result.info.suggestedUnits).toEqual([]);
+  });
+
+  it('is a scene where a plate taken for open boxes the parts in: the same plate with one face really missing', () => {
+    // Before solidSide, the plate above was handled exactly like this one: as an open surface, so a
+    // ray from the shank LEAVING the plate through its top counted as entering it. The screw then
+    // waited for the plate and the plate for the screw's head, and one of them was forced out.
+    const bottomless = slab(50, 10, 2, 90, 50, 5);
+    const open = plate({ ...bottomless, indices: bottomless.indices.subarray(6) });
+    expect(solidSide(open)).toBe(0);
+    const result = analyse(rows(open));
+    expect(result.info.fallbackIds.length).toBeGreaterThan(0);
+  });
+});
+
+describe('a set fastened from the inside: suggested as a unit', () => {
+  // A lid on a tray, with a block screwed to the lid's underside from below: the screw's head is
+  // under the block, its shank goes up through a clearance hole in the block and 1.5 mm into the
+  // lid (no hole modelled there: the thread overlaps the lid, as a modelled thread does). That
+  // screw cannot leave while the lid is on (head down, and the tray's floor under it), so it is
+  // boxed in. A second, short screw sits in the lid from above and has a free way out. (A shank
+  // that overlapped two stacked parts at once would see the upper one in its way: a real part has
+  // a clearance hole there.) The hole is 3.4 mm square round the screw at (45, 25); `open` leaves
+  // out the walls on those sides (-y, +y), so a slot is left.
+  const holedBlock = (open = []) =>
+    merged(
+      slab(40, 20, 20, 43.3, 40, 30),
+      slab(46.7, 20, 20, 60, 40, 30),
+      ...(open.includes('-y') ? [] : [slab(43.3, 20, 20, 46.7, 23.3, 30)]),
+      ...(open.includes('+y') ? [] : [slab(43.3, 26.7, 20, 46.7, 40, 30)]),
+    );
+  const lid = { id: 'lid', mesh: slab(0, 0, 30, 100, 60, 32), class: 'sheet' };
+  const hanging = { id: 'block', mesh: holedBlock(), class: 'module' };
+  const below = { id: 'screw-below', mesh: merged(cylinder(3, 17, 20, 12, 45, 25), cylinder(1.5, 20, 31.5, 12, 45, 25)), class: 'fastener' };
+  const above = { id: 'screw-above', mesh: merged(cylinder(3, 32, 34, 12, 55, 35), cylinder(1.5, 31, 32, 12, 55, 35)), class: 'fastener' };
+  const rows = [TRAY, lid, hanging, below, above];
+  const SET = ['root#0/lid', 'root#0/block', 'root#0/screw-below', 'root#0/screw-above'];
+  const result = analyse(rows);
+
+  it('finds the screw from below boxed in', () => {
+    expect(result.info.fallbackIds).toEqual(['root#0/screw-below']);
+    expect(result.of('screw-above').layer).toBe(1);
+  });
+
+  it('suggests the lid, the block and both screws as one set, in parts.json order', () => {
+    expect(result.info.suggestedUnits).toEqual([SET]);
+    // The same answer every time.
+    expect(analyse(rows).info.suggestedUnits).toEqual(result.info.suggestedUnits);
+  });
+
+  it('does not take in a board that merely stands 0.1 mm from the screw head', () => {
+    // The board stands on the floor beside the block; its edge is 0.1 mm from the side of the
+    // screw's head, so the screw touches it, but the board is nowhere round the screw's axis.
+    const board = { id: 'board', mesh: slab(48.1, 10, 2, 90, 50, 18), class: 'pcb' };
+    const near = analyse([...rows, board]);
+    expect(near.info.fallbackIds).toEqual(['root#0/screw-below']);
+    expect(near.info.suggestedUnits).toEqual([SET]);
+  });
+
+  it('counts a hole that is an open slot on one side, but not a notch open on two', () => {
+    // Open on one side: three of the four rays from the screw's axis still meet the block.
+    const slot = analyse([TRAY, lid, { ...hanging, mesh: holedBlock(['-y']) }, below, above]);
+    expect(slot.info.suggestedUnits).toEqual([SET]);
+    // Open on both sides: only two meet it, so the block is not held and stays out of the set.
+    const notch = analyse([TRAY, lid, { ...hanging, mesh: holedBlock(['-y', '+y']) }, below, above]);
+    expect(notch.info.suggestedUnits).toEqual([['root#0/lid', 'root#0/screw-below', 'root#0/screw-above']]);
+  });
+
+  it('does not step over a thin flange the screw passes through', () => {
+    // In place of the block, a bracket under the lid: a wall up to the lid, and a flange 1 mm thick
+    // with the hole round the screw. Eight points along the screw would fall either side of it.
+    const flange = (z) => merged(slab(40, 20, z, 43.3, 40, z + 1), slab(46.7, 20, z, 57, 40, z + 1), slab(43.3, 20, z, 46.7, 23.3, z + 1), slab(43.3, 26.7, z, 46.7, 40, z + 1));
+    const bracket = { id: 'block', mesh: merged(flange(22.2), slab(55, 20, 23.2, 57, 40, 30)), class: 'metal' };
+    expect(analyse([TRAY, lid, bracket, below, above]).info.suggestedUnits).toEqual([SET]);
+  });
+
+  it('counts a screw sunk into solid material with no hole modelled', () => {
+    // The block is solid: no hole, the shank simply overlaps it (and the lid above it). No ray
+    // from the axis meets the block within reach, but the axis runs through its material.
+    const solid = analyse([TRAY, lid, { ...hanging, mesh: slab(40, 20, 20, 60, 40, 30) }, below, above]);
+    expect(solid.info.suggestedUnits).toEqual([SET]);
+  });
+
+  it('never costs the blow-up: a suggestion that throws leaves the blow-up as it was and suggests nothing', () => {
+    const input = scene(rows);
+    const plain = explodeAnalysis(input);
+    for (const error of [new Error('something went wrong'), Object.assign(new Error('out of time'), { code: 'EXPLODE_TIMEOUT' })]) {
+      const failed = explodeAnalysis({
+        ...input,
+        suggest: () => {
+          throw error;
+        },
+      });
+      expect([...failed.byId]).toEqual([...plain.byId]);
+      expect(failed.info.suggestedUnits).toEqual([]);
+      expect({ ...failed.info, seconds: null, suggestedUnits: null }).toEqual({ ...plain.info, seconds: null, suggestedUnits: null });
+    }
+  });
+
+  it('leaves nothing boxed in once the suggestion is used as the hints file', () => {
+    const hinted = analyse(rows, { hints: { units: result.info.suggestedUnits } });
+    expect(hinted.info.fallbackIds).toEqual([]);
+    expect(hinted.info.suggestedUnits).toEqual([]);
+    expect(hinted.of('lid')).toMatchObject({ axis: [0, 0, 1], layer: 1, unit: 'root#0/lid', source: 'author' });
+    expect(hinted.of('screw-below')).toMatchObject({ unit: 'root#0/lid', layer: 1 });
+  });
+
+  it('does not take in a screw that also reaches the base, nor one that holds a part outside the set', () => {
+    // A long screw from above through a hole in the lid down to the tray's floor; and a short screw
+    // from above through another hole in the lid and 4 mm into a post that stands on the floor
+    // under the lid. Both holes are 4 mm square, round (20, 30) and (75, 30).
+    const holedLid = {
+      ...lid,
+      mesh: merged(
+        slab(0, 0, 30, 18, 60, 32),
+        slab(22, 0, 30, 73, 60, 32),
+        slab(77, 0, 30, 100, 60, 32),
+        slab(18, 0, 30, 22, 28, 32),
+        slab(18, 32, 30, 22, 60, 32),
+        slab(73, 0, 30, 77, 28, 32),
+        slab(73, 32, 30, 77, 60, 32),
+      ),
+    };
+    const long = { id: 'screw-long', mesh: merged(cylinder(3, 32, 34, 12, 20, 30), cylinder(1.5, 2, 32, 12, 20, 30)), class: 'fastener' };
+    const post = { id: 'post', mesh: slab(70, 25, 2, 80, 35, 30), class: 'metal' };
+    const intoPost = { id: 'screw-post', mesh: merged(cylinder(3, 32, 34, 12, 75, 30), cylinder(1.5, 26, 32, 12, 75, 30)), class: 'fastener' };
+    const more = analyse([TRAY, holedLid, hanging, below, above, long, post, intoPost]);
+    expect(more.info.suggestedUnits).toEqual([SET]);
+  });
+
+  it('suggests nothing when nothing was forced out', () => {
+    expect(analyse([TRAY, BLOCK, lid]).info.suggestedUnits).toEqual([]);
   });
 });
 

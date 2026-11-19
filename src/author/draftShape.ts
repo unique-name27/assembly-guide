@@ -87,7 +87,7 @@ function isIntake(value: unknown): boolean {
 
 function isMatch(value: unknown): boolean {
   if (!isObj(value) || !oneOf('sure', 'check', 'none')(value.band) || !isFlag(value.tie) || !textOrNull(value.question)) return false;
-  const candidate = (each: unknown): boolean => isObj(each) && isText(each.kind) && oneOf('cad-name', 'pn', 'alias', 'pn-near', 'name')(each.how) && numberOrNull(each.score) && maybe(each.near, isText) && isFlag(each.inside);
+  const candidate = (each: unknown): boolean => isObj(each) && isText(each.kind) && oneOf('cad-name', 'pn', 'pn-name', 'alias', 'pn-near', 'name')(each.how) && numberOrNull(each.score) && maybe(each.near, isText) && isFlag(each.inside);
   return listOf(candidate)(value.candidates);
 }
 
@@ -99,7 +99,7 @@ function isUse(value: unknown): boolean {
   if (value.as !== 'parts') return false;
   const piece = (each: unknown): boolean => isText(each) || isTexts(each);
   const seen = (each: unknown): boolean => isObj(each) && textOrNull(each.cad) && textOrNull(each.pn) && isText(each.class) && isNumber(each.parts);
-  return isText(value.kind) && listOf(piece)(value.pieces) && oneOf('cad-name', 'pn', 'alias', 'name', 'author')(value.how) && maybe(value.score, isNumber) && oneOf('all', 'holds', 'author')(value.which) && isFlag(value.offered) && listOf(seen)(value.seen) && maybe(value.where, isText);
+  return isText(value.kind) && listOf(piece)(value.pieces) && oneOf('cad-name', 'pn', 'pn-name', 'alias', 'name', 'author')(value.how) && maybe(value.score, isNumber) && oneOf('all', 'holds', 'author')(value.which) && isFlag(value.offered) && listOf(seen)(value.seen) && maybe(value.where, isText);
 }
 
 function isRow(value: unknown): boolean {

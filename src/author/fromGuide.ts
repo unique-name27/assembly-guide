@@ -10,7 +10,7 @@
  *                    as the proposed match). Nothing is ever pointed somewhere else.
  */
 import type { Intake, IntakeLine } from '../ingest/intake';
-import { kindIndex, kindsOf, seenOf } from '../ingest/kinds';
+import { kindIndex, kindsOf, seenOf, seenWithoutEndings } from '../ingest/kinds';
 import { ownOf } from '../ingest/table';
 import type { GuideFile } from '../schema/guide';
 import type { PartsFile } from '../schema/parts';
@@ -835,8 +835,12 @@ export function recheckModel(draft: DraftFile, parts: PartsFile, force: Readonly
       return open();
     }
     const indices = piecesParts(use.pieces, ids);
-    // An id that now names another kind of part: not the part it found, so nothing is kept.
-    if (JSON.stringify(seenOf(parts, indices)) !== JSON.stringify(use.seen)) return open();
+    // An id that now names another kind of part: not the part it found, so nothing is kept. (A CAD name that changed only in the
+    // exporter's version ending, "Fan v6" to "Fan v7", is the same part: its note is brought up to date.)
+    const seenNow = seenOf(parts, indices);
+    const sameSeen = JSON.stringify(seenNow) === JSON.stringify(use.seen);
+    if (!sameSeen && JSON.stringify(seenWithoutEndings(seenNow)) !== JSON.stringify(seenWithoutEndings(use.seen))) return open();
+    const kept = sameSeen ? use : { ...use, seen: seenNow };
     // The same parts under a kind that is named differently now (a shape key that moved): only the label is brought up to date.
     const first = indices[0];
     const kindNow = known(use.kind) ? use.kind : first !== undefined ? kinds[index.ofPart[first] ?? -1]?.id : undefined;
@@ -847,9 +851,9 @@ export function recheckModel(draft: DraftFile, parts: PartsFile, force: Readonly
     const more = moreOnHost(parts, indices, bound);
     if (whereNow !== use.where || more) {
       const was = cadOfKind(kindNow) ?? use.seen[0]?.cad ?? row.pn;
-      return askAgain({ ...use, kind: kindNow, ...(whereNow !== undefined ? { where: whereNow } : {}) }, was, more ? (countOnHost(parts, indices) ?? words.again.changed) : words.again.changed);
+      return askAgain({ ...kept, kind: kindNow, ...(whereNow !== undefined ? { where: whereNow } : {}) }, was, more ? (countOnHost(parts, indices) ?? words.again.changed) : words.again.changed);
     }
-    return kindNow === use.kind ? row : { ...row, use: { ...use, kind: kindNow } };
+    return kindNow === use.kind && kept === use ? row : { ...row, use: { ...kept, kind: kindNow } };
   });
   let next: DraftFile = { ...draft, for: { guideId: parts.id, sha256: parts.source.sha256, parts: parts.parts.length }, rows };
   if (reopened.length > 0) {

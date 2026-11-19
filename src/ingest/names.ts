@@ -8,9 +8,20 @@ import { NAME_LEXICON, NAME_PHRASES, NAME_STOP_WORDS, WEAK_WORDS } from './lexic
 
 const STOP = new Set(NAME_STOP_WORDS);
 const WEAK = new Set(WEAK_WORDS);
-const SIZE = /^(?:m\d+(?:x\d+)?|\d+(?:x\d+)?(?:gb|tb|mb|kw|w|mm|cm|v|hz|u))$/;
+const SIZE = /^(?:m\d+(?:\.\d+)?(?:x\d+(?:\.\d+)?)?|\d+(?:x\d+)?(?:gb|tb|mb|kw|w|mm|cm|v|hz|u))$/;
+/** A thread size with a decimal point ("m2.5x8", "m2.5"), kept as one word: split at the point, M2.5 x 8 and M2.5 x 10 had the same words. */
+const DECIMAL_SIZE = /(?<![a-z0-9.])m\d+\.\d+(?:x\d+(?:\.\d+)?)?(?![a-z0-9]|\.\d)|(?<![a-z0-9.])m\d+x\d+\.\d+(?![a-z0-9]|\.\d)/;
+const TOKEN = new RegExp(`${DECIMAL_SIZE.source}|[a-z0-9]+`, 'g');
 
-/** True for a size or a rating as `nameWords` writes it: m3x4, 64gb, 3000w. */
+/**
+ * A CAD name without the ending some exporters add to every name: a version on a product name
+ * ("Fan v7") and a count on an instance name ("Fan v7:2"). Lower case "v" only, so "Engine V8" keeps its V8.
+ */
+export function withoutExporterEnding(name: string): string {
+  return name.replace(/:\d+$/, '').replace(/ v\d+$/, '');
+}
+
+/** True for a size or a rating as `nameWords` writes it: m3x4, m2.5x8, 64gb, 3000w. */
 export function isSize(word: string): boolean {
   return SIZE.test(word);
 }
@@ -36,12 +47,9 @@ export function nameWords(text: string): string[] {
   const known = cache.get(text);
   if (known) return [...known];
   let low = text.normalize('NFKC').toLowerCase().replace(/_/g, ' ');
-  low = low.replace(/\bm(\d+)\s*[x×]\s*(\d+)(?:\s*mm)?\b/g, 'm$1x$2');
+  low = low.replace(/\bm(\d+(?:\.\d+)?)\s*[x×]\s*(\d+(?:\.\d+)?)(?:\s*mm)?\b/g, 'm$1x$2');
   low = low.replace(/\b(\d+)\s*(gb|tb|mb|kw|w|v|hz)\b/g, '$1$2');
-  const raw = low
-    .split(/[^a-z0-9]+/)
-    .filter((word) => word !== '')
-    .map(singular);
+  const raw = (low.match(TOKEN) ?? []).map(singular);
   // Two-word spellings.
   const joined: string[] = [];
   for (let at = 0; at < raw.length; at++) {

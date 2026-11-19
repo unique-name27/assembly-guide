@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BLOWN_SIZE_LIMIT, BLOWN_WHOLE_LIMIT, GLB_BYTE_LIMIT, TRI_LIMIT, buildReport, closestId, formatReport, worstLevel } from './report.mjs';
+import { BLOWN_SIZE_LIMIT, BLOWN_WHOLE_LIMIT, GLB_BYTE_LIMIT, TRI_LIMIT, buildReport, closestId, closestIds, formatReport, setInWords, worstLevel } from './report.mjs';
 
 const part = (id, extra = {}) => ({ id, name: 'PART', g: 'g0000', colour: '#808080', mirrored: false, ...extra });
 const geo = (g, extra = {}) => ({ g, shape: g.replace(/m$/, ''), name: 'PART', tris: 100, uses: 1, trisOriginal: 100, trisWelded: 100, cap: 300, ...extra });
@@ -150,6 +150,58 @@ describe('buildReport', () => {
     expect(plain.data.coverIds).toBe(undefined);
   });
 
+  it('speaks of a cover made of several parts as one cover, named after its largest part', () => {
+    const blowUp = (extra) => ({ baseId: 'root#0/a#0', layers: 4, units: 1, fallbackIds: [], sizeRatio: [1.2, 1.5, 2], gap: 15, ...extra });
+    const coverIds = ['root#0/b#0', ...Array.from({ length: 7 }, (_, i) => `root#0/fan-${i}#0`)];
+    const unit = find(buildReport(facts({ assemblySize: [200, 110, 70], explode: blowUp({ coverIds, coverSets: [{ ids: coverIds, largestId: 'root#0/b#0' }], coverAir: 93.4 }) })), 'EXPLODE_SPREAD');
+    expect(unit.message).toContain('The cover ("B" and the 7 parts that move with it) is lifted about 93 mm clear of the parts under it, so that those can be seen from the side.');
+    expect(unit.message).not.toContain('8 covers');
+    // Two covers are still two.
+    const two = find(buildReport(facts({ assemblySize: [200, 110, 70], explode: blowUp({ coverIds: ['root#0/a#0', 'root#0/b#0'], coverSets: [{ ids: ['root#0/a#0'], largestId: 'root#0/a#0' }, { ids: ['root#0/b#0'], largestId: 'root#0/b#0' }], coverAir: 93.4 }) })), 'EXPLODE_SPREAD');
+    expect(two.message).toContain('2 covers are each lifted about 93 mm clear of the parts under them');
+    // One other part: "moves", not "move".
+    const pair = find(buildReport(facts({ assemblySize: [200, 110, 70], explode: blowUp({ coverIds: ['root#0/a#0', 'root#0/b#0'], coverSets: [{ ids: ['root#0/a#0', 'root#0/b#0'], largestId: 'root#0/a#0' }], coverAir: 93.4 }) })), 'EXPLODE_SPREAD');
+    expect(pair.message).toContain('The cover ("A" and the one part that moves with it) is lifted');
+  });
+
+  it('suggests a set fastened from the inside as one piece, by name, and only when there is a suggestion', () => {
+    const rows = [
+      part('root#0/base#0', { name: 'tray', class: 'sheet' }),
+      part('root#0/lid#0', { name: 'top cover', class: 'sheet' }),
+      part('root#0/fan-1#0', { name: 'cots_Vendor_FAN50 v7', class: 'module' }),
+      part('root#0/fan-2#0', { name: 'cots_Vendor_FAN50 v7', class: 'module' }),
+      ...[1, 2, 3, 4].map((i) => part(`root#0/screw-${i}#0`, { name: 'M4 x 18 screw', class: 'fastener' })),
+    ];
+    const set = ['root#0/lid#0', 'root#0/fan-1#0', 'root#0/fan-2#0', 'root#0/screw-1#0', 'root#0/screw-2#0', 'root#0/screw-3#0', 'root#0/screw-4#0'];
+    const blowUp = (extra) => ({ baseId: 'root#0/base#0', layers: 5, units: 0, fallbackIds: ['root#0/lid#0', 'root#0/screw-1#0', 'root#0/screw-2#0', 'root#0/screw-3#0'], sizeRatio: [1, 1, 2], gap: 12, ...extra });
+    const report = buildReport(facts({ parts: rows, explode: blowUp({ suggestedUnits: [set] }) }));
+    const check = find(report, 'EXPLODE_UNITS_SUGGESTED');
+    expect(check.level).toBe('warn');
+    expect(check.message).toBe(
+      '3 of the boxed-in parts are screws or similar fasteners that sit on the inside of a part that could come off, so they cannot be taken out while the product is closed. That usually means the set below is put together first and fitted as one piece. The set is "top cover", 2 x "cots_Vendor_FAN50 v7" and 4 x "M4 x 18 screw". To try it, list the set under "units" in a hints file, convert again and look at the blow-up again. When it can, the convert command writes such a file for you and prints the command that uses it.',
+    );
+    // True by itself, in _report.json as on screen: it never points at a file that may not have been written.
+    expect(check.message).not.toContain('below the report');
+    expect(check.data).toEqual({ ids: set, units: [set] });
+    expect(report.checks.map((c) => c.code).indexOf('EXPLODE_UNITS_SUGGESTED')).toBe(report.checks.map((c) => c.code).indexOf('EXPLODE_FALLBACK') + 1);
+    // The boxed-in warning itself points at the hints file.
+    expect(find(report, 'EXPLODE_FALLBACK').message).toContain('list them under "units" in a hints file and convert again');
+    // Two sets are numbered.
+    const two = find(buildReport(facts({ parts: rows, explode: blowUp({ suggestedUnits: [set.slice(0, 2), set.slice(2)] }) })), 'EXPLODE_UNITS_SUGGESTED');
+    expect(two.message).toContain('each set below is put together first');
+    expect(two.message).toContain('The sets are set 1: "top cover" and "cots_Vendor_FAN50 v7"; set 2: "cots_Vendor_FAN50 v7" and 4 x "M4 x 18 screw".');
+    // No suggestion, no check.
+    expect(find(buildReport(facts({ parts: rows, explode: blowUp({ suggestedUnits: [] }) })), 'EXPLODE_UNITS_SUGGESTED')).toBe(undefined);
+    expect(find(buildReport(facts()), 'EXPLODE_UNITS_SUGGESTED')).toBe(undefined);
+  });
+
+  it('shortens a set with many different names: the first few, then a count of the rest', () => {
+    const members = ['panel', 'handle', 'guide-a', 'guide-b', 'guide-c', 'guide-d'].map((name) => ({ name, fastener: false }));
+    expect(setInWords([...members, { name: 'screw', fastener: true }, { name: 'screw', fastener: true }])).toBe('"panel", "handle", "guide-a", "guide-b" and 4 other parts');
+    expect(setInWords([{ name: 'screw', fastener: true }, { name: 'panel', fastener: false }])).toBe('"panel" and "screw"');
+    expect(setInWords([{ name: null, fastener: false }, { name: 'screw', fastener: true }])).toBe('a part without a name and "screw"');
+  });
+
   it('says in plain words when the model has sub-assemblies but nothing moves as one piece', () => {
     const none = find(buildReport(facts({ subAssemblies: 3 })), 'EXPLODE_UNITS');
     expect(none.level).toBe('pass');
@@ -174,14 +226,33 @@ describe('buildReport', () => {
     expect(failed.message).toContain('The hints file demo.hints.json names 2 ids that are not in this model: "root#0/kitt#0" (did you mean "root#0/kit#0"?), "somewhere/else".');
     expect(failed.message).toContain('Nothing was guessed in their place.');
     expect(failed.message).toContain('Correct the hints file and convert again.');
+    expect(failed.message).toContain('converting once without a hints file gives you that list (add --hints none, so that a hints file beside the STEP file is not used either).');
     expect(failed.data).toEqual({ file: 'demo.hints.json', unknownIds: ['root#0/kitt#0', 'somewhere/else'], problems: [] });
-    const one = find(buildReport(facts({ hints: hints({ unknownIds: ['root#0/c#0'] }) })), 'EXPLODE_HINTS');
-    expect(one.message).toContain('names an id that is not in this model: "root#0/c#0" (did you mean "root#0/a#0"?). Nothing was guessed in its place.');
+    const one = find(buildReport(facts({ hints: hints({ unknownIds: ['root#0/aa#0'] }) })), 'EXPLODE_HINTS');
+    expect(one.message).toContain('names an id that is not in this model: "root#0/aa#0" (did you mean "root#0/a#0"?). Nothing was guessed in its place.');
     const twice = find(buildReport(facts({ hints: hints({ problems: ['The part "root#0/a#0" is named in the base and again in unit 1 of the hints. A part can be in one place only.'] }) })), 'EXPLODE_HINTS');
     expect(twice.level).toBe('fail');
     expect(twice.message).toContain('A part can be in one place only.');
     expect(closestId('root#0/mainbord#0', ['root#0/mainboard#0', 'root#0/lid#0'])).toBe('root#0/mainboard#0');
     expect(closestId('nothing-like-it', ['root#0/mainboard#0', 'root#0/lid#0'])).toBe(null);
+  });
+
+  it('suggests the one with the same ending when several ids are equally close, and none when that does not settle it', () => {
+    // "-v1-2#0" is three changes from both "-1#0" and "-2#0": the second screw, with the same ending, is the one meant.
+    const screws = ['kit#0/m4-screw-plain-1#0', 'kit#0/m4-screw-plain-2#0', 'kit#0/m4-screw-plain-3#0'];
+    expect(closestIds('kit#0/m4-screw-plain-v1-2#0', screws)).toEqual(['kit#0/m4-screw-plain-2#0']);
+    // The first of the two in the list would be the wrong screw.
+    expect(closestIds('kit#0/m4-screw-plain-v1-2#0', [screws[1], screws[0]])).toEqual(['kit#0/m4-screw-plain-2#0']);
+    expect(closestId('kit#0/m4-screw-plain-v1-2#0', screws)).toBe('kit#0/m4-screw-plain-2#0');
+    // Equally close and neither has its ending: no suggestion, and the report says why.
+    const fans = ['kit#0/fan-a#0', 'kit#0/fan-b#0'];
+    expect(closestIds('kit#0/fan-c#0', fans)).toEqual(fans);
+    expect(closestId('kit#0/fan-c#0', fans)).toBe(null);
+    const hints = { used: true, file: 'demo.hints.json', baseParts: 0, units: 0, unknownIds: ['kit#0/fan-c#0', 'kit#0/m4-screw-plain-v1-2#0'], problems: [] };
+    const rows = [...fans, ...screws].map((id) => part(id, { name: 'thing' }));
+    const message = find(buildReport(facts({ parts: rows, hints })), 'EXPLODE_HINTS').message;
+    expect(message).toContain('"kit#0/fan-c#0" (there are several close names, so none is suggested: look it up in parts.json)');
+    expect(message).toContain('"kit#0/m4-screw-plain-v1-2#0" (did you mean "kit#0/m4-screw-plain-2#0"?)');
   });
 
   it('says which hints file was used and what it named, or that none was used', () => {

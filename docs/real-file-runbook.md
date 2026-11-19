@@ -110,6 +110,7 @@ Converting guides-private\cad\standin-4u.step
   cache:  .cache\convert\f83d4da9621f2f29
   output: guides-private\rehearsal-standin
   Hints file: ...\guides-private\cad\standin-4u.hints.json (found beside the STEP file)
+  Up is +Z (the default) and the front faces -Y (the default). The FRONT label on the floor of the viewer goes on that side. If it is on the wrong side, convert again with --front and one of -Y, +Y, -X, +X.
 read_ocp: reading standin-4u.step
 read_ocp: 158 occurrences (143 parts), 35 unique part shapes, source units mm
 read_ocp: time: opening the file 1.2s, meshing part shapes 0.3s
@@ -192,7 +193,7 @@ The common ones on a real file:
 | WARN "The base was picked automatically ... and may not be the floor" | The base is the part that stays put while the rest is taken off it. The converter guessed. | Open the guide (Step 4) and blow it apart. If the wrong part stays put, write a hints file (below). |
 | WARN "The blow-up was not worked out, because the converter ran out of time" | The guide works, but parts do not move apart. | Convert again with a larger `--max-seconds`, for example 2400. |
 | FAIL "The conversion stopped before the whole file was read" | Not every part shape was meshed. | Run the same command again. |
-| FAIL "The hints file ... names ... that is not in this model" | A name in the hints file is misspelt. | Fix the hints file (the report suggests the closest real name) and convert again. |
+| FAIL "The hints file ... names ... that is not in this model" | A name in the hints file is misspelt. | Fix the hints file (the report suggests the closest real name) and convert again. To see the real ids, convert once with `--hints none` and look in `parts.json`. |
 
 ### The hints file: naming the base, and parts that move together
 
@@ -223,6 +224,33 @@ A base would be written as `"base": ["standin-4u#0/chassis#0"]`.
 
 Then convert again (Step 2). A misspelt id is never ignored: the report fails and says so.
 
+### When the report says parts are boxed in and suggests a set
+
+Some products have parts fastened from the inside: fans screwed to the underside of a cover, a
+handle screwed on from behind a front panel. Those screws cannot come out while the product is
+closed, so the report says they are "boxed in". In real life such a set is put together first and
+fitted as one piece. The report then adds a warning that names the set, and the convert command
+writes it as a ready hints file and prints the line to run, for example:
+
+```text
+The suggested sets are written as a ready hints file: .cache/convert/0c1d2e3f4a5b6c7d/suggested.hints.json. To try them, run:
+  node tools/convert/convert.mjs guides-private/cad/box.step --id box --out guides-private/box --front '+X' --hints .cache/convert/0c1d2e3f4a5b6c7d/suggested.hints.json
+```
+
+The line works as it stands in PowerShell and in Git Bash: paths are written with forward
+slashes, and anything with a space or another sign in it is in quotes. Copy the line and run it,
+and look at the blow-up again (Step 4): the set should now come off in one piece, and the warning
+about boxed-in parts should be gone or shorter. Running the same line again still works: a run
+never clears away the hints file it was given. Any other run that has nothing to suggest clears
+the file out of `.cache`, so to keep it, copy it to where the command says (beside the STEP file,
+as its own hints file). If the set is wrong, open the copy in Notepad, take out the parts that do
+not belong, and convert again.
+
+Nothing is written, and no line is printed to run, in two cases. If you already gave a hints file
+that names some of the same parts, the command lists the ids, and you put them in your own file.
+If the checks failed (a hints file that names ids not in the model, say), the command lists the
+ids of the sets after the failure: put the failure right first, then convert again.
+
 ## Step 4. Look at the result
 
 Start the page on this computer:
@@ -237,6 +265,16 @@ The model opens as any guide does, with this line under its name, in the walkthr
 "Write the steps": "Private guide: it is only on this computer and is not on the public site. Do
 not share it." That line is the sign the page found the private folder. No copy under `public\` is
 needed, and none must be made.
+
+Look at the words FRONT and REAR on the floor under the model. Which side is the front cannot be
+worked out from the file, so the converter takes it from `--front` (it prints which side it used,
+near the top, as "the front faces ..."). If the words are on the wrong sides, convert again with
+`--front` and the side that really is the front: one of `+X`, `-X`, `+Y` or `-Y` (with `--up +Y`:
+`+X`, `-X`, `+Z` or `-Z`). For example:
+
+```powershell
+npm run convert -- guides-private\cad\standin-4u.step --id rehearsal-standin --out guides-private\rehearsal-standin --front +X
+```
 
 Press Ctrl+C in PowerShell to stop the page when you are done.
 
@@ -260,6 +298,12 @@ row to a part of the model and asks about the ones it is not sure of. Drafts are
 browser; save a draft as a file to be safe. When nothing is left open, use **"Save the finished
 guide"**. The browser saves a file such as `rehearsal-standin.guide.2026-11-17.json` in your
 Downloads folder.
+
+Some CAD systems write a bought part's number inside its name, for example
+`cots_Vendor_GN_425-8-88-BT v4`. A row with the part number `GN 425-8-88-BT` still finds that part,
+and the row says "the part number is written in the CAD name". The version and count the exporter
+adds to every name (` v4`, `:1`) are left out when names are compared. If two different parts carry
+the same number in their names, the tool does not choose: it lists both and you pick one.
 
 ## Step 6. Put the saved guide in place
 
@@ -480,6 +524,20 @@ was typed wrong. What the words mean:
 - **moved**, **changed shape**: same name, but the picture and the way it goes in should be looked at.
 - **has the same shape and place, but its name ... or part number changed**: probably the same part
   under a new label, or a different material or supplier. Yours to say.
+- **Only the version number in the name changed**: some CAD programs put a version on the end of
+  every name and raise it on each save ("Fan v6" becomes "Fan v7", and "Fan v6:1" becomes
+  "Fan v7:1"). The converter leaves that ending out of the ids, so the ids stay the same, and a
+  hints file written for the old file still works for the new one. A part whose name changed only
+  in that ending, with the same shape, place and part number, still fits and does not need you.
+  The report names such parts in this one line, so you can see them. A part that also moved or
+  changed shape is not in that line: it is listed as moved or changed, and needs you. A group of
+  parts whose name changed only in that ending (the whole product, say) gets a line like it. (A
+  hints file made with an older converter may still have the ending in its ids. The report then
+  says which ids it does not know. Where several real ids are just as close, its "did you mean"
+  picks the one with the same number at the end, or says there are several close names; still,
+  take the new ids from parts.json: convert once with `--hints none` to get it, so that no hints
+  file is used, not even one beside the STEP file. A guide made then is carried over by
+  guide:rebind with `--from`: its parts show as "is now called".)
 - **what "the same shape" means**: the same number of triangles and corners and the same outer
   size, as the converter measured them. Two different parts can share all three (a left and a
   right bracket). The name and part number catch most of those; a look at the picture catches the
@@ -550,10 +608,30 @@ says "This draft is for "rehearsal-standin". This model is "rehearsal-revb". Ope
 first." In that case finish the draft against the old model, save the finished guide, and use
 `guide:rebind` on it.
 
+## What the first real file taught
+
+The first real CAD file from outside the project (an enclosure of 36 parts) showed these things.
+
+- A part drawn as two bodies in one CAD part is handled: it is seen as one solid part.
+- Sub-assemblies screwed together from the inside (fans under a cover) show as "boxed in", and
+  the report suggests the set. Try it as described under "When the report says parts are boxed in".
+- The front side is not in the file. Set it by hand with `--front` and check the FRONT label.
+- The version endings some CAD programs add to every name ("v7") do not change the ids.
+- Part numbers written inside the CAD names are found when instruction files are read.
+- A CAD file that gives every part the same grey is drawn all in that grey: the colours come from
+  the CAD file. To get other colours, set them in CAD and convert again.
+- Faces the converter could not draw are reported, with the part they belong to. Look at that part.
+
 ## Known limits of the blow-up
 
 The converter works out on its own which way each part comes out. It is wrong in these known
 cases. Each one shows in the picture: blow the model apart in Step 4 and look.
+
+- **A screw whose thread is drawn right through two parts that lie on each other.** The upper part
+  then looks as if it is in the screw's way, so one of them is reported as boxed in and is lifted
+  straight up in the blow-up, sometimes through the other. If the parts are put together first
+  and fitted as one piece, name them and the screw as one set under `units` in the hints file and
+  convert again: they then come off together.
 
 - **A cable that runs under a board and also plugs into it, when the board is screwed down.** The
   cable comes out before the board, straight up through it. (Without screws the two come out

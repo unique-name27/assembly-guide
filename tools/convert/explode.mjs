@@ -71,7 +71,9 @@
 //    member of the ring is forced out (the one with the least still in its way), which frees
 //    the rest. Parts that merely sit under the ring are not touched. A forced part, and a part
 //    the base boxes in whichever way it goes, is lifted straight up (a fastener: along its own
-//    axis) and reported in the check EXPLODE_FALLBACK.
+//    axis) and reported in the check EXPLODE_FALLBACK. A forced screw that does not reach the base
+//    sits on the inside of a part that comes off (fans under a cover): it and what it holds are
+//    suggested as a unit for the hints file (suggestUnits, check EXPLODE_UNITS_SUGGESTED).
 //
 // 6. DISTANCE. Bodies are set down from the innermost layer outwards. Each goes to the first
 //    place along its direction where its box is clear of the base's box and of everything set
@@ -130,6 +132,12 @@
 //    leave before a screw that is still in its path, when that screw could not get out past the
 //    part itself: the spike's mirrored bracket and screw-3 (knownLimits.test.mjs).
 //  - The sideways shift past a lip is judged with every other part still in place.
+//  - A part made of several bodies with mixed windings (one of them inside-out) is judged by the
+//    sign of its summed volume (meshcheck.mjs solidSide). The whole part gets one outside, so a
+//    body wound the other way is seen from the wrong side: a ray leaving it counts as entering it.
+//  - A screw whose modelled shank overlaps two stacked parts at once makes the upper one look in
+//    its way: a ray from the shank inside the lower part enters the upper part. One of them is then
+//    forced out. A real part has a clearance hole there; declaring the set under "units" helps.
 //  - Time grows with the number of sample points times the number of parts whose box a ray
 //    passes; a file with thousands of parts will want a grid over the part boxes first.
 //
@@ -138,7 +146,7 @@
 import { BackSide, BufferAttribute, BufferGeometry, DoubleSide, FrontSide, Ray } from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
 import { boxDiagonal, emptyBox, round, unionBox } from './matrix.mjs';
-import { isClosed, signedVolume } from './meshcheck.mjs';
+import { solidSide } from './meshcheck.mjs';
 
 /** The six CAD directions, in a fixed order. AXES[i ^ 1] is the opposite of AXES[i]. */
 export const AXES = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
@@ -186,6 +194,14 @@ export const EXPLODE = {
   coverView: 40,
   /** Shares of that air, tried in turn, widest first, before the gap between the other parts is made smaller. 0: no more than the gap. */
   coverAirScales: [1, 0.85, 0.7, 0.5, 0],
+  /** What a boxed-in screw holds (suggestUnits): at least this many points tried along the middle of its axis, ... */
+  holdPoints: 8,
+  /** ... and no further apart than this, millimetres (a sheet-metal flange is often 1 mm thick), ... */
+  holdStep: 0.25,
+  /** ... over this share of its length, ... */
+  holdSpan: 0.8,
+  /** ... and how far past half its widest cross size a ray from the axis looks for the part, millimetres. */
+  holdReach: 1,
   /** Time budget of one analysis when none is given, seconds. */
   maxSeconds: 600,
   /** Sample points per shape are thinned out above this number. */
@@ -471,7 +487,7 @@ export function fastenerAxis({ positions, indices }) {
       for (let j = 0; j < 3; j++) second[i][j] += (tri / 12) * (sum[i] * sum[j] + p[0][i] * p[0][j] + p[1][i] * p[1][j] + p[2][i] * p[2][j]);
     }
   }
-  if (!(area > 0)) return { axis: [0, 0, 1], head: 0, length: 0 };
+  if (!(area > 0)) return { axis: [0, 0, 1], head: 0, length: 0, width: 0 };
   for (let i = 0; i < 3; i++) mean[i] /= area;
   const spread = second.map((row, i) => row.map((value, j) => value / area - mean[i] * mean[j]));
   const [low, mid, high] = eigenSymmetric(spread);
@@ -498,7 +514,7 @@ export function fastenerAxis({ positions, indices }) {
     else widestLow = Math.max(widestLow, out);
   }
   const head = widestHigh > widestLow * 1.15 ? 1 : widestLow > widestHigh * 1.15 ? -1 : 0;
-  return { axis, head, length: hi - lo };
+  return { axis, head, length: hi - lo, width: 2 * Math.max(widestLow, widestHigh) };
 }
 
 /** Everything the ray tests need to know about one shape, worked out once per geometry key. */
@@ -507,9 +523,10 @@ function prepareShape(geometry) {
   // Copies: building the BVH reorders the index array, and the packer still has to write it.
   buffer.setAttribute('position', new BufferAttribute(new Float32Array(geometry.positions), 3));
   buffer.setIndex(new BufferAttribute(new Uint32Array(geometry.indices), 1));
-  const closed = isClosed(geometry);
-  // A closed solid is only "entered" through a face seen from outside; an open surface from either side.
-  const side = !closed ? DoubleSide : signedVolume(geometry) >= 0 ? FrontSide : BackSide;
+  // A shape that bounds a volume (one solid, or several bodies in one part that touch or overlap) is
+  // only "entered" through a face seen from outside; an open surface from either side.
+  const outside = solidSide(geometry);
+  const side = outside === 0 ? DoubleSide : outside > 0 ? FrontSide : BackSide;
   return { bvh: new MeshBVH(buffer), side, samples: surfaceSamples(geometry), fastener: null, geometry };
 }
 
@@ -677,6 +694,131 @@ function touches(scene, body, other, reach) {
     }
   }
   return false;
+}
+
+/** A fastener's own axis in world space: through the middle of its box, with its length and its widest cross size. */
+function fastenerLine(part) {
+  if (!part.shape.fastener) part.shape.fastener = fastenerAxis(part.shape.geometry);
+  const own = part.shape.fastener;
+  const m = part.m;
+  const axis = cleanAxis([m[0] * own.axis[0] + m[1] * own.axis[1] + m[2] * own.axis[2], m[4] * own.axis[0] + m[5] * own.axis[1] + m[6] * own.axis[2], m[8] * own.axis[0] + m[9] * own.axis[1] + m[10] * own.axis[2]]);
+  const centre = [0, 1, 2].map((k) => (part.box[0][k] + part.box[1][k]) / 2);
+  return { axis, centre, length: own.length, width: own.width };
+}
+
+/** Two unit vectors square to `axis` and to each other, always the same for the same axis. */
+function squareTo(axis) {
+  // Crossed with the CAD axis least along it, so the result is never near zero.
+  const k = [0, 1, 2].reduce((best, i) => (Math.abs(axis[i]) < Math.abs(axis[best]) - 1e-9 ? i : best), 0);
+  const e = [0, 0, 0];
+  e[k] = 1;
+  const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  const u = cross(axis, e);
+  const lu = length(u);
+  const unitU = [u[0] / lu, u[1] / lu, u[2] / lu];
+  return [unitU, cross(axis, unitU)];
+}
+
+/** A direction along no CAD axis and no diagonal, for counting how often a ray crosses a surface. */
+const INSIDE_RAY = (() => {
+  const v = [0.3713, 0.5571, 0.7427];
+  const len = length(v);
+  return [v[0] / len, v[1] / len, v[2] / len];
+})();
+
+/**
+ * Does `fastener` hold `other`? Only when `other` surrounds the fastener's own axis somewhere along
+ * its length, or the axis runs through its material: a part that merely stands beside the screw's
+ * head is not held. Points are spread along the middle of the axis (EXPLODE.holdSpan of its length),
+ * at least EXPLODE.holdPoints of them and close enough together not to step over a thin flange
+ * (EXPLODE.holdStep); from each, four rays square to the axis look for any crossing of the part's surface within half
+ * the fastener's widest cross size plus EXPLODE.holdReach. Three of four meeting it is a hole round
+ * the axis (an open slot on one side still counts). A point inside the material of a shape that
+ * bounds a volume (an odd number of crossings along one more ray) is a screw sunk in it.
+ */
+function holds(scene, fastener, other) {
+  const line = fastenerLine(scene.parts[fastener.parts[0]]);
+  const reach = line.width / 2 + EXPLODE.holdReach;
+  const near = [fastener.box[0].map((v) => v - reach), fastener.box[1].map((v) => v + reach)];
+  const [u, v] = squareTo(line.axis);
+  const sideways = [u, scaled(u, -1), v, scaled(v, -1)];
+  const count = Math.max(EXPLODE.holdPoints, Math.ceil((EXPLODE.holdSpan * line.length) / EXPLODE.holdStep) + 1);
+  const points = [];
+  for (let i = 0; i < count; i++) {
+    const t = (count === 1 ? 0 : (i / (count - 1) - 0.5) * EXPLODE.holdSpan) * line.length;
+    points.push([line.centre[0] + line.axis[0] * t, line.centre[1] + line.axis[1] * t, line.centre[2] + line.axis[2] * t]);
+  }
+  for (const target of other.parts.map((index) => scene.parts[index])) {
+    if (!boxesOverlap(target.box, near, 0)) continue;
+    tick(scene);
+    const directions = sideways.map((d) => toLocalDirection(target, d));
+    const through = target.shape.side === DoubleSide ? null : toLocalDirection(target, INSIDE_RAY);
+    for (const [x, y, z] of points) {
+      let met = 0;
+      for (let k = 0; k < 4 && met + (4 - k) >= 3; k++) {
+        toLocalPoint(target, x, y, z, ray.origin);
+        ray.direction.set(directions[k][0], directions[k][1], directions[k][2]);
+        if (target.shape.bvh.raycastFirst(ray, DoubleSide, 0, reach)) met += 1;
+      }
+      if (met >= 3) return true;
+      if (!through) continue;
+      toLocalPoint(target, x, y, z, ray.origin);
+      ray.direction.set(through[0], through[1], through[2]);
+      if (target.shape.bvh.raycast(ray, DoubleSide).length % 2 === 1) return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Sets of parts that are probably put together first and fitted as one piece. A fastener that was
+ * forced out and does not reach the base sits on the inside of something that can come off: fans
+ * screwed to the underside of a cover, a handle screwed on from behind a front panel. While the
+ * product is closed such a screw has no way out, so it, and whatever it holds, ends up boxed in.
+ * Declared as a unit in a hints file, the set comes off whole and the screws inside it stay put.
+ *
+ * The rule. What a fastener HOLDS here is every body of kind 'part' (never the base, a cable or
+ * another fastener) that it holds by the rule of `holds` below, whether or not that body is in its
+ * way. Each forced fastener that does not touch the base is joined with what it holds; sets that
+ * share a body merge, and a set that holds no part is dropped. Then every other fastener that does
+ * not touch the base and holds only bodies of one set joins that set.
+ * @returns {string[][]} part ids per set, in parts.json order; sets in the order of their first part
+ */
+function suggestUnits(scene, base, forced, partEntries) {
+  const { bodies } = scene;
+  const reachesBase = (fastener) => touches(scene, fastener, base, EXPLODE.touch);
+  const seeds = [...forced].sort((a, b) => a - b).filter((index) => bodies[index].kind === 'fastener' && !reachesBase(bodies[index]));
+  if (seeds.length === 0) return [];
+  const holdsOf = (fastener) => bodies.filter((other) => other.kind === 'part' && holds(scene, fastener, other)).map((other) => other.index);
+
+  let sets = [];
+  for (const seed of seeds) {
+    const held = holdsOf(bodies[seed]);
+    if (held.length === 0) continue;
+    let joined = new Set([seed, ...held]);
+    // Sets that share a body with this one become one set.
+    const apart = [];
+    for (const set of sets) {
+      if ([...set].some((index) => joined.has(index))) joined = new Set([...set, ...joined]);
+      else apart.push(set);
+    }
+    sets = [...apart, joined];
+  }
+  if (sets.length === 0) return [];
+
+  // Other screws that hold nothing but parts of one set (a second screw through the same fan, not forced itself) go with it.
+  for (const body of bodies) {
+    if (body.kind !== 'fastener' || sets.some((set) => set.has(body.index)) || reachesBase(body)) continue;
+    const held = holdsOf(body);
+    if (held.length === 0) continue;
+    const home = sets.find((set) => held.every((index) => set.has(index)));
+    if (home) home.add(body.index);
+  }
+
+  return sets
+    .map((set) => [...set].flatMap((index) => bodies[index].parts).sort((a, b) => a - b))
+    .sort((a, b) => a[0] - b[0])
+    .map((indexes) => indexes.map((i) => partEntries[i].id));
 }
 
 // ---------------------------------------------------------------- base
@@ -1063,18 +1205,22 @@ export function spreadDistances(bodies, { gap, minTravel, hover, airScale = 1 })
  *   info.leaving: { moving, up, otherUp, otherName, downIds }: how many parts (cables left out) move, how
  *   many of them leave along the declared up, how many along the other direction that could be up, and
  *   the parts other than fasteners that leave downwards.
- *   info.coverIds: the parts treated as covers; info.coverAir: the room left under them, millimetres.
+ *   info.coverIds: the parts treated as covers; info.coverSets: one { ids, largestId } per cover (a cover
+ *   may be a unit of several parts); info.coverAir: the room left under them, millimetres.
+ *   info.suggestedUnits: sets of part ids that look as if they are put together first and fitted as one
+ *   piece (boxed-in screws on the inside of a part that comes off), for the person to declare as units.
  *   info.hints: { unknownIds, problems }: what is wrong with the hints. info.seconds: where the time went.
  *   With `trace: true`, info.trace lists every body's options and what is in the way of each.
+ *   `suggest` stands in for the working out of info.suggestedUnits, for tests only.
  */
-export function explodeAnalysis({ parts: partEntries, groups, geometries, up = '+Z', hints = null, maxSeconds = EXPLODE.maxSeconds, trace = false }) {
+export function explodeAnalysis({ parts: partEntries, groups, geometries, up = '+Z', hints = null, maxSeconds = EXPLODE.maxSeconds, trace = false, suggest = suggestUnits }) {
   const byId = new Map();
   const otherName = up === '+Y' ? '+Z' : '+Y';
   const info = {
     baseId: null, baseIds: [], baseSource: 'auto', layers: 0, units: 0, declaredUnits: 0, fallbackIds: [], lipIds: [],
     gap: 0, gapScale: 0, sizeRatio: [1, 1, 1], blownBox: null, blownSize: null,
     leaving: { moving: 0, up: 0, otherUp: 0, otherName, downIds: [] }, hints: { unknownIds: [], problems: [] },
-    coverIds: [], coverAir: 0,
+    coverIds: [], coverSets: [], coverAir: 0, suggestedUnits: [],
   };
   if (partEntries.length === 0) return { byId, info };
   const upAxis = upVector(up);
@@ -1353,6 +1499,13 @@ export function explodeAnalysis({ parts: partEntries, groups, geometries, up = '
     covers.push(body.index);
   }
   info.coverIds = idsOf(covers);
+  // One cover may be a unit of several parts: the report speaks of it as one cover, named after its largest part.
+  info.coverSets = covers.map((index) => {
+    const members = bodies[index].parts;
+    let largest = members[0];
+    for (const i of members) if (boxDiagonal(partEntries[i].bbox) > boxDiagonal(partEntries[largest].bbox) + 1e-9) largest = i;
+    return { ids: members.map((i) => partEntries[i].id), largestId: partEntries[largest].id };
+  });
 
   // Distances: the widest gap, and with it the most air under a cover, that keeps the blown-up
   // model within the size aim. The air under a cover is cut back before the gap is.
@@ -1385,6 +1538,14 @@ export function explodeAnalysis({ parts: partEntries, groups, geometries, up = '
     const host = bodies[body.host];
     const touched = host.parts.length === 1 ? host.parts[0] : host.parts.find((index) => touches(scene, body, { parts: [index] }, EXPLODE.touch));
     hostId.set(body.index, partEntries[touched ?? host.parts[0]].id);
+  }
+
+  // Last, once the blow-up itself is worked out: a suggestion that fails for any reason (the time
+  // limit included) leaves the blow-up as it is and simply suggests nothing.
+  try {
+    info.suggestedUnits = suggest(scene, base, forced, partEntries);
+  } catch {
+    info.suggestedUnits = [];
   }
 
   clock.push(performance.now());

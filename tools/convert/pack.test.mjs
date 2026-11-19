@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { decodeGlb } from './glb.mjs';
 import { IDENTITY, boxDifference, boxOfPositions, transformBox } from './matrix.mjs';
-import { FAILED_REPORT, checkOptions, defaultFront, outcomeLines, pack, withDefaults } from './pack.mjs';
+import { FAILED_REPORT, checkOptions, defaultFront, directionLine, outcomeLines, pack, withDefaults } from './pack.mjs';
 import { cuboid, emptyMesh, merged, protoBytes, slab, sphere, tetrahedron } from './testmeshes.mjs';
 
 let work;
@@ -452,6 +452,16 @@ describe('up and front options', () => {
     expect(withDefaults({ id: 'demo', up: '+Y', front: '-X' })).toEqual({ id: 'demo', up: '+Y', front: '-X' });
     expect(() => checkOptions(withDefaults({ id: 'demo', up: '+Y' }))).not.toThrow();
     expect(() => checkOptions(withDefaults({ id: 'demo', up: '+Y', front: '-Y' }))).toThrow(/points along the up direction/);
+  });
+
+  it('says which way is up and which side is the front, and how to change the front', () => {
+    expect(directionLine(withDefaults({ id: 'demo' }), {})).toBe(
+      'Up is +Z (the default) and the front faces -Y (the default). The FRONT label on the floor of the viewer goes on that side. If it is on the wrong side, convert again with --front and one of -Y, +Y, -X, +X.',
+    );
+    const given = { up: '+Y', front: '-X' };
+    expect(directionLine(withDefaults({ id: 'demo', ...given }), given)).toBe(
+      'Up is +Y and the front faces -X. The FRONT label on the floor of the viewer goes on that side. If it is on the wrong side, convert again with --front and one of -X, +X, -Z, +Z.',
+    );
   });
 
   it('writes the defaulted front into parts.json, and refuses a bad pair before reading anything', async () => {

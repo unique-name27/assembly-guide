@@ -12,7 +12,7 @@
 import { indexParts } from '../guide/resolve';
 import type { Piece } from '../schema/guide';
 import type { PartClass, PartEntry, PartsFile } from '../schema/parts';
-import { nameWords } from './names';
+import { nameWords, withoutExporterEnding } from './names';
 import { pnKey, recognisePartNumber } from './partNumber';
 
 export interface Kind {
@@ -64,10 +64,10 @@ export interface KindIndex {
 
 const withoutMirror = (g: string): string => (g.endsWith('m') ? g.slice(0, -1) : g);
 
-/** A CAD name without the part number it starts with. */
+/** A CAD name without the part number it starts with, and without an exporter's version ending (" v7"). */
 export function cadWords(name: string | null, pn: string | null): string[] {
   if (!name) return [];
-  let rest = name;
+  let rest = withoutExporterEnding(name);
   if (pn && rest.toUpperCase().startsWith(pn.toUpperCase())) rest = rest.slice(pn.length);
   return nameWords(rest);
 }
@@ -238,4 +238,16 @@ export function seenOf(parts: PartsFile, indices: readonly number[]): { cad: str
     else seen.push({ cad: part.name, pn: part.pn, class: part.class, parts: 1 });
   }
   return seen;
+}
+
+/** A note made by seenOf with each CAD name's exporter ending set aside ("Fan v6" and "Fan v7" are one entry, Fan): two notes alike in this are the same parts. */
+export function seenWithoutEndings(seen: readonly { cad: string | null; pn: string | null; class: PartClass; parts: number }[]): { cad: string | null; pn: string | null; class: PartClass; parts: number }[] {
+  const out: { cad: string | null; pn: string | null; class: PartClass; parts: number }[] = [];
+  for (const each of seen) {
+    const cad = each.cad === null ? null : withoutExporterEnding(each.cad);
+    const entry = out.find((other) => other.cad === cad && other.pn === each.pn && other.class === each.class);
+    if (entry) entry.parts += each.parts;
+    else out.push({ cad, pn: each.pn, class: each.class, parts: each.parts });
+  }
+  return out;
 }

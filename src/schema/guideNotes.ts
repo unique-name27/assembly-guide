@@ -114,7 +114,7 @@ export interface BindingNotes {
   };
   _review?: {
     /** How the row found its kind of part. */
-    how: 'pn' | 'alias' | 'cad-name' | 'name' | 'author';
+    how: 'pn' | 'pn-name' | 'alias' | 'cad-name' | 'name' | 'author';
     /** Name matches only: the score, 0 to 1. */
     score?: number;
     /** How the particular parts were chosen when the model has more of the kind than the row uses. */

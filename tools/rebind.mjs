@@ -14,6 +14,11 @@
 // same size of the shape's own box (to 0.01 mm), and the same mirroring. "The same place" is the
 // same placement (to 0.01 mm, and the same turn). Without the old parts.json nothing can be proven
 // for a model that changed, so every binding is then "not compared" and needs the author.
+//
+// A CAD name that changed only in the version ending the exporter raises on every save ("Fan v6"
+// to "Fan v7", see tools/convert/ids.mjs) is not another label: that part is still "the same". The
+// report lists such parts in one line, so nothing is hidden.
+import { onlyVersionDiffers } from './convert/ids.mjs';
 
 const MOVE_MM = 0.01;
 const TURN = 1e-4;
@@ -67,14 +72,23 @@ function expand(index, piece) {
 }
 
 const plainName = (part) => part?.name ?? part?.inst ?? 'a part with no name';
-/** Which of a part's two labels differ between two parts: its name in the CAD file, and its part number. */
+/**
+ * Which of a part's two labels differ between two parts: its name in the CAD file, and its part
+ * number. A name that differs only in the exporter's version ending does not count (see versionOf).
+ */
 function relabelled(a, b) {
   const out = [];
-  if ((a.name ?? null) !== (b.name ?? null)) out.push({ field: 'name', from: a.name ?? null, to: b.name ?? null });
+  if ((a.name ?? null) !== (b.name ?? null) && !onlyVersionDiffers(a.name, b.name)) out.push({ field: 'name', from: a.name ?? null, to: b.name ?? null });
   if ((a.pn ?? null) !== (b.pn ?? null)) out.push({ field: 'pn', from: a.pn ?? null, to: b.pn ?? null });
   return out;
 }
+/** { from, to } when the CAD name changed only in its version ending ("Fan v6" to "Fan v7"), else null. */
+function versionOf(a, b) {
+  return onlyVersionDiffers(a.name, b.name) ? { from: a.name, to: b.name } : null;
+}
 const lastSegment = (id) => id.split('/').pop();
+/** "X is now called Y", with the last part of each id; the whole ids when only a group above changed, so the words say what changed. */
+const renameWords = (old, now) => (lastSegment(old) === lastSegment(now) ? `${old} is now called ${now}` : `${lastSegment(old)} is now called ${lastSegment(now)}`);
 const many = (n, one, more) => (n === 1 ? one : more);
 /** True when two ids differ only in the number the converter gives same-named parts ("dimm#0", "dimm#1"). */
 const sameStem = (a, b) => a.replace(/#\d+$/, '') === b.replace(/#\d+$/, '');
@@ -82,6 +96,7 @@ const sameStem = (a, b) => a.replace(/#\d+$/, '') === b.replace(/#\d+$/, '');
 /**
  * Compares two conversions part by part. Every old part gets one fate:
  *   same       same id, same shape, same place, same name in the CAD file and same part number
+ *              (a name that changed only in its version ending counts as the same; "versions" lists those)
  *   relabelled same id, shape and place, but another name in the CAD file or another part number
  *   moved      same id and shape, another place (or another way out in the blow-up)
  *   reshaped   same id and place, another shape
@@ -100,6 +115,8 @@ export function compareModels(from, to) {
   const newTaken = new Set();
   const signOld = new Map(from.parts.map((part) => [part.id, shapeSign(from, part)]));
   const signNew = new Map(to.parts.map((part) => [part.id, shapeSign(to, part)]));
+  // Old parts whose CAD name changed only in its version ending, with the new name: [id, from, to].
+  const versions = [];
   for (const old of from.parts) {
     const now = b.byId.get(old.id);
     if (!now) continue;
@@ -114,6 +131,10 @@ export function compareModels(from, to) {
       const was = from.parts.find((other) => other.id !== old.id && signOld.get(other.id) === signOld.get(old.id) && samePlace(other.m, now.m));
       fate.set(old.id, was ? { kind: 'swapped', was: was.id } : { kind: 'moved', mm: moveMm(old.m, now.m) });
     } else fate.set(old.id, sameAt ? { kind: 'reshaped' } : { kind: 'changed' });
+    // Only a part that is otherwise the same is listed as one whose name changed only in its version:
+    // a part that also moved or changed shape is listed under that, and needs the author.
+    const version = versionOf(old, now);
+    if (version && fate.get(old.id).kind === 'same') versions.push([old.id, version.from, version.to]);
   }
   // A new id for the same part is believed only when it is the one reading: one part gone, one new
   // part, the same shape in the same place, the same CAD name and part number, and no second part
@@ -129,6 +150,8 @@ export function compareModels(from, to) {
     if (one && relabelled(old, one).length === 0) {
       newTaken.add(one.id);
       fate.set(old.id, { kind: 'renamed', to: one.id });
+      const version = versionOf(old, one);
+      if (version) versions.push([old.id, version.from, version.to]);
     } else if (one) fate.set(old.id, { kind: 'removed', twins: [one.id], other: plainName(one) });
     else fate.set(old.id, here.length > 0 || rivals.length > 0 ? { kind: 'removed', twins: here.map((part) => part.id), doubled: rivals.length > 0 } : { kind: 'removed' });
   }
@@ -142,7 +165,10 @@ export function compareModels(from, to) {
   const before = count(from);
   const after = count(to);
   const counts = [...before].filter(([name, n]) => after.has(name) && after.get(name) !== n).map(([name, n]) => ({ name, before: n, after: after.get(name) }));
-  return { fate, added, counts, from: a, to: b };
+  // Groups (the top product among them) whose CAD name changed only in its version ending: [id, from, to].
+  const groupsNow = new Map(to.groups.map((group) => [group.id, group]));
+  const groupVersions = from.groups.filter((group) => onlyVersionDiffers(group.name, groupsNow.get(group.id)?.name)).map((group) => [group.id, group.name, groupsNow.get(group.id).name]);
+  return { fate, added, counts, versions, groupVersions, from: a, to: b };
 }
 
 /**
@@ -327,7 +353,7 @@ function judgeBindings(guide, to, from, sameConversion) {
     if (reasons.length > 0) verdicts.set(key, { key, name, state: 'author', reasons, data });
     else if (unproven)
       verdicts.set(key, { key, name, state: 'author', reasons: ['its parts are still found, but they could not be compared with the old model (give --from <old folder> to compare shapes and places)'], data: [{ kind: 'notCompared' }], notProven: true });
-    else if (renames.size > 0) verdicts.set(key, { key, name, state: 'renamed', reasons: [...renames].map(([old, now]) => `${lastSegment(old)} is now called ${lastSegment(now)} (same shape, same place)`), renames });
+    else if (renames.size > 0) verdicts.set(key, { key, name, state: 'renamed', reasons: [...renames].map(([old, now]) => `${renameWords(old, now)} (same shape, same place)`), renames });
     else verdicts.set(key, { key, name, state: 'fits', reasons: [] });
   }
   return { verdicts, cmp };
@@ -344,7 +370,7 @@ export function rebind(guide, to, from = null) {
   else if (!from) say('This is another conversion than the one the guide was written for. Without --from <folder of the old model> the parts cannot be compared, so no step can be proven to still fit.');
 
   // What changed in the model.
-  const model = { added: [], removed: [], renamed: [], moved: [], reshaped: [], relabelled: [], swapped: [], counts: [] };
+  const model = { added: [], removed: [], renamed: [], moved: [], reshaped: [], relabelled: [], swapped: [], counts: [], versions: [], groupVersions: [] };
   if (cmp) {
     for (const [id, f] of cmp.fate) {
       if (f.kind === 'removed') model.removed.push(id);
@@ -356,6 +382,8 @@ export function rebind(guide, to, from = null) {
     }
     model.added = cmp.added;
     model.counts = cmp.counts;
+    model.versions = cmp.versions.map(([id]) => id);
+    model.groupVersions = cmp.groupVersions.map(([id]) => id);
     say('');
     say('WHAT CHANGED IN THE MODEL');
     const list = (title, ids, words) => {
@@ -372,6 +400,19 @@ export function rebind(guide, to, from = null) {
     list('Name or part number changed', model.relabelled, (id) => fateWords(id, cmp.fate.get(id), cmp));
     list('Names that now point at another part', model.swapped, (id) => fateWords(id, cmp.fate.get(id), cmp));
     list('Count changed', model.counts, (c) => `${c.name}: ${c.before} before, ${c.after} now`);
+    // One line, not a list: these need nothing from the author, but they are named all the same.
+    if (cmp.versions.length > 0) {
+      const names = new Map();
+      for (const [, was, now] of cmp.versions) names.set(`"${was}" is now "${now}"`, (names.get(`"${was}" is now "${now}"`) ?? 0) + 1);
+      const ids = cmp.versions.map(([id]) => id);
+      const shown = ids.length > 25 ? `${ids.slice(0, 25).join(', ')} and ${ids.length - 25} more` : ids.join(', ');
+      say(`  Only the version number in the name changed (${ids.length}): ${[...names].map(([words, n]) => `${words}${n > 1 ? ` (${n} parts)` : ''}`).join('; ')}. ${many(ids.length, 'It is', 'They are')} the same ${many(ids.length, 'part', 'parts')} and ${many(ids.length, 'needs', 'need')} nothing from you: ${shown}.`);
+    }
+    // The same for groups of parts, the whole product among them: a group's name is shown nowhere else.
+    if (cmp.groupVersions.length > 0) {
+      const n = cmp.groupVersions.length;
+      say(`  Only the version number in the name of ${many(n, 'a group of parts', 'groups of parts')} changed (${n}): ${cmp.groupVersions.map(([id, was, now]) => `"${was}" is now "${now}" (${id})`).join('; ')}. That needs nothing from you.`);
+    }
     const nothing = Object.values(model).every((each) => each.length === 0);
     if (nothing) say('  Nothing: every part has the same name, part number, shape and place.');
   }

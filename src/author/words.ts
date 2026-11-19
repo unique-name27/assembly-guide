@@ -565,17 +565,19 @@ export function certaintyWords(row: { use: { as: string } | null; by: 'tool' | '
 }
 
 /** Why a row was matched to its part, after "Why:". */
-export function whyWords(how: 'cad-name' | 'pn' | 'alias' | 'name' | 'author', which: 'all' | 'holds' | 'author', score: number | undefined, host: string | null): string {
+export function whyWords(how: 'cad-name' | 'pn' | 'pn-name' | 'alias' | 'name' | 'author', which: 'all' | 'holds' | 'author', score: number | undefined, host: string | null): string {
   const what =
     how === 'pn'
       ? 'the same part number'
-      : how === 'alias'
-        ? 'a name you matched before'
-        : how === 'cad-name'
-          ? 'the name is word for word the CAD name'
-          : how === 'name'
-            ? `the name looks alike (${pct(score ?? 0)} in 100), matched by name`
-            : 'you chose it';
+      : how === 'pn-name'
+        ? 'the part number is written in the CAD name'
+        : how === 'alias'
+          ? 'a name you matched before'
+          : how === 'cad-name'
+            ? 'the name is word for word the CAD name'
+            : how === 'name'
+              ? `the name looks alike (${pct(score ?? 0)} in 100), matched by name`
+              : 'you chose it';
   return which === 'holds' && host ? `${what}; the model says these hold down ${theName(host)}` : what;
 }
 

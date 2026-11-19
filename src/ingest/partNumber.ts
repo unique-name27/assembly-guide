@@ -91,6 +91,47 @@ export function pnNear(a: string, b: string): 'one-off' | 'look-alike' | 'ending
   return null;
 }
 
+/**
+ * True when a row's part number is written whole inside a CAD name, as some exporters write a
+ * bought part ("cots_Vendor_GN_425-8-88-BT v4" holds "GN 425-8-88-BT"). Upper and lower case do not
+ * matter, and "_", "-", "." and spaces between the number's pieces are all one separator. Whole
+ * means it neither starts nor ends inside a run of letters and digits: "1282.1200" is not in
+ * "11282.12001". A number shorter than NEAR_MIN or with no digit is never looked for: "8" is in
+ * "M4 x 8".
+ */
+export function pnInName(pn: string, name: string): boolean {
+  const pieces = numberPieces(pn);
+  return pieces !== null && new RegExp(`(?<![A-Z0-9])${pieces.join('[\\s_.\\-]+')}(?![A-Z0-9])`).test(name.normalize('NFKC').toUpperCase());
+}
+
+/** A row's number in pieces as pnInName looks for it; null when it is too short or has no digit. */
+function numberPieces(pn: string): string[] | null {
+  const upper = pn.normalize('NFKC').toUpperCase().trim().replace(LABEL, '').replace(REVISION, '');
+  const pieces = upper.split(/[^A-Z0-9]+/).filter((piece) => piece !== '');
+  const key = pieces.join('');
+  return key.length < NEAR_MIN || !/\d/.test(key) ? null : pieces;
+}
+
+/**
+ * True when the number is written in the name as the whole of what stands there: nothing but a
+ * space, an underscore or the end of the name directly after it, and the same directly before it.
+ * "EF50151BX" is in "cots_Vendor_EF50151BX-1B000-A99" but is not complete there (more of the number
+ * follows). The spaces inside the number itself do not count: "GN 425-8-88-BT" is complete in
+ * "cots_Vendor_GN_425-8-88-BT".
+ */
+export function pnWholeInName(pn: string, name: string): boolean {
+  const pieces = numberPieces(pn);
+  return pieces !== null && new RegExp(`(?<=^|[\\s_])${pieces.join('[\\s_.\\-]+')}(?=$|[\\s_])`).test(name.normalize('NFKC').toUpperCase());
+}
+
+/** A standard's name at the start of a number ("DIN 7985", "DIN EN ISO 7046-2", "iso4762"): it names a family of parts, not one part. */
+const STANDARD = /^(?:(?:DIN|ISO|EN|ANSI|ASME|JIS|BS|IEC)[\s_.\-/]*)+\d/;
+
+/** True when a part number is a standard's number (DIN, ISO, EN, ANSI, ASME, JIS, BS or IEC, then digits). */
+export function isStandardNumber(pn: string): boolean {
+  return STANDARD.test(pn.normalize('NFKC').toUpperCase().trim().replace(LABEL, ''));
+}
+
 /** The first place two keys of the same length differ: what the row has there and what the model has. */
 export function lookAlikeAt(row: string, model: string): { row: string; model: string } | null {
   if (row.length !== model.length) return null;

@@ -31,7 +31,7 @@
 
 import { BackSide, BufferAttribute, BufferGeometry, DoubleSide, FrontSide, Ray } from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
-import { isClosed, signedVolume } from './meshcheck.mjs';
+import { solidSide } from './meshcheck.mjs';
 
 const INSET = 0.05;
 
@@ -90,7 +90,8 @@ export function passThroughs(file, geometries, { spacing = 6, kinds = ['base', '
       const buffer = new BufferGeometry();
       buffer.setAttribute('position', new BufferAttribute(new Float32Array(mesh.positions), 3));
       buffer.setIndex(new BufferAttribute(new Uint32Array(mesh.indices), 1));
-      const side = !isClosed(mesh) ? DoubleSide : signedVolume(mesh) >= 0 ? FrontSide : BackSide;
+      const outside = solidSide(mesh);
+      const side = outside === 0 ? DoubleSide : outside > 0 ? FrontSide : BackSide;
       shapes.set(key, { bvh: new MeshBVH(buffer), side, points: samplePoints(mesh, spacing) });
     }
     return shapes.get(key);

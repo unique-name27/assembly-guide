@@ -9,6 +9,7 @@ import { checkGuide, type GuideProblem } from '../guide/check';
 import { offerIn } from '../ingest/clusters';
 import { OTHER_LABEL, type IntakeNote } from '../ingest/intake';
 import { kindIndex, plainName, type Kind } from '../ingest/kinds';
+import { cadNameIs, kindsWithPnInName } from '../ingest/match';
 import { nameWords } from '../ingest/names';
 import { qtyRefused } from '../ingest/noteWords';
 import { lookAlikeAt, pnKey, pnRevision, sameSpelling } from '../ingest/partNumber';
@@ -734,7 +735,8 @@ const squeezedName = (text: string): string =>
 
 /**
  * What the model has for a row, whatever the row was made: the kinds that carry its part number;
- * else the one kind or sub-assembly its "Name in the CAD file" cell names exactly; else, for a row
+ * else the kinds whose CAD name holds that number (as the matcher finds it); else the one kind or
+ * sub-assembly its "Name in the CAD file" cell names exactly (an exporter's ending set aside); else, for a row
  * with no number, the one kind whose name is the row's name, word for word. `pieces` is how many of it the model has
  * (a ready-built piece counts once), `said` what the model calls it. Null when the model has none.
  */
@@ -744,11 +746,18 @@ function inModel(row: DraftRow, cadName: string | undefined, view: View): { by: 
   const byNumber = key === '' ? [] : (view.index.byPn.get(key) ?? []).filter((kind) => kind.inside === null);
   if (byNumber.length > 0 && row.said.pn !== undefined) return { by: 'pn', said: row.said.pn, pieces: count(byNumber) };
   const loose = view.kinds.filter((kind) => kind.inside === null);
+  // (As the matcher: else the number written inside the CAD name of one kind of part.)
+  const inName = key === '' || row.said.pn === undefined ? [] : kindsWithPnInName(row.said.pn, loose);
+  const holder = inName[0];
+  if (inName.length === 1 && holder) return { by: 'cad-name', said: holder.cad ?? row.said.pn ?? '', pieces: holder.pieces.length };
+  if (inName.length > 1 && row.said.pn !== undefined) return { by: 'pn', said: row.said.pn, pieces: count(inName) };
   const asked = cadName !== undefined ? squeezedName(cadName) : '';
-  if (asked !== '') {
-    // (As the matcher reads that cell: the CAD name, the CAD name without the part number it starts with, or the name of one piece.)
+  if (asked !== '' && cadName !== undefined) {
+    // (As the matcher reads that cell: the CAD name, the CAD name without the part number it starts with, or the name of one piece,
+    // each also with the exporter's ending set aside.)
+    const same = cadNameIs(cadName);
     const tail = (kind: Kind): string => (kind.cad !== null && kind.pn !== null && kind.cad.toUpperCase().startsWith(kind.pn.toUpperCase()) ? squeezedName(kind.cad.slice(kind.pn.length)) : '');
-    const hits = loose.filter((kind) => (kind.cad !== null && (squeezedName(kind.cad) === asked || tail(kind) === asked)) || kind.inst.some((inst) => inst !== null && squeezedName(inst) === asked));
+    const hits = loose.filter((kind) => (kind.cad !== null && (same(kind.cad) || tail(kind) === asked)) || kind.inst.some((inst) => inst !== null && same(inst)));
     const hit = hits[0];
     if (hits.length === 1 && hit) return { by: 'cad-name', said: hit.cad ?? cadName ?? '', pieces: hit.pieces.length };
     const groups = hits.length === 0 ? view.index.groups.filter((group) => (group.cad !== null && squeezedName(group.cad) === asked) || (group.inst !== null && squeezedName(group.inst) === asked)) : [];

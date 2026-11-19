@@ -1,25 +1,28 @@
 /**
  * WHAT a row is: which kind of part of the model a row of the file names.
  *
- * The rules, first that applies: the "Name in the CAD file" cell, an exact part number, a name
+ * The rules, first that applies: the "Name in the CAD file" cell, an exact part number (or one
+ * written whole inside a CAD name), a name
  * the author matched before in this draft, a part number that is nearly one of the model's
  * (never accepted), and last the name, scored word by word.
  *
  * Nothing is silently guessed. Accepted without a question: an exact CAD name, an exact part
- * number, a name the author confirmed before, or a name that scores 0.85 or more AND is backed
+ * number (or one written whole inside the name of a single kind of part, not a standard's number,
+ * with no size that disagrees), a name the author confirmed before, or a name that scores 0.85 or more AND is backed
  * by the quantity, a clear lead and no part number that disagrees. Everything else is a question.
  */
 import type { IntakeLine } from './intake';
 import { kindIndex, type Kind } from './kinds';
 import { CABLE_NAME_WORDS, FASTENER_NAME_WORDS } from './lexicon';
-import { headWord, nameScore, nameWords } from './names';
-import { pnKey, pnNear } from './partNumber';
+import { headWord, isSize, nameScore, nameWords, withoutExporterEnding } from './names';
+import { isStandardNumber, pnInName, pnKey, pnNear, pnWholeInName } from './partNumber';
 import type { Vocabulary } from './procedure';
 
 export interface Candidate {
   /** A kind's id, or "g:" and a group id for a sub-assembly named in the "Name in the CAD file" cell. */
   kind: string;
-  how: 'cad-name' | 'pn' | 'alias' | 'pn-near' | 'name';
+  /** 'pn-name': the row's part number is written whole inside the part's CAD name. */
+  how: 'cad-name' | 'pn' | 'pn-name' | 'alias' | 'pn-near' | 'name';
   /** 0 to 1; null for a near part number, which carries no score. */
   score: number | null;
   near?: 'one-off' | 'look-alike' | 'ending';
@@ -70,6 +73,27 @@ export function kindScore(row: readonly string[], kind: Kind): number {
   return round(score);
 }
 
+/** True when the row's words carry a size (M4x8, 64gb) and the kind's name carries sizes too, none of them that one. */
+export function sizesDisagree(row: readonly string[], kind: Kind): boolean {
+  const mine = row.filter(isSize);
+  if (mine.length === 0) return false;
+  const theirs = new Set(kind.names.flat().filter(isSize));
+  return theirs.size > 0 && mine.some((size) => !theirs.has(size));
+}
+
+/** The kinds with no number of their own whose CAD name (without the exporter's ending) holds this part number: rule 2's second half. */
+export function kindsWithPnInName(pn: string, kinds: readonly Kind[]): Kind[] {
+  return kinds.filter((kind) => kind.pn === null && kind.cad !== null && pnInName(pn, withoutExporterEnding(kind.cad)));
+}
+
+/** Whether a CAD name is the one a "Name in the CAD file" cell gives: exactly, or with the exporter's endings set aside on both sides. */
+export function cadNameIs(cell: string): (name: string) => boolean {
+  const asked = squeezed(cell);
+  // ("Fan v7" and "Fan v7:2" are the name Fan.)
+  const bare = squeezed(withoutExporterEnding(cell.trim()));
+  return (name) => squeezed(name) === asked || (bare !== '' && squeezed(withoutExporterEnding(name)) === bare);
+}
+
 /** The kinds an alias points at: by part number, or by CAD name and shape. */
 export function aliasKinds(alias: Alias, kinds: readonly Kind[]): Kind[] {
   const { to } = alias;
@@ -97,11 +121,13 @@ export function matchLine(line: Pick<IntakeLine, 'pn' | 'name' | 'cadName' | 'qt
   // 1. The "Name in the CAD file" cell: a product name, an instance name or a group name, exactly.
   if (line.cadName && squeezed(line.cadName.value) !== '') {
     const asked = squeezed(line.cadName.value);
+    // (Also with an exporter's endings set aside on both sides.)
+    const same = cadNameIs(line.cadName.value);
     const hits = kinds.filter((kind) => {
       // (The name without its number only when the name really starts with the number: MAINBOARD-ASSY does not start with MBD-X13DEG-QT.)
       const tail = kind.cad !== null && kind.pn !== null && kind.cad.toUpperCase().startsWith(kind.pn.toUpperCase()) ? squeezed(kind.cad.slice(kind.pn.length)) : '';
-      if (kind.cad !== null && (squeezed(kind.cad) === asked || (tail !== '' && tail === asked))) return true;
-      return kind.inst.some((inst) => inst !== null && squeezed(inst) === asked);
+      if (kind.cad !== null && (same(kind.cad) || (tail !== '' && tail === asked))) return true;
+      return kind.inst.some((inst) => inst !== null && same(inst));
     });
     const loose = hits.filter((kind) => kind.inside === null);
     if (loose.length === 1 && loose[0]) {
@@ -127,16 +153,25 @@ export function matchLine(line: Pick<IntakeLine, 'pn' | 'name' | 'cadName' | 'qt
     }
   }
 
-  // 2. An exact part number.
+  // 2. An exact part number. Else the number written whole inside CAD names, as an exporter writes a
+  // bought part ("cots_Vendor_GN_425-8-88-BT v4"); it counts the same, and two different parts that
+  // both hold it are a tie for the author, never a guess. (A part with a number of its own is not
+  // searched: its name holding another number is no reason to think the row is it.)
   const rowKey = line.pn ? pnKey(line.pn.value) : '';
   let pnMissing = false;
   if (rowKey !== '') {
-    const hits = index.byPn.get(rowKey) ?? [];
+    let how: 'pn' | 'pn-name' = 'pn';
+    let hits = index.byPn.get(rowKey) ?? [];
+    const written = line.pn?.value ?? '';
+    if (hits.length === 0) {
+      hits = kindsWithPnInName(written, kinds);
+      how = 'pn-name';
+    }
     const loose = hits.filter((kind) => kind.inside === null);
     const found = loose.length > 0 ? loose : hits;
     if (found.length === 1 && found[0]) {
       const kind = found[0];
-      if (kind.inside !== null) return { band: 'check', candidates: [{ kind: kind.id, how: 'pn', score: 1, inside: true }], tie: false, question: 'ROW_INSIDE_BUILT' };
+      if (kind.inside !== null) return { band: 'check', candidates: [{ kind: kind.id, how, score: 1, inside: true }], tie: false, question: 'ROW_INSIDE_BUILT' };
       if (words.length > 0 && kindScore(words, kind) < DISAGREE) {
         const other = kinds
           .filter((each) => each !== kind && each.inside === null && each.names.length > 0)
@@ -147,7 +182,7 @@ export function matchLine(line: Pick<IntakeLine, 'pn' | 'name' | 'cadName' | 'qt
           return {
             band: 'check',
             candidates: [
-              { kind: kind.id, how: 'pn', score: 1, inside: false },
+              { kind: kind.id, how, score: 1, inside: false },
               { kind: other.each.id, how: 'name', score: other.score, inside: false },
             ],
             tie: false,
@@ -155,10 +190,21 @@ export function matchLine(line: Pick<IntakeLine, 'pn' | 'name' | 'cadName' | 'qt
           };
         }
       }
-      return sure(kind.id, 'pn');
+      // A number found in a name is taken as the part only when it is the whole number there, is not a standard (which names a
+      // family of parts), and the row's size is the part's. Else the author checks it, that part offered first.
+      if (how === 'pn-name' && (!pnWholeInName(written, withoutExporterEnding(kind.cad ?? '')) || isStandardNumber(written) || sizesDisagree(words, kind))) {
+        const others = words.length === 0 ? [] : kinds.filter((each) => each !== kind && each.names.length > 0).map((each) => ({ each, score: kindScore(words, each) }));
+        const listed = others
+          .filter((scored) => scored.score >= LISTED)
+          .sort((a, b) => b.score - a.score)
+          .slice(0, 4)
+          .map((scored): Candidate => ({ kind: scored.each.id, how: 'name', score: scored.score, inside: scored.each.inside !== null }));
+        return { band: 'check', candidates: [{ kind: kind.id, how, score: 1, inside: false }, ...listed], tie: false, question: 'ROW_UNSURE' };
+      }
+      return sure(kind.id, how);
     }
     if (found.length > 1) {
-      return { band: 'check', candidates: found.slice(0, 5).map((kind) => ({ kind: kind.id, how: 'pn' as const, score: 1, inside: kind.inside !== null })), tie: true, question: 'ROW_UNSURE' };
+      return { band: 'check', candidates: found.slice(0, 5).map((kind) => ({ kind: kind.id, how, score: 1, inside: kind.inside !== null })), tie: true, question: 'ROW_UNSURE' };
     }
     pnMissing = true;
   }
