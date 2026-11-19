@@ -170,4 +170,19 @@ describe('page settings', () => {
     expect(later.reduceMotion()).toBe(true);
     expect(later.singleKeys()).toBe(false);
   });
+
+  it('start with "Sounds" off, keep it under ag-sounds, and remember it either way', () => {
+    const storage = fakeStorage();
+    const settings = createPageSettings(storage);
+    expect(settings.sounds()).toBe(false);
+    settings.setSounds(true);
+    expect(storage.getItem('ag-sounds')).toBe('1');
+    expect(createPageSettings(storage).sounds()).toBe(true);
+    settings.setSounds(false);
+    expect(storage.getItem('ag-sounds')).toBe('0');
+    expect(createPageSettings(storage).sounds()).toBe(false);
+    // Anything else kept there is off.
+    storage.setItem('ag-sounds', 'yes');
+    expect(createPageSettings(storage).sounds()).toBe(false);
+  });
 });

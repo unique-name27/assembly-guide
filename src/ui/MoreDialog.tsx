@@ -1,6 +1,6 @@
 /**
  * "More" (called "Menu" where the step card is under the picture): the look, "Reduce motion",
- * the single-key shortcuts and their list, "Share this step", the model check and the guide check,
+ * "Sounds" (off at first; see player/sound.ts), the single-key shortcuts and their list, "Share this step", "Print the steps", the model check and the guide check,
  * and "Leave the steps". Where the card is under the picture it also holds the way to Steps, Kit
  * and Find, which have no room in the card's head there.
  */
@@ -12,6 +12,7 @@ import { GuideCheck } from './GuideCheck';
 import { LookPicker } from './LookPicker';
 import { ModelCheck } from './ModelCheck';
 import { SEARCH_ID } from './PartList';
+import { PrintLink } from './PrintLink';
 import { ShareStep } from './ShareStep';
 import { openWriting } from './writeMode';
 
@@ -22,7 +23,7 @@ const KEYS: [string, string][] = [
   ['B', 'Back'],
   ['R', 'Play, pause or replay the step'],
   ['S', 'Steps'],
-  ['K', 'Kit'],
+  ['K', 'Kit (also in Look around)'],
   ['/', 'Find a part'],
   ['W', 'Show where the selected part goes'],
   ['F', 'Frame this step'],
@@ -60,6 +61,13 @@ export function MoreDialog({ engine, player, lists }: { engine: Engine; player: 
             </span>
           </label>
           <label class="check-row">
+            <input type="checkbox" id="sounds" checked={settings.sounds} onChange={(event) => player.setSounds(event.currentTarget.checked)} />
+            <span>
+              Sounds
+              <span class="soft"> A quiet click as each piece goes in, a short tone when a step is in place, and a low sound when a step has a warning.</span>
+            </span>
+          </label>
+          <label class="check-row">
             <input type="checkbox" id="single-keys" checked={settings.singleKeys} onChange={(event) => player.setSingleKeys(event.currentTarget.checked)} />
             <span>
               Single-key shortcuts
@@ -83,6 +91,9 @@ export function MoreDialog({ engine, player, lists }: { engine: Engine; player: 
           </dl>
         </section>
         <ShareStep player={player} />
+        <p class="more-print">
+          <PrintLink player={player} id="more-print" />
+        </p>
         <ModelCheck />
         <GuideCheck always />
         {/* Not while a draft is being previewed: the band above has the way back to it. */}

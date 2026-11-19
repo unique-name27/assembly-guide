@@ -30,6 +30,13 @@
   --label-radius: 8px;
   --radius: 12px;
   --edge: 12px;
+  /*
+   * The home bar of a phone or a tablet (the page asks for the whole screen with viewport-fit=cover):
+   * what sits along the bottom of the window keeps this much more room under it, so nothing that is
+   * pressed lies under the bar. 0 on a screen that has none.
+   */
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --edge-bottom: calc(var(--edge) + var(--safe-bottom));
   --panel-width: 304px;
   --sheet-height: 46dvh; /* narrow screens: how tall the parts list is when its sheet is pulled up */
   --target: 44px; /* smallest touch target */
@@ -110,7 +117,7 @@ input {
   position: fixed;
   left: var(--edge);
   top: var(--edge);
-  bottom: var(--edge);
+  bottom: var(--edge-bottom);
   width: var(--panel-width);
   display: flex;
   flex-direction: column;
@@ -589,7 +596,7 @@ input {
 .dock {
   position: fixed;
   left: calc(var(--free-left) + (100vw - var(--free-left)) / 2);
-  bottom: var(--edge);
+  bottom: var(--edge-bottom);
   transform: translateX(-50%);
   width: min(720px, calc(100vw - var(--free-left) - var(--edge) * 2));
   display: flex;
@@ -1281,12 +1288,12 @@ input {
     position: fixed;
     left: var(--edge);
     right: var(--edge);
-    bottom: var(--edge);
+    bottom: var(--edge-bottom);
     display: flex;
     flex-direction: column;
     gap: 6px;
     /* Never taller than the window: when the pieces do not all fit, the parts sheet gives way (see .panel), so nothing is pushed off the top. */
-    max-height: calc(100dvh - var(--edge) * 2);
+    max-height: calc(100dvh - var(--edge) - var(--edge-bottom));
     pointer-events: none; /* the gaps between the pieces still turn the model */
   }
 

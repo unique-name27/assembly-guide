@@ -161,8 +161,18 @@ export interface Stage {
   perf(): PerfState;
   /** Calls the listener after the tier changed. */
   onQuality(listener: (state: QualityState) => void): () => void;
-  /** Canvas size in CSS pixels. */
+  /** Canvas size in CSS pixels (while a picture holds the size, the picture's: see holdPictureSize). */
   size(): { width: number; height: number };
+  /**
+   * For a picture of the step (see pictures.ts): from now on the stage draws as if the canvas were
+   * `width` x `height` CSS pixels at `ratio` drawing pixels each, whatever its real size, and
+   * every frame drawn meanwhile says nothing about speed. Only the drawing buffer changes, not the
+   * canvas's place on the page. With null the stage goes back to the canvas's own size and pixel
+   * ratio, tells those that listen for a resize, and draws a frame at once. Do all of it in one
+   * go, between two frames: nothing else may draw while a picture holds the size. False when it
+   * cannot be done (the 3D context is lost, or the stage was taken down).
+   */
+  holdPictureSize(size: { width: number; height: number; ratio: number } | null): boolean;
   onResize(listener: () => void): () => void;
   onContext(listener: (lost: boolean) => void): () => void;
   frames(): number;
@@ -178,6 +188,7 @@ export interface Stage {
  * highlights are eased towards white. (three.js's "neutral" curve also darkens every dark colour a
  * little, which crushes a dark look.) The same curve is used whether a frame is drawn straight to
  * the screen or through the extra passes, so a change of tier does not change the colours.
+ * (toneCurve.ts holds the same curve for pictures drawn into a buffer of their own: keep the two alike.)
  */
 ShaderChunk.tonemapping_pars_fragment = ShaderChunk.tonemapping_pars_fragment.replace(
   'vec3 CustomToneMapping( vec3 color ) { return color; }',
@@ -413,8 +424,29 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions): S
     shadowsStale = true;
   };
 
+  /** The size a picture holds the stage at (see holdPictureSize); null while it follows the canvas. */
+  let picture: { width: number; height: number; ratio: number } | null = null;
+  /** Sets the drawing buffers, the extra passes and the lens for this size. */
+  const applyBuffers = () => {
+    renderer.setPixelRatio(pixelRatio);
+    renderer.setSize(width, height, false);
+    if (composer) {
+      for (const target of [composer.renderTarget1, composer.renderTarget2]) {
+        if (target.samples === msaa) continue;
+        target.samples = msaa;
+        target.dispose(); // three.js makes it again, with the new setting, the next time it is drawn into
+      }
+      composer.setPixelRatio(pixelRatio);
+      composer.setSize(width, height);
+    }
+    camera.aspect = width / height;
+    camera.updateProjectionMatrix();
+  };
+
   /** Fits the drawing buffers to the canvas, the screen and the tier. Returns false when nothing changed. */
   const fitBuffers = (force: boolean): boolean => {
+    // A picture is being drawn at a size of its own: the canvas waits until it is done.
+    if (picture) return false;
     const nextWidth = canvas.clientWidth;
     const nextHeight = canvas.clientHeight;
     const cssPixels = Math.max(1, nextWidth * nextHeight);
@@ -426,19 +458,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions): S
     pixelRatio = ratio;
     msaa = samples;
     if (width === 0 || height === 0) return false;
-    renderer.setPixelRatio(ratio);
-    renderer.setSize(width, height, false);
-    if (composer) {
-      for (const target of [composer.renderTarget1, composer.renderTarget2]) {
-        if (target.samples === samples) continue;
-        target.samples = samples;
-        target.dispose(); // three.js makes it again, with the new setting, the next time it is drawn into
-      }
-      composer.setPixelRatio(ratio);
-      composer.setSize(width, height);
-    }
-    camera.aspect = width / height;
-    camera.updateProjectionMatrix();
+    applyBuffers();
     return true;
   };
 
@@ -816,6 +836,38 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions): S
     },
 
     size: () => ({ width, height }),
+
+    holdPictureSize(next) {
+      if (disposed || contextLost) {
+        // Nothing can be drawn; a size that was held is still let go of.
+        if (next === null && picture) {
+          picture = null;
+          fitBuffers(true);
+        }
+        return false;
+      }
+      if (next) {
+        if (!(next.width > 0 && next.height > 0 && next.ratio > 0)) return false;
+        picture = { ...next };
+        width = next.width;
+        height = next.height;
+        pixelRatio = next.ratio;
+        msaa = msaaFor(tier, pixelRatio, width * height);
+        applyBuffers();
+        outOfTurn = true;
+        lastWake = performance.now();
+        return true;
+      }
+      if (!picture) return true;
+      picture = null;
+      fitBuffers(true);
+      outOfTurn = true;
+      lastWake = performance.now();
+      for (const listener of resizeListeners) listener();
+      renderNow();
+      return true;
+    },
+
     onResize(listener) {
       resizeListeners.add(listener);
       return () => resizeListeners.delete(listener);

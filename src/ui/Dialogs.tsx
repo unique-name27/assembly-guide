@@ -32,9 +32,9 @@ export function DialogHost({ children }: { children: ComponentChildren }) {
  * and closes itself as `openDialog` says, after its own content has been drawn, and closes any
  * other dialog first, so the keyboard ends up inside the one that opens. The keyboard starts on
  * the element asked for in showDialog(), else on the one marked `data-first-focus`, else on the
- * first control.
+ * first control. `onClosed` is told when it has closed (by Escape, Close or closeDialog()).
  */
-export function DialogFrame({ name, title, children }: { name: DialogName; title: string; children: ComponentChildren }) {
+export function DialogFrame({ name, title, children, onClosed }: { name: DialogName; title: string; children: ComponentChildren; onClosed?: () => void }) {
   const open = openDialog.value === name;
   const element = useRef<HTMLDialogElement>(null);
   const titleId = `${name}-dialog-title`;
@@ -64,6 +64,7 @@ export function DialogFrame({ name, title, children }: { name: DialogName; title
       aria-labelledby={titleId}
       onClose={() => {
         if (openDialog.peek() === name) openDialog.value = null;
+        onClosed?.();
       }}
     >
       {open && (

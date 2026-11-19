@@ -20,14 +20,18 @@ import { trayRows } from '../guide/tray';
 import { fromWords, torqueWords } from '../guide/words';
 import { BEHIND_ID, behindWords } from '../player/announce';
 import type { PartsFile } from '../schema/parts';
-import { times } from './controls';
+import { needWords } from './wording';
 
 const capital = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
 
 export const KEY_FACTS_CLASS = 'facts-key';
 
-/** `behind`: the numbers of this step that stay behind a fitted part in its picture (see Engine.stepBehind). */
-export function StepFacts({ plan, file, n, behind = [] }: { plan: GuidePlan; file: PartsFile; n: number; behind?: readonly number[] }) {
+/**
+ * `behind`: the numbers of this step that stay behind a fitted part in its picture (see Engine.stepBehind).
+ * `behindId`: the id of that line (the description of the 3D view points at it); the print page, which
+ * shows every step at once, gives each step its own.
+ */
+export function StepFacts({ plan, file, n, behind = [], behindId = BEHIND_ID }: { plan: GuidePlan; file: PartsFile; n: number; behind?: readonly number[]; behindId?: string }) {
   const step = plan.guide.steps[n];
   const planned = plan.steps[n];
   if (!step || !planned) return null;
@@ -54,7 +58,7 @@ export function StepFacts({ plan, file, n, behind = [] }: { plan: GuidePlan; fil
                 <ul>
                   {rows.map((row) => (
                     <li key={row.binding}>
-                      <span class="need-what">{row.unit ? `${row.qty} ${row.unit} of ${row.name}` : `${times(row.qty)} ${row.name}`}</span>
+                      <span class="need-what">{needWords(row)}</span>
                       {(row.pn || row.found) && <span class="soft"> {[row.pn, row.found].filter(Boolean).join(' · ')}</span>}
                     </li>
                   ))}
@@ -65,7 +69,7 @@ export function StepFacts({ plan, file, n, behind = [] }: { plan: GuidePlan; fil
           {hidden !== null && (
             <div class="fact" data-fact="behind">
               <dt>In the picture</dt>
-              <dd id={BEHIND_ID}>{hidden}</dd>
+              <dd id={behindId}>{hidden}</dd>
             </div>
           )}
         </dl>

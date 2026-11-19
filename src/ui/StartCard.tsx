@@ -2,13 +2,17 @@
  * The way into the steps from "Look around": the button "Build it step by step" in the panel head,
  * and the start card it opens (how long, how many people, the tools, what arrives fitted), with
  * "Start at step 1" and, when a place was saved in this browser, "Continue at step 7". The page
- * never jumps to a saved place by itself.
+ * never jumps to a saved place by itself. Under them, the link "Print the steps" (PrintLink.tsx).
+ * Before them, "Kit: what is in the box" opens the kit (KitDialog.tsx); closing it comes back here.
  */
 import type { GuidePlan } from '../guide/compile';
 import { kitRows } from '../guide/tray';
 import type { Player } from '../player/controller';
 import type { ResumePoint } from '../player/stores';
 import { closeDialog, DialogFrame, showDialog } from './Dialogs';
+import { openKitFromStart, START_KIT_ID } from './KitDialog';
+import { PrintLink } from './PrintLink';
+import { minutesWords, peopleWords } from './wording';
 
 export const BUILD_ID = 'build-open';
 
@@ -28,7 +32,6 @@ export function BuildButton({ player }: { player: Player }) {
   );
 }
 
-const minutesWords = (minutes: number): string => (minutes >= 90 ? `About ${Math.round(minutes / 30) / 2} hours` : `About ${minutes} minutes`);
 
 function StartBody({ player, plan }: { player: Player; plan: GuidePlan }) {
   const { meta, title } = plan.guide;
@@ -55,7 +58,7 @@ function StartBody({ player, plan }: { player: Player; plan: GuidePlan }) {
         {meta.people !== undefined && (
           <div>
             <dt>People</dt>
-            <dd>{meta.people === 1 ? 'One person' : `${meta.people} people`}</dd>
+            <dd>{peopleWords(meta.people)}</dd>
           </div>
         )}
         <div>
@@ -89,6 +92,11 @@ function StartBody({ player, plan }: { player: Player; plan: GuidePlan }) {
           </ul>
         </details>
       )}
+      <p class="start-kit">
+        <button type="button" id={START_KIT_ID} onClick={openKitFromStart}>
+          Kit: what is in the box
+        </button>
+      </p>
       {resume?.state === 'lost' && <p class="start-note">Your place could not be found. Start at step 1 or choose a step.</p>}
       {resume?.modelChanged && resume.state === 'found' && <p class="start-note">The model was converted again since you were last here. Your place was kept: check the step before you go on.</p>}
       <div class="start-actions">
@@ -101,6 +109,9 @@ function StartBody({ player, plan }: { player: Player; plan: GuidePlan }) {
           Start at step 1
         </button>
       </div>
+      <p class="start-print">
+        <PrintLink player={player} id="start-print" />
+      </p>
     </div>
   );
 }

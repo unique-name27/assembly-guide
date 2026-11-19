@@ -1,0 +1,560 @@
+/*
+ * The print page: an ordinary scrolling document on screen, at any width down to 320 px, and black
+ * on white on paper (A4 or Letter). Every rule hangs from html[data-mode='print'], which only the
+ * print page sets (see startPrint.tsx), so nothing here touches the app's own layout.
+ *
+ * On paper: no bar, no backdrop; a step is not split over two pages (and starts a new page when
+ * "Each step on a new page" is ticked); pictures are no wider than the page; a warning, a caution
+ * and a note each have their word, their mark and their own edge, so they read apart without
+ * colour. Boxes to tick and the marks on the pictures are drawn with lines (or SVG), never with a
+ * background colour alone, which browsers leave out when printing.
+ */
+
+html[data-mode='print'],
+html[data-mode='print'] body {
+  height: auto;
+  min-height: 100%;
+  overflow: visible;
+  background: #ffffff;
+  color: #15171a;
+}
+
+/* The engine draws the pictures on the page's canvas: it must be laid out at a real size, but it is never seen and never takes the keyboard. */
+html[data-mode='print'] #stage {
+  position: fixed;
+  left: -10000px;
+  top: 0;
+  width: 640px;
+  height: 400px;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/* ---- The bar (screen only) ---- */
+
+.print-bar {
+  padding: 8px 16px 6px;
+  background: #ffffff;
+  border-bottom: 1px solid #c9ccd1;
+}
+
+/* It stays at the top while the document scrolls only where the window has room to spare for it. */
+@media (min-width: 720px) and (min-height: 600px) {
+  .print-bar {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+  }
+}
+
+.print-bar-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+  /* The width of the document's own text below it (760 less its gutters), so the two line up. */
+  max-width: 728px;
+  margin: 0 auto;
+}
+
+.print-bar button {
+  min-width: var(--target);
+  min-height: var(--target);
+  padding: 0 18px;
+  background: var(--accent);
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  color: #ffffff;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.print-bar button:hover {
+  filter: brightness(1.12);
+}
+
+.print-bar .check-row {
+  padding: 0;
+}
+
+.print-progress {
+  max-width: 728px;
+  margin: 2px auto 0;
+  color: var(--ink-soft);
+  font-size: 0.9rem;
+}
+
+/* ---- The document ---- */
+
+.print-main,
+.print-alone {
+  max-width: 760px;
+  margin: 0 auto;
+  /* (The end of the document scrolls up clear of a phone's home bar.) */
+  padding: 12px 16px calc(40px + env(safe-area-inset-bottom, 0px));
+}
+
+.print-doc {
+  overflow-wrap: break-word;
+}
+
+.print-doc h1 {
+  margin: 4px 0 8px;
+  font-size: 1.6rem;
+  line-height: 1.2;
+}
+
+.print-alone p {
+  margin: 0 0 10px;
+}
+
+.print-alone-back {
+  margin-top: 16px;
+}
+
+.print-doc h2 {
+  margin: 22px 0 8px;
+  padding-top: 8px;
+  border-top: 2px solid #15171a;
+  font-size: 1.25rem;
+  line-height: 1.25;
+}
+
+.print-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 22px;
+  margin: 0 0 8px;
+}
+
+.print-facts div {
+  display: flex;
+  gap: 6px;
+}
+
+.print-facts dt {
+  font-weight: 700;
+}
+
+.print-intro {
+  margin: 0 0 8px;
+  max-width: 62ch;
+}
+
+.print-where-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 20px;
+}
+
+.print-address {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}
+
+.print-code {
+  display: block;
+  flex: none;
+  max-width: 100%;
+  height: auto;
+  print-color-adjust: exact;
+  -webkit-print-color-adjust: exact;
+}
+
+.print-private {
+  margin: 14px 0 0;
+  padding: 8px 10px;
+  border: 2px solid #15171a;
+  border-radius: 6px;
+  font-weight: 600;
+}
+
+.print-tools {
+  margin: 0;
+  padding-left: 1.2em;
+}
+
+/* ---- Tables: the kit and the torque values ---- */
+
+.print-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.print-scroll:focus-visible {
+  outline-offset: 2px;
+}
+
+.print-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+.print-table th,
+.print-table td {
+  padding: 4px 6px;
+  border-bottom: 1px solid #9aa0a8;
+  text-align: left;
+  vertical-align: middle;
+}
+
+.print-table th {
+  border-bottom-width: 2px;
+  border-bottom-color: #15171a;
+  font-size: 0.85rem;
+}
+
+.print-table tr {
+  break-inside: avoid;
+}
+
+.print-nowrap {
+  white-space: nowrap;
+}
+
+.print-pn {
+  overflow-wrap: anywhere;
+}
+
+.print-tick-col {
+  width: 28px;
+}
+
+.print-pic-col {
+  width: 64px;
+}
+
+/* A fixed box per picture, so nothing moves as the pictures arrive; something with no shape keeps an empty one. */
+.print-part-pic {
+  display: block;
+  width: 56px;
+  height: 42px;
+}
+
+.print-part-pic img {
+  display: block;
+  width: 56px;
+  height: 42px;
+}
+
+/* An empty square to tick on paper: drawn with its edge, so it prints whatever the browser does with backgrounds. */
+.print-box {
+  display: inline-block;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  border: 2px solid #15171a;
+  border-radius: 2px;
+  vertical-align: middle;
+}
+
+/* ---- A step ---- */
+
+.print-step {
+  margin: 0 0 18px;
+  padding-top: 10px;
+  border-top: 1px solid #9aa0a8;
+  break-inside: avoid;
+}
+
+.print-group > h2 + .print-step {
+  border-top: 0;
+  padding-top: 0;
+}
+
+/*
+ * Each step on a new page: the new page starts at the section for the first step of a section (so
+ * its heading prints above that step, never alone at the foot of the page before), and at the step
+ * itself for every other step. A break after the heading could not be held off by `break-after:
+ * avoid`: a forced break always wins.
+ */
+.print-doc[data-pages='each'] .print-group,
+.print-doc[data-pages='each'] .print-step + .print-step {
+  break-before: page;
+}
+
+.print-step-title {
+  margin: 0 0 8px;
+  font-size: 1.1rem;
+  line-height: 1.25;
+}
+
+.print-count {
+  display: block;
+  color: var(--ink-soft);
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.print-shot {
+  position: relative;
+  width: 100%;
+  max-width: 640px;
+  margin: 0 0 10px;
+  border: 1px solid #c9ccd1;
+  print-color-adjust: exact;
+  -webkit-print-color-adjust: exact;
+}
+
+.print-shot img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.print-shot-waiting {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 16 / 10;
+  background: #f1f2f4;
+  color: var(--ink-soft);
+}
+
+.print-shot-missing {
+  margin: 0 0 8px;
+}
+
+/* The marks drawn over a step's picture: as the player draws them (an open ring still to do, a filled disc going in now, A a circle and B a square, a dashed edge when behind). */
+.print-marks {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.pmk-shape {
+  fill: #ffffff;
+  stroke: #15171a;
+}
+
+.pmk-filled {
+  fill: #15171a;
+}
+
+.pmk-text {
+  fill: #15171a;
+  font-family: inherit;
+  font-weight: 800;
+  text-anchor: middle;
+  dominant-baseline: central;
+}
+
+.pmk-text-filled {
+  fill: #ffffff;
+}
+
+.pmk-tick {
+  fill: #15171a;
+  font-size: 12px;
+  font-weight: 800;
+  text-anchor: middle;
+  dominant-baseline: central;
+  paint-order: stroke;
+  stroke: #ffffff;
+  stroke-width: 3px;
+}
+
+.pmk-line {
+  fill: none;
+  stroke: #15171a;
+  stroke-width: 2.5px;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.pmk-halo {
+  fill: none;
+  stroke: #ffffff;
+  stroke-width: 6px;
+  stroke-linecap: round;
+}
+
+.pmk-dot {
+  fill: #15171a;
+  stroke: #ffffff;
+  stroke-width: 1.5px;
+}
+
+.pmk-word,
+.pmk-front-word,
+.pmk-front-seen {
+  fill: #15171a;
+  font-family: inherit;
+  font-weight: 800;
+  paint-order: stroke;
+  stroke: #ffffff;
+  stroke-width: 4px;
+  stroke-linejoin: round;
+}
+
+.pmk-word {
+  font-size: 13px;
+  text-anchor: middle;
+}
+
+.pmk-front-word {
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-anchor: end;
+  dominant-baseline: central;
+}
+
+.pmk-front-seen {
+  font-size: 10px;
+  text-anchor: middle;
+  dominant-baseline: central;
+}
+
+.pmk-front .pmk-line {
+  stroke-width: 2px;
+}
+
+/* Warnings, cautions and notes: each starts with its word and has a mark of its own shape and an edge of its own. */
+.print-callout {
+  display: block;
+  margin: 0 0 6px;
+  padding: 6px 10px;
+  border: 2px solid #15171a;
+  border-radius: 6px;
+}
+
+.print-callout[data-level='warning'] {
+  border-width: 3px;
+  border-left-width: 8px;
+  background: var(--fail-bg);
+}
+
+.print-callout[data-level='caution'] {
+  border-left: 6px double #15171a;
+  background: var(--warn-bg);
+}
+
+.print-callout[data-level='note'] {
+  border-width: 2px;
+  border-style: dashed;
+}
+
+.print-callout-mark {
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  margin-right: 6px;
+  background: #15171a;
+  color: #ffffff;
+  border-radius: 3px;
+  font-size: 0.72rem;
+  font-weight: 900;
+  line-height: 1;
+  vertical-align: -3px;
+  print-color-adjust: exact;
+  -webkit-print-color-adjust: exact;
+}
+
+.print-callout[data-level='warning'] .print-callout-mark {
+  width: 20px;
+  padding-top: 5px;
+  border-radius: 0;
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+}
+
+.print-callout[data-level='caution'] .print-callout-mark {
+  border-radius: 50%;
+}
+
+/* The facts are the step card's own (StepFacts.tsx): the band of the tool and the torque keeps its lines, not its card edge. */
+.print-doc .facts-key {
+  margin-left: 0;
+  margin-right: 0;
+  padding: 4px 8px 5px;
+}
+
+.print-checks {
+  padding-top: 6px;
+  border-top: 1px solid #c9ccd1;
+}
+
+.print-checks-head {
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.print-checks ul {
+  display: grid;
+  gap: 6px;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.print-checks li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.print-checks .print-box {
+  margin-top: 1px;
+}
+
+/* ---- Paper ---- */
+
+@page {
+  margin: 14mm 12mm;
+}
+
+@media print {
+  html[data-mode='print'],
+  html[data-mode='print'] body {
+    background: #ffffff;
+    color: #000000;
+  }
+
+  .print-bar {
+    display: none;
+  }
+
+  .print-main {
+    max-width: none;
+    padding: 0;
+  }
+
+  .print-doc {
+    font-size: 11pt;
+  }
+
+  .print-doc h2,
+  .print-doc h3 {
+    break-after: avoid;
+  }
+
+  .print-doc .soft,
+  .print-count {
+    color: #333333;
+  }
+
+  .print-scroll {
+    overflow: visible;
+  }
+
+  .print-shot {
+    max-width: 100%;
+    width: 15.5cm;
+  }
+
+  .print-shot-waiting {
+    display: none;
+  }
+
+  .print-callout[data-level] {
+    background: none;
+  }
+
+  .print-doc .facts-key {
+    background: none;
+  }
+}

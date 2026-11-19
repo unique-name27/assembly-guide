@@ -74,6 +74,12 @@
 //                                                   the other runs of "Write the steps": every input file, the picture beside the
 //                                                   review, a phone, a big model, the network switched off, a draft where a guide
 //                                                   should be, and the stills (the header of tools/shots/write-more.mjs says what each holds)
+//   node tools/shots/run.mjs m7-touch <outDir>      a touch screen with a home bar at 390 x 844, 320 x 568, 844 x 390 and 768 x 1024: every
+//                                                   control of every screen (dialogs and the print page too) 44 px, in the window, clear of the home bar
+//   node tools/shots/run.mjs m7-keys <outDir>       960 x 540: the whole player and the print page by real keys alone; the keyboard always in view
+//   node tools/shots/run.mjs m7-scan <outDir>       960 x 540 and 390 x 844, three looks: the accessibility scan (tools/shots/scan.mjs)
+//   node tools/shots/run.mjs m7-print <outDir>      960 x 540: the print page: every picture drawn, none blank, every step; on screen and as printed
+//                                                   (tools/shots/m7-steps.mjs says what each of the four holds)
 //
 // <outDir> is any folder outside the repository (screenshots, the step list and a _progress.json
 // land there). run.mjs writes the step list itself, starts the preview server on port 8841, runs
@@ -109,6 +115,7 @@ import { walkPictureRuns } from './walk-pictures.mjs';
 import { walkPlayerRuns, walkUi } from './walk-steps.mjs';
 import { DRAFT_GUIDE } from './write-more.mjs';
 import { writeRuns } from './write-steps.mjs';
+import { m7Runs } from './m7-steps.mjs';
 
 const projectDir = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const GUIDE = 'standin-4u';
@@ -160,6 +167,11 @@ export const RUNS = {
   'write-faults': { size: '960x540', file: 'steps-write-faults.json', faulty: true },
   'write-stills': { size: '960x540', file: 'steps-write-stills.json' },
   'write-marks': { size: '960x540', file: 'steps-write-marks.json' },
+  // M7: touch layout, keys only, the accessibility scan, the print page (tools/shots/m7-steps.mjs).
+  'm7-touch': { size: '390x844', file: 'steps-m7-touch.json' },
+  'm7-keys': { size: '960x540', file: 'steps-m7-keys.json' },
+  'm7-scan': { size: '960x540', file: 'steps-m7-scan.json' },
+  'm7-print': { size: '960x540', file: 'steps-m7-print.json' },
 };
 
 /**
@@ -4253,6 +4265,9 @@ export function writeSteps(outDir, { distDir = join(projectDir, 'dist') } = {}) 
   } else Object.assign(lists, { 'walk-pictures': noSteps, 'walk-routes': noSteps, 'walk-big': noSteps });
   // "Write the steps": the keys-only authoring run, a still of every state, drafts, and the preview (tools/shots/write-steps.mjs).
   Object.assign(lists, writeRuns({ js, verdict, walkKit, walkUi, projectDir, outDir, big: BIG, faultGuide: DRAFT_GUIDE }));
+  // M7: touch layout, keys only, the accessibility scan, the print page.
+  const m7 = stepCount > 0 ? m7Runs({ js, verdict, walkKit, walkUi, guide: JSON.parse(readFileSync(publicSteps, 'utf8')) }) : { 'm7-touch': noSteps, 'm7-keys': noSteps, 'm7-scan': noSteps, 'm7-print': noSteps };
+  Object.assign(lists, m7);
   mkdirSync(outDir, { recursive: true });
   const files = {};
   for (const [name, steps] of Object.entries(lists)) {

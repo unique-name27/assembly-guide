@@ -141,30 +141,28 @@ async function parseGeometries(bytes: Uint8Array): Promise<Map<string, LoadedGeo
   return geometries;
 }
 
-export async function loadBundle(guideId: string, onProgress: (p: Progress) => void, signal: AbortSignal): Promise<LoadedBundle> {
+/** A download that stops half way is a connection problem, not a damaged file. */
+async function download<T>(what: string, read: () => Promise<T>, signal: AbortSignal, fail: (kind: BundleErrorKind, message: string) => BundleError): Promise<T> {
+  try {
+    return await read();
+  } catch (error) {
+    if (signal.aborted) throw error;
+    throw fail('unreachable', `The ${what} for this guide stopped downloading part of the way through.`);
+  }
+}
+
+/** Fetches and checks parts.json, the first file of a bundle. Throws BundleError as loadBundle does. */
+async function readPartsList(guideId: string, signal: AbortSignal): Promise<{ file: PartsFile; privateHere: boolean }> {
   const partsUrl = guideUrl(guideId, 'parts.json');
-  const modelUrl = guideUrl(guideId, 'model.glb');
-  const reportUrl = guideUrl(guideId, '_report.json');
   // Guide names are folder names; anything else cannot exist and must not be turned into a path.
   if (!GUIDE_ID.test(guideId)) {
     throw new BundleError('missing', guideId, [], `"${guideId}" is not a guide name. Guide names use lower-case letters, digits and dashes only.`);
   }
-  const tried = [partsUrl];
-  const fail = (kind: BundleErrorKind, message: string) => new BundleError(kind, guideId, [...tried], message);
-  // A download that stops half way is a connection problem, not a damaged file.
-  const download = async <T,>(what: string, read: () => Promise<T>): Promise<T> => {
-    try {
-      return await read();
-    } catch (error) {
-      if (signal.aborted) throw error;
-      throw fail('unreachable', `The ${what} for this guide stopped downloading part of the way through.`);
-    }
-  };
-
+  const fail = (kind: BundleErrorKind, message: string) => new BundleError(kind, guideId, [partsUrl], message);
   const partsAnswer = await fetchFile(partsUrl, signal);
   if (partsAnswer.state === 'missing') throw fail('missing', `There is no guide called "${guideId}" here.`);
   if (partsAnswer.state === 'unreachable') throw fail('unreachable', `The parts list for this guide could not be downloaded. ${partsAnswer.why}`);
-  const partsText = await download('parts list', () => partsAnswer.response.text());
+  const partsText = await download('parts list', () => partsAnswer.response.text(), signal, fail);
   let parts: unknown;
   try {
     parts = JSON.parse(partsText);
@@ -173,14 +171,32 @@ export async function loadBundle(guideId: string, onProgress: (p: Progress) => v
   }
   const problem = partsFileProblem(parts);
   if (problem) throw fail('invalid', `The parts list for this guide ${problem}. The guide needs converting again.`);
-  const file = parts as PartsFile;
+  return { file: parts as PartsFile, privateHere: isPrivateAnswer(partsAnswer.response.headers) };
+}
+
+/**
+ * The parts list of a guide alone, checked exactly as loadBundle checks it, with no model: for the
+ * print page in a browser that cannot draw 3D, whose words need the names and not the shapes.
+ */
+export async function loadPartsList(guideId: string, signal: AbortSignal): Promise<{ parts: PartsFile; privateHere: boolean }> {
+  const { file, privateHere } = await readPartsList(guideId, signal);
+  return { parts: file, privateHere };
+}
+
+export async function loadBundle(guideId: string, onProgress: (p: Progress) => void, signal: AbortSignal): Promise<LoadedBundle> {
+  const partsUrl = guideUrl(guideId, 'parts.json');
+  const modelUrl = guideUrl(guideId, 'model.glb');
+  const reportUrl = guideUrl(guideId, '_report.json');
+  const { file, privateHere } = await readPartsList(guideId, signal);
+  const tried = [partsUrl];
+  const fail = (kind: BundleErrorKind, message: string) => new BundleError(kind, guideId, [...tried], message);
   onProgress({ loaded: 0, total: file.totals.glbBytes });
 
   tried.push(modelUrl);
   const modelAnswer = await fetchFile(modelUrl, signal);
   if (modelAnswer.state === 'missing') throw fail('invalid', 'The parts list for this guide was found, but its 3D model file is missing. The guide needs publishing again.');
   if (modelAnswer.state === 'unreachable') throw fail('unreachable', `The 3D model file for this guide could not be downloaded. ${modelAnswer.why}`);
-  const bytes = await download('3D model file', () => readBytes(modelAnswer.response, file.totals.glbBytes, onProgress));
+  const bytes = await download('3D model file', () => readBytes(modelAnswer.response, file.totals.glbBytes, onProgress), signal, fail);
   if (bytes.byteLength < 12 || new DataView(bytes.buffer, bytes.byteOffset, 4).getUint32(0, true) !== GLB_MAGIC) {
     throw fail('invalid', 'The 3D model file for this guide is damaged or is not a model file.');
   }
@@ -220,5 +236,5 @@ export async function loadBundle(guideId: string, onProgress: (p: Progress) => v
     reportState = 'unreadable';
   }
 
-  return { parts: file, report, reportState, geometries, glbBytes: bytes.byteLength, privateHere: isPrivateAnswer(partsAnswer.response.headers) };
+  return { parts: file, report, reportState, geometries, glbBytes: bytes.byteLength, privateHere };
 }

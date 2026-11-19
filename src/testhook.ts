@@ -4,11 +4,13 @@
  */
 import type { Insets, ViewName, ViewNudge, Viewpoint } from './engine/camera';
 import type { AutoplayInfo, AutoplayState, Engine, EngineStats, ScreenSpot } from './engine/engine';
+import type { StepPictureResult } from './engine/pictures';
 import { tierNamed } from './engine/quality';
 import type { PerfState, QualityState } from './engine/stage';
 import { poseKey, worldAt } from './guide/pose';
 import type { GuideSession } from './guide/session';
 import type { Player } from './player/controller';
+import type { WebSound, WebSoundState } from './player/sound';
 import type { Box3 } from './schema/parts';
 import type { DraftFile } from './author/draft';
 import type { DraftAction } from './author/reduce';
@@ -102,7 +104,32 @@ export interface GuideHook {
   guideOpen(): string | null;
   /** Building step by step. */
   walk: WalkHook;
+  /** Pictures from the engine (see Engine.stepPicture and Engine.partPicture). */
+  pictures: PicturesHook;
   write: WriteHook;
+  /** "Sounds", read-only: whether it is on, how many audio contexts the page has made (none while it is off), and the cues asked for and sounded. */
+  sound: { state(): WebSoundState };
+  /** The print page (`?print=1`) only: how far it is. Set by ui/print/startPrint.tsx. */
+  print?: PrintHook;
+}
+
+/** The print page, for assertions. */
+export interface PrintHook {
+  /**
+   * `state`: loading, ready, or problem (the page says why it cannot print). `steps`: how many steps the page shows.
+   * `pictures`: "Pictures" is ticked. `wanted`: pictures to draw while it is (one per step and one per kit row with a
+   * shape; 0 while it is not). `drawn`, `failed`: pictures drawn, and pictures that could not be drawn. `done`: nothing
+   * more is being drawn or waiting to be.
+   */
+  state(): { state: 'loading' | 'ready' | 'problem'; steps: number; pictures: boolean; wanted: number; drawn: number; failed: number; done: boolean };
+}
+
+/** Pictures for paper and for the Kit. Each resolves to null when no picture can be made, and never rejects. */
+export interface PicturesHook {
+  /** The still of step `n` (counted from 1) at `width` x `height` pixels, with its marks as shares of it. It moves the stage (see Engine.stepPicture). */
+  step(n: number, width: number, height: number): Promise<StepPictureResult | null>;
+  /** A PNG data URL of just these parts, with a see-through background. Changes nothing on screen. */
+  part(ids: readonly string[], width: number, height: number): Promise<string | null>;
 }
 
 /** "Write the steps", for assertions and set-up. The keys-only run presses real keys. */
@@ -275,7 +302,7 @@ declare global {
 const NO_STATS: EngineStats = { parts: 0, meshes: 0, instancedMeshes: 0, drawCalls: 0, triangles: 0, frames: 0, shadowDraws: 0, trailLines: 0, ghostCasts: 0, ghostCastMs: 0, glbBytes: 0, loadMs: 0 };
 
 /** `startError` is why there is no engine (for example, no WebGL). `guides` brings each model its step-by-step instructions; `player` walks through them. */
-export function installTestHook(engine: Engine | null, startError: unknown, guides: GuideSession | null = null, player: Player | null = null): void {
+export function installTestHook(engine: Engine | null, startError: unknown, guides: GuideSession | null = null, player: Player | null = null, sound: WebSound | null = null): void {
   const plan = () => engine?.steps.plan() ?? null;
   const settled = (): Promise<void> => player?.settled() ?? Promise.resolve();
   const walk: WalkHook = {
@@ -454,9 +481,15 @@ export function installTestHook(engine: Engine | null, startError: unknown, guid
     settled: async () => writing.peek()?.hook.settled(),
     setNow: (iso) => writing.peek()?.hook.setNow(iso),
   };
+  const pictures: PicturesHook = {
+    step: (n, width, height) => (engine && Number.isFinite(n) ? engine.stepPicture(n - 1, { width, height }) : Promise.resolve(null)),
+    part: (ids, width, height) => (engine ? engine.partPicture(ids, { width, height }) : Promise.resolve(null)),
+  };
   window.__guide = {
     walk,
     write,
+    pictures,
+    sound: { state: () => sound?.state() ?? { on: false, made: 0, context: 'none', asked: [], sounded: [] } },
     get ready() {
       return engine ? engine.ready() : Promise.reject(startError);
     },

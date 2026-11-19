@@ -274,7 +274,7 @@ export function StepCard({ player, plan, file }: { player: Player; plan: GuidePl
           <StepChecks player={player} plan={plan} n={n} />
         </>
       ) : (
-        <DoneCard player={player} count={plan.steps.length} />
+        <DoneCard player={player} plan={plan} />
       )}
       {/* Rests on the bottom edge of the card and carries the cover of a line that edge would cut (see coverBand). Nothing to read. */}
       <div class="step-card-foot" aria-hidden="true" />

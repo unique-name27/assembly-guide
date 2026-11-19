@@ -13,13 +13,9 @@
 import type { GuidePlan } from '../guide/compile';
 import { WARNING_HEADING_CLASS, type Player } from '../player/controller';
 import type { PlayerState } from '../player/reduce';
-import type { Callout } from '../schema/guide';
 import { oncePerPress, pressUnless } from './controls';
 import { NUDGE_ID } from './StepNav';
-
-const LEVEL_WORD: Record<Callout['level'], string> = { warning: 'Warning', caution: 'Caution', note: 'Note' };
-/** The letter inside each mark; the mark's outline differs too (a triangle, a circle, a square). */
-const LEVEL_MARK: Record<Callout['level'], string> = { warning: '!', caution: '!', note: 'i' };
+import { LEVEL_MARK, LEVEL_WORD } from './wording';
 
 /** `readHere`: the warnings confirmed while this step was on screen (their buttons read "You have read this", the others "You read this earlier"). */
 export function Callouts({ player, plan, state, readHere }: { player: Player; plan: GuidePlan; state: PlayerState; readHere: ReadonlySet<string> }) {

@@ -4,8 +4,9 @@
  * shows it, because a built site never serves a private guide.
  */
 import { privateHere } from './state';
+import { PRIVATE_NOTE } from './wording';
 
-export const PRIVATE_NOTE = 'Private guide: it is only on this computer and is not on the public site. Do not share it.';
+export { PRIVATE_NOTE };
 
 export function PrivateNote() {
   if (!privateHere.value) return null;

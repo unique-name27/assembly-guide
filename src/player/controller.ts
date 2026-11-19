@@ -18,6 +18,7 @@ import { arrivalWords, hasNumbers } from './announce';
 import { CARD_ID, focusStep, keyboardLost, keyboardPlaced, watchKeyboard } from './keyboard';
 import { initialState, reduce, resolveStepRef, type Command, type PlayerEvent, type PlayerState } from './reduce';
 import { stepLink } from './shareLink';
+import { createCueFollower, SILENT, type SoundMoment, type SoundOutput } from './sound';
 import { browserLocal, browserSession, createAckStore, createPageSettings, createProgressStore, type KeyValue, type ResumePoint } from './stores';
 
 /** The places the keyboard is sent to (see StepCard.tsx and keyboard.ts). */
@@ -67,7 +68,7 @@ export interface Player {
   readonly resume: ReadonlySignal<ResumePoint | null>;
   /** Rises whenever a tick box was ticked or cleared. */
   readonly ticks: ReadonlySignal<number>;
-  readonly settings: ReadonlySignal<{ reduceMotion: boolean; singleKeys: boolean }>;
+  readonly settings: ReadonlySignal<{ reduceMotion: boolean; sounds: boolean; singleKeys: boolean }>;
   /** The id of the draft being previewed, or null for a published guide. */
   readonly draft: ReadonlySignal<string | null>;
 
@@ -108,6 +109,8 @@ export interface Player {
   checks(n: number): boolean[];
   setCheck(n: number, index: number, value: boolean): void;
   setReduceMotion(on: boolean): void;
+  /** "Sounds": switched by a person (a press), so on it plays the click once (see sound.ts). */
+  setSounds(on: boolean): void;
   setSingleKeys(on: boolean): void;
 
   /** The address of step `n` (counted from 1), as "Share this step" shows it. */
@@ -125,9 +128,11 @@ export interface PlayerOptions {
   /** Storage that lasts (the place, the settings) and storage for this tab only (warnings read). Left out: the browser's own. */
   local?: KeyValue;
   session?: KeyValue;
+  /** What plays the cues of sound.ts while "Sounds" is on. Left out: no sound at all. */
+  sound?: SoundOutput;
 }
 
-export function createPlayer({ engine, local = browserLocal(), session = browserSession() }: PlayerOptions): Player {
+export function createPlayer({ engine, local = browserLocal(), session = browserSession(), sound = SILENT }: PlayerOptions): Player {
   const progress = createProgressStore(local);
   const acks = createAckStore(session);
   const pageSettings = createPageSettings(local);
@@ -139,8 +144,23 @@ export function createPlayer({ engine, local = browserLocal(), session = browser
   const spoken = signal('');
   const resume = signal<ResumePoint | null>(null);
   const ticks = signal(0);
-  const settings = signal({ reduceMotion: pageSettings.reduceMotion(), singleKeys: pageSettings.singleKeys() });
+  const settings = signal({ reduceMotion: pageSettings.reduceMotion(), sounds: pageSettings.sounds(), singleKeys: pageSettings.singleKeys() });
   const draft = signal<string | null>(null);
+
+  // The setting as it was saved: nothing is made yet (see sound.ts), only after a key or press.
+  sound.setOn(settings.peek().sounds, false);
+  const cues = createCueFollower(sound, () => settings.peek().sounds);
+  /**
+   * The player's moment for the cues: its own state, with the engine's `t` while the engine shows
+   * that same step (during a play `t` changes on every frame; the player's state does not).
+   */
+  const feedCues = () => {
+    const current = state.peek();
+    const now = engine.steps.state();
+    const same = now.active && now.step === current.showing;
+    const moment: SoundMoment = { mode: current.mode, showing: current.showing, held: current.held, t: same ? now.t : current.t, playing: same ? now.playing : false };
+    cues.feed(moment, plan.peek());
+  };
 
   let guideId = '';
   /** The name the place, the tick boxes and the confirmed warnings are kept under: the guide's, or "draft:<id>" for a preview. */
@@ -369,11 +389,13 @@ export function createPlayer({ engine, local = browserLocal(), session = browser
     state.value = next;
     if (next.acks !== before.acks) acks.write(storeKey, next.acks);
     run(commands);
+    feedCues();
   };
 
   const stopStep = engine.on('step', (now) => {
     const was = live.peek();
     if (was.t !== now.t || was.playing !== now.playing) live.value = { t: now.t, playing: now.playing };
+    feedCues();
     const current = state.peek();
     if (!current.playing || now.playing || pendingPlay || !now.active) return;
     // The engine has stopped: at the end of the move, or part of the way (something else stopped it).
@@ -459,6 +481,8 @@ export function createPlayer({ engine, local = browserLocal(), session = browser
       resume.value = saved;
       state.value = initialState(next?.steps.length ?? 0, { place: saved?.state === 'found' ? saved.n : null, reduced: reducedMotion(), acks: acks.read(storeKey) });
       live.value = { t: 0, playing: false };
+      // Another guide, in "Look around": the cues start again from here (nothing is heard for this).
+      feedCues();
       if (next && wanted) {
         const step = wanted;
         wanted = null;
@@ -526,6 +550,12 @@ export function createPlayer({ engine, local = browserLocal(), session = browser
       setPageReducedMotion(on); // tells the state machine through onMotionChange when the answer changed
     },
 
+    setSounds(on) {
+      pageSettings.setSounds(on);
+      settings.value = { ...settings.peek(), sounds: on };
+      sound.setOn(on, true);
+    },
+
     setSingleKeys(on) {
       pageSettings.setSingleKeys(on);
       settings.value = { ...settings.peek(), singleKeys: on };
@@ -562,6 +592,7 @@ export function createPlayer({ engine, local = browserLocal(), session = browser
       stopStep();
       stopBehind();
       stopMotion();
+      sound.setOn(false, false);
     },
   };
 }

@@ -1,7 +1,7 @@
 // Checks that the loader tells apart a guide that is not there, one that could not be downloaded
 // and one whose files cannot be used. The network is replaced by a table of canned answers.
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { BundleError, classifyAnswer, guideUrl, loadBundle } from './loader';
+import { BundleError, classifyAnswer, guideUrl, loadBundle, loadPartsList } from './loader';
 
 const goodParts = {
   v: 1,
@@ -149,5 +149,23 @@ describe('loadBundle', () => {
     const error: unknown = await loadBundle('demo', () => {}, abort.signal).catch((reason: unknown) => reason);
     expect(error).not.toBeInstanceOf(BundleError);
     expect((error as Error).name).toBe('AbortError');
+  });
+});
+
+describe('loadPartsList', () => {
+  it('reads the parts list alone, never asking for the model', async () => {
+    const asked = serve({ 'parts.json': json(goodParts), 'model.glb': appPage() });
+    const { parts, privateHere } = await loadPartsList('demo', new AbortController().signal);
+    expect(parts.id).toBe('demo');
+    expect(privateHere).toBe(false);
+    expect(asked).toEqual([guideUrl('demo', 'parts.json')]);
+  });
+
+  it('fails as loadBundle fails, with the same words', async () => {
+    serve({ 'parts.json': status(404) });
+    const error = await loadPartsList('demo', new AbortController().signal).catch((reason: unknown) => reason);
+    expect(error).toBeInstanceOf(BundleError);
+    expect((error as BundleError).kind).toBe('missing');
+    expect((error as BundleError).message).toBe((await failure()).message);
   });
 });

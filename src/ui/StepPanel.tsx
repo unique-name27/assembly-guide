@@ -42,7 +42,7 @@ export function StepPanel({ player, plan, file, side }: { player: Player; plan: 
   const low = side && stepLow.value;
   const titleUp = !finished && !!step && stepTitleAway.value;
   return (
-    <aside class="step-panel" ref={ref} aria-label="Step by step" data-tall={tall ? 'true' : 'false'} data-low={low ? 'true' : 'false'}>
+    <aside class="step-panel" ref={ref} aria-label="Step by step" data-tall={tall ? 'true' : 'false'} data-low={low ? 'true' : 'false'} data-done={finished ? 'true' : 'false'}>
       <header class="step-head">
         <h1 class="step-guide">{plan.guide.title}</h1>
         <div class="step-progress">

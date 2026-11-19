@@ -9,7 +9,7 @@
 // skip the screenshot). It finishes by printing window.__guide.stats(). A failed step, a console
 // error or an uncaught exception is printed and makes the exit code 1, always.
 //
-// In a steps file a step is { "when": "<js>", "name": ..., "size": ..., "media": ..., "throttle": ..., "offline": ..., "reload": true, "eval": "<js>",
+// In a steps file a step is { "when": "<js>", "name": ..., "touch": ..., "safeArea": ..., "size": ..., "media": ..., "throttle": ..., "offline": ..., "webgl": ..., "reload": true, "eval": "<js>",
 // "files": ..., "click": ..., "drag": ..., "key": ..., "keys": ..., "wait": ms, "shot": "<name>" }, every key optional, done in that order:
 //   "when"   "<js giving true or false>": the step is only done when this gives true in the page as
 //            it is before the step; otherwise the whole step is left out (and the log says so).
@@ -19,7 +19,12 @@
 //   "size"   [width, height]: changes the window size from this step on (CSS pixels), to check
 //            that the page follows a resize or to look at another layout in the same run
 //   "media"  { "prefers-reduced-motion": "reduce" }: what the page is told the person prefers,
-//            from this step on ({} goes back to the defaults)
+//            from this step on ({} goes back to the defaults). "type": "print" in it shows the page
+//            as it is printed (its print stylesheet), for pictures of the paper
+//   "touch"  true: from this step on the page is told it is on a touch screen (touch points, a coarse
+//            pointer, the window counted as a phone's); false goes back to a mouse
+//   "safeArea" { "bottom": 34 }: what env(safe-area-inset-*) gives from this step on, as on a phone with a
+//            home bar or a notch (top, right, bottom, left in CSS pixels; {} goes back to none)
 //   "throttle" kilobits per second: slows every download to that speed and switches the browser's
 //            cache off, from this step on (0 goes back to normal), to see what a slow first load
 //            looks like
@@ -27,6 +32,10 @@
 //            as a person does by switching it off. While it is away every request the page still
 //            tries is printed as "[request]", and one to an http(s) address is a failure: a page
 //            that says it keeps working without the network must not ask it for anything
+//   "webgl"  false: from the next load of the page on, the browser behaves as one that cannot draw 3D
+//            (a canvas gives no WebGL or WebGL 2 context); true gives 3D back, again from the next
+//            load. Put a "reload" in the same step; a page with no 3D has no window.__guide.ready
+//            to wait for, so use "reload": "nowait" and wait in the next step's eval
 //   "reload" true: loads the page again from scratch and waits for the guide, for checks of what
 //            happens on a cold load. "nowait": starts loading it again and goes straight on, so the
 //            steps after it (their "wait" and "shot" only: the page may not be there yet for an
@@ -293,6 +302,13 @@ const WAIT_FOR_GUIDE = `(async () => {
   ]);
   return true;
 })()`;
+// Run in every new document while "webgl" is false: a canvas answers no WebGL context, as in a browser without 3D.
+const NO_WEBGL = `(() => {
+  const own = HTMLCanvasElement.prototype.getContext;
+  HTMLCanvasElement.prototype.getContext = function (kind, ...rest) {
+    return /webgl/i.test(String(kind)) ? null : own.call(this, kind, ...rest);
+  };
+})();`;
 const WEBGL_RENDERER = `(() => {
   const gl = document.createElement('canvas').getContext('webgl2');
   if (!gl) return 'WebGL 2 is not available';
@@ -377,7 +393,12 @@ try {
   await page('Runtime.enable');
   await page('Log.enable');
   await page('Page.enable');
-  const setSize = ([width, height]) => page('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: width < height });
+  // With "touch" on, every window counts as a phone's or a tablet's, whichever way round it is held.
+  let touch = false;
+  // The script that takes 3D away (see "webgl"), while it is on.
+  let noWebgl = null;
+  let lastSize = size;
+  const setSize = ([width, height]) => ((lastSize = [width, height]), page('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: touch || width < height }));
   await setSize(size);
   // Key presses go to the focused page, so make sure this one counts as focused.
   await page('Emulation.setFocusEmulationEnabled', { enabled: true }).catch(() => {});
@@ -436,6 +457,27 @@ try {
       failures++;
       ok = false;
     };
+    if (step.touch !== undefined) {
+      try {
+        touch = step.touch === true;
+        await page('Emulation.setTouchEmulationEnabled', { enabled: touch, maxTouchPoints: touch ? 5 : 1 });
+        // The pointer the page is told of: a finger is coarse and cannot hover.
+        await page('Emulation.setEmulatedMedia', { media: '', features: touch ? [{ name: 'pointer', value: 'coarse' }, { name: 'any-pointer', value: 'coarse' }, { name: 'hover', value: 'none' }, { name: 'any-hover', value: 'none' }] : [] });
+        if (!step.size) await setSize(lastSize);
+        console.log(`[touch] step ${index}: ${touch ? 'a touch screen' : 'a mouse'}`);
+      } catch (error) {
+        fail(`could not switch touch ${touch ? 'on' : 'off'}: ${error.message}`);
+      }
+    }
+    if (step.safeArea) {
+      const insets = { top: 0, right: 0, bottom: 0, left: 0, ...step.safeArea };
+      try {
+        await page('Emulation.setSafeAreaInsetsOverride', { insets: { top: insets.top, topMax: insets.top, left: insets.left, leftMax: insets.left, bottom: insets.bottom, bottomMax: insets.bottom, right: insets.right, rightMax: insets.right } });
+        console.log(`[safe-area] step ${index}: ${JSON.stringify(insets)}`);
+      } catch (error) {
+        fail(`could not set the safe area: ${error.message}`);
+      }
+    }
     if (step.size) {
       if (!Array.isArray(step.size) || !(step.size[0] > 0 && step.size[1] > 0)) fail(`size needs [width, height], got ${JSON.stringify(step.size)}`);
       else {
@@ -444,8 +486,12 @@ try {
       }
     }
     if (step.media) {
-      const features = Object.entries(step.media).map(([name, value]) => ({ name, value: String(value) }));
-      await page('Emulation.setEmulatedMedia', { features });
+      const features = Object.entries(step.media)
+        .filter(([name]) => name !== 'type')
+        .map(([name, value]) => ({ name, value: String(value) }));
+      // A touch screen stays one (see "touch").
+      if (touch) features.push(...[['pointer', 'coarse'], ['any-pointer', 'coarse'], ['hover', 'none'], ['any-hover', 'none']].filter(([name]) => !(name in step.media)).map(([name, value]) => ({ name, value })));
+      await page('Emulation.setEmulatedMedia', { media: step.media.type ? String(step.media.type) : '', features });
       console.log(`[media] step ${index}: ${JSON.stringify(step.media)}`);
     }
     if (step.throttle !== undefined) {
@@ -467,6 +513,18 @@ try {
         console.log(`[offline] step ${index}: ${offline ? 'the network is switched off' : 'the network is back'}`);
       } catch (error) {
         fail(`could not switch the network ${step.offline ? 'off' : 'on'}: ${error.message}`);
+      }
+    }
+    if (step.webgl !== undefined) {
+      try {
+        if (step.webgl === false && !noWebgl) noWebgl = (await page('Page.addScriptToEvaluateOnNewDocument', { source: NO_WEBGL })).identifier;
+        else if (step.webgl !== false && noWebgl) {
+          await page('Page.removeScriptToEvaluateOnNewDocument', { identifier: noWebgl });
+          noWebgl = null;
+        }
+        console.log(`[webgl] step ${index}: ${noWebgl ? 'no 3D from the next load on' : '3D back from the next load on'}`);
+      } catch (error) {
+        fail(`could not switch 3D ${step.webgl === false ? 'off' : 'on'}: ${error.message}`);
       }
     }
     if (step.reload === 'nowait') {

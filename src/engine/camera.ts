@@ -113,9 +113,10 @@ export interface CameraRig {
   /**
    * Sets the covered canvas edges. The picture glides over in `ms` (0 jumps). `lastingArea` is the
    * size of the area the always-there panels leave free; the angled view is chosen for its shape
-   * (and for the shape of the area inside the insets when it is not given).
+   * (and for the shape of the area inside the insets when it is not given; null forgets the one
+   * given before).
    */
-  setInsets(insets: Insets, ms?: number, lastingArea?: { width: number; height: number }): void;
+  setInsets(insets: Insets, ms?: number, lastingArea?: { width: number; height: number } | null): void;
   insets(): Insets;
   /** Frames a box and remembers it. Returns where the camera ends up, or null for an empty box. */
   frameBox(box: Box3, options?: FrameOptions): Framing | null;
@@ -619,6 +620,7 @@ export function createCameraRig(stage: Stage): CameraRig {
 
     setInsets(next, ms = INSET_MS, nextLasting) {
       if (nextLasting) lastingArea = { ...nextLasting };
+      else if (nextLasting === null) lastingArea = null;
       const same = next.left === insets.left && next.top === insets.top && next.right === insets.right && next.bottom === insets.bottom;
       if (same) return;
       insets = { ...next };

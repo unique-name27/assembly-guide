@@ -1,7 +1,7 @@
 /**
  * What the player remembers: the place in a guide and its ticked boxes (in this browser, so a
  * later visit can continue), the warnings confirmed during this visit (in this tab only, so a
- * phone that scans a step's code is asked again), and two page settings. A browser that refuses
+ * phone that scans a step's code is asked again), and three page settings. A browser that refuses
  * storage (a private window, a locked-down profile) gets the same behaviour for as long as the
  * page is open, and no error: everything falls back to memory.
  */
@@ -172,21 +172,26 @@ export function createAckStore(storage: KeyValue): AckStore {
   };
 }
 
-/** The page's own settings: "Reduce motion" (off at first) and "Single-key shortcuts" (on at first). */
+/** The page's own settings: "Reduce motion" (off at first), "Sounds" (off at first) and "Single-key shortcuts" (on at first). */
 export interface PageSettings {
   reduceMotion(): boolean;
   setReduceMotion(on: boolean): void;
+  sounds(): boolean;
+  setSounds(on: boolean): void;
   singleKeys(): boolean;
   setSingleKeys(on: boolean): void;
 }
 
 const MOTION_KEY = 'ag-reduce-motion';
+const SOUNDS_KEY = 'ag-sounds';
 const KEYS_KEY = 'ag-single-keys';
 
 export function createPageSettings(storage: KeyValue): PageSettings {
   return {
     reduceMotion: () => storage.getItem(MOTION_KEY) === '1',
     setReduceMotion: (on) => storage.setItem(MOTION_KEY, on ? '1' : '0'),
+    sounds: () => storage.getItem(SOUNDS_KEY) === '1',
+    setSounds: (on) => storage.setItem(SOUNDS_KEY, on ? '1' : '0'),
     singleKeys: () => storage.getItem(KEYS_KEY) !== '0',
     setSingleKeys: (on) => storage.setItem(KEYS_KEY, on ? '1' : '0'),
   };

@@ -79,7 +79,7 @@ function showGuideCheck(): void {
  * The keys that work anywhere on the page. "/" jumps to the search box and Escape clears the
  * selection, as before. While building there are single keys for the player (N, B, R, S, K, W, F
  * and ?), which can be switched off in More; they are ignored while typing, on a slider, inside a
- * list and while a dialog is open.
+ * list and while a dialog is open. W and K (the kit) work in "Look around" too.
  */
 function useShortcuts(engine: Engine | null, player: Player | null): void {
   useEffect(() => {
@@ -125,6 +125,13 @@ function useShortcuts(engine: Engine | null, player: Player | null): void {
       if (key === 'w') {
         const id = selectedId.peek();
         if (id !== null && player.plan.peek()) player.where(id);
+        return;
+      }
+      // The kit can be looked at before building too, whenever the guide has steps.
+      if (key === 'k' && !building) {
+        if (!player.plan.peek()) return;
+        showDialog('kit');
+        event.preventDefault();
         return;
       }
       if (!building) return;
@@ -585,7 +592,7 @@ export function App({ engine, player = null, debug = false }: { engine: Engine |
         <DialogHost>
           <StartDialog player={player} />
           <StepsDialog player={player} />
-          <KitDialog player={player} />
+          <KitDialog engine={engine} player={player} />
           <FindDialog engine={engine} player={player} />
           <MoreDialog engine={engine} player={player} lists={!side || stepLow.value} />
           {module && mode && <module.WriteDialogs writer={mode} player={player} lists={!side || stepLow.value} />}

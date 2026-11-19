@@ -13,8 +13,9 @@ import { createFloorLabels, labelHeightPx, narrowShare } from './floorLabels';
 import { angledView, markSides as markSidesOf, otherSides as otherSidesOf, reachOfBoxes, spanAtDistance, tiltOfView, turnedView } from './framing';
 import { createKeyControls } from './keys';
 import { loadBundle, type LoadedBundle, type LoadedGeometry, type Progress, type ReportState } from './loader';
-import { DEFAULT_LOOK, lookNamed, type Look } from './looks';
-import { createMaterialLibrary, type MaterialLibrary } from './materials';
+import { DEFAULT_LOOK, lookNamed, STUDIO, type Look } from './looks';
+import { createMaterialLibrary, finishFor, type MaterialLibrary } from './materials';
+import { canvasPicture, createPartPainter, createPictureQueue, markShares, pictureSize, stepLayout, threeQuarterDirection, type PaintedPart, type PartPainter, type PictureSize, type StepPictureResult } from './pictures';
 import { reducedMotion as prefersReducedMotion } from './motion';
 import type { PartStore } from './partStore';
 import { MeshBVH } from 'three-mesh-bvh';
@@ -444,6 +445,29 @@ export interface Engine {
   ghosted(): string[];
   /** Every part that is drawn see-through right now, with how solid it is drawn (0 to 1): what is really on screen, for checking against ghosted(). */
   fadedParts(): { id: string; opacity: number }[];
+  /**
+   * A still of step `step` (counted from 0) for paper: the step as it comes on screen before
+   * anything moves (t = 0), seen from where the player puts the camera for it in a window of this
+   * shape with no panels, in the Studio look whatever look the page is in. Resolves to a JPEG data
+   * URL of exactly `size` (whole pixels, 16 to 4096 a side) and the marks the player puts over the
+   * picture (numbers, A and B, "Here") as shares of it, for the caller to draw (see pictures.ts);
+   * null when no picture can be made (no guide or steps, no such step, the 3D context is lost).
+   * Never rejects. One picture at a time: a call waits for the one before it.
+   *
+   * It moves the stage: afterwards the player is building and shows that step at t = 0, as the
+   * page alone would put it. It leaves the canvas size, the pixel ratio, the panels' insets and the
+   * look as it found them. For a page that does nothing else with the engine (the print page).
+   */
+  stepPicture(step: number, size: PictureSize): Promise<StepPictureResult | null>;
+  /**
+   * A small picture of just these parts (by id; unknown ids are left out), in their assembled
+   * places relative to each other, from the front three-quarter view, fitted to `size`: a PNG data
+   * URL with a see-through background, in the Studio look's surfaces. Null when none of the parts
+   * has a shape, or no picture can be made. Never rejects; one picture at a time, with stepPicture.
+   * It changes nothing a person can see and draws no frame of the page: it may be called over the
+   * live page (the Kit).
+   */
+  partPicture(ids: readonly string[], size: PictureSize): Promise<string | null>;
   /** Draws the guide in another look, at once and without loading anything again. Unknown names are ignored. */
   setLook(name: string): void;
   look(): Look;
@@ -799,6 +823,8 @@ export function createEngine(canvas: HTMLCanvasElement, options: EngineOptions =
   };
 
   let guide: OpenGuide | null = null;
+  /** True while a still of a step is being drawn (see stepPicture): fades are where they end up at once. */
+  let picturing = false;
   let selectedIndex: number | null = null;
   let loading: AbortController | null = null;
   let current: Promise<void> = Promise.resolve();
@@ -1787,7 +1813,8 @@ export function createEngine(canvas: HTMLCanvasElement, options: EngineOptions =
     ghostTarget = next;
     for (const index of next) if (!ghostNow.has(index)) ghostNow.set(index, 1);
     if (ghostNow.size === 0) return;
-    if (prefersReducedMotion()) {
+    // Under reduced motion, and for a still of a step (one frame), a fade is where it ends up at once.
+    if (prefersReducedMotion() || picturing) {
       const touched = [...ghostNow.keys()];
       for (const index of touched) {
         const goal = ghostTarget.has(index) ? ghostGoal(index) : 1;
@@ -3231,7 +3258,8 @@ export function createEngine(canvas: HTMLCanvasElement, options: EngineOptions =
       // While building, a word that is behind what is built or behind the piece in hand is put away, not shown through it.
       hideBehind: building,
       nowMs: now,
-      fadeMs: prefersReducedMotion() ? 0 : WORD_FADE_MS,
+      // (A still of a step is one frame: the words are where they end up at once.)
+      fadeMs: prefersReducedMotion() || picturing ? 0 : WORD_FADE_MS,
     });
     placeHalo();
     placeWindow();
@@ -3484,6 +3512,131 @@ export function createEngine(canvas: HTMLCanvasElement, options: EngineOptions =
   };
 
   const indexOf = (id: string): number | null => guide?.indexOfId.get(id) ?? null;
+
+  // ---- Looks and the panels, for the page and for the pictures ----
+
+  /** Draws the guide in another look. `tell`: the page is told (a picture's own change of look and its change back are not). */
+  const switchLook = (next: Look, tell: boolean) => {
+    look = next;
+    stage.wake();
+    stage.setLook(look);
+    labels.setStyle(look.floorLabel);
+    redress();
+    followPose(); // the floor words are wider or narrower in another lettering, and they are part of what is framed
+    if (tell) emit('look', { look });
+    stage.invalidate();
+  };
+
+  /** See setViewInsets in the Engine interface. `lastingArea` null forgets the area given before (for putting things back after a picture). */
+  const setInsetsNow = (insets: Insets, ms?: number, lastingArea?: { width: number; height: number } | null) => {
+    stage.wake();
+    const before = lastingAreaNow;
+    if (lastingArea) lastingAreaNow = { ...lastingArea };
+    else if (lastingArea === null) lastingAreaNow = null;
+    const holdingStep = building && rig.framedSubject() === STEP_SUBJECT;
+    // The floor words are drawn smaller in a narrow free area (set before the camera frames things again for the new area).
+    if (lastingArea !== undefined) {
+      labels.setHeightPx(labelHeightPx(lastingArea?.width ?? 0));
+      labels.setNarrow(narrowShare(lastingArea?.width ?? 0));
+    }
+    const was = rig.insets();
+    rig.setInsets(insets, ms, lastingArea);
+    const moved = was.left !== insets.left || was.top !== insets.top || was.right !== insets.right || was.bottom !== insets.bottom;
+    // The free area changed while the camera holds marked parts: the rig frames them again for it, from the same side.
+    // Where it then stands is not where frameParts sent it, so how the marked pieces are seen is looked at where the camera really is.
+    if (moved && rig.framedSubject() === MARKED_SUBJECT) markFlyTo = null;
+    // The free area changed while the camera holds the selected part: is a second part still in the picture?
+    if (moved) keepLandmark();
+    // The corner a step is seen from suits the shape of the free area. When that shape changes
+    // while the step's own view still stands, the step is framed again for it.
+    if (holdingStep && lastingArea && (!before || before.width !== lastingArea.width || before.height !== lastingArea.height)) frameStep(ms);
+  };
+
+  // ---- Pictures for paper and for the Kit (see pictures.ts) ----
+
+  const pictureQueue = createPictureQueue();
+  let partPainter: PartPainter | null = null;
+  const contextGone = (): boolean => stage.renderer.getContext().isContextLost();
+
+  /**
+   * The still of a step: the stage is held at the picture's size with no panels, in Studio, the
+   * step is put on show at t = 0 with the camera where the step's view puts it (no flight), every
+   * fade where it ends up, one frame is drawn and copied, and the size, the panels and the look go
+   * back as they were. All in one go, so nothing else draws in between.
+   */
+  const takeStepPicture = (at: number, size: PictureSize): StepPictureResult | null => {
+    const plan = steps.plan();
+    if (!guide || !plan || !Number.isInteger(at) || at < 0 || at >= plan.steps.length || contextGone()) return null;
+    const layout = stepLayout(size);
+    const lookWas = look;
+    const insetsWas = rig.insets();
+    const lastingWas = lastingAreaNow ? { ...lastingAreaNow } : null;
+    let result: StepPictureResult | null = null;
+    picturing = true;
+    try {
+      if (look !== STUDIO) switchLook(STUDIO, false);
+      if (!stage.holdPictureSize(layout)) return null;
+      try {
+        setInsetsNow({ left: 0, top: 0, right: 0, bottom: 0 }, 0, { width: layout.width, height: layout.height });
+        stopArriving();
+        steps.show(at, 0);
+        // Where the step's view puts the camera, at once (show() starts the usual flight there).
+        const framing = frameStep(0);
+        if (framing) lookAtStep(framing.position);
+        stage.renderNow();
+        const image = canvasPicture(stage.canvas, size.width, size.height);
+        // The bearing for this frame (it is usually worked out as a frame comes to rest; this one may not have).
+        placeBearing();
+        const front = bearingNow ? { x: Math.round((bearingNow.x / layout.width) * 1e4) / 1e4, y: Math.round((bearingNow.y / layout.height) * 1e4) / 1e4, angleDeg: Math.round(bearingNow.angleDeg), rear: bearingNow.end === 'rear' } : null;
+        if (image) result = { image, marks: markShares(marksNow, layout.width, layout.height), width: size.width, height: size.height, front, scale: layout.ratio };
+      } finally {
+        picturing = false;
+        stage.holdPictureSize(null);
+      }
+    } finally {
+      picturing = false;
+      setInsetsNow(insetsWas, 0, lastingWas);
+      if (look !== lookWas) switchLook(lookWas, false);
+      // The step's view again, for the canvas as it really is.
+      if (building && guide && steps.plan()) {
+        const framing = frameStep(0);
+        if (framing) lookAtStep(framing.position);
+      }
+      stage.invalidate();
+    }
+    return result;
+  };
+
+  /** The picture of some parts: their shapes in a scene of the painter's own (see createPartPainter). Reads the guide, changes nothing. */
+  const takePartPicture = (ids: readonly string[], size: PictureSize): string | null => {
+    if (!guide || contextGone()) return null;
+    const open = guide;
+    const toScreen = stage.modelRoot.matrixWorld;
+    const seen = new Set<number>();
+    const parts: PaintedPart[] = [];
+    const corners: number[] = [];
+    const corner = new Vector3();
+    for (const id of ids) {
+      const index = open.indexOfId.get(id);
+      if (index === undefined || seen.has(index)) continue;
+      seen.add(index);
+      const part = open.parts.parts[index];
+      const loaded = part ? open.geometries.get(part.g) : undefined;
+      if (!part || !loaded) continue;
+      // Where the part is drawn in the assembled model: placement, then the GLB node, on screen axes.
+      const matrix = new Matrix4().multiplyMatrices(toScreen, matrixFromMat34(part.m)).multiply(loaded.nodeMatrix);
+      parts.push({ geometry: loaded.geometry, matrix, finish: finishFor(STUDIO, part) });
+      const at = index * 6;
+      const box = open.assembledBoxes;
+      for (let each = 0; each < 8; each++) {
+        corner.set(box[at + (each & 1 ? 3 : 0)] ?? 0, box[at + (each & 2 ? 4 : 1)] ?? 0, box[at + (each & 4 ? 5 : 2)] ?? 0).applyMatrix4(toScreen);
+        corners.push(corner.x, corner.y, corner.z);
+      }
+    }
+    if (parts.length === 0) return null;
+    partPainter ??= createPartPainter(stage.renderer);
+    return partPainter.paint(parts, corners, threeQuarterDirection(open.axes, size.width, size.height), open.axes, size, stage.scene.environment);
+  };
 
   return {
     load(guideId, options) {
@@ -4181,25 +4334,7 @@ export function createEngine(canvas: HTMLCanvasElement, options: EngineOptions =
     viewpoint: () => rig.viewpoint(),
 
     setViewInsets(insets, ms, lastingArea) {
-      stage.wake();
-      const before = lastingAreaNow;
-      if (lastingArea) lastingAreaNow = { ...lastingArea };
-      const holdingStep = building && rig.framedSubject() === STEP_SUBJECT;
-      // The floor words are drawn smaller in a narrow free area (set before the camera frames things again for the new area).
-      if (lastingArea) {
-        labels.setHeightPx(labelHeightPx(lastingArea.width));
-        labels.setNarrow(narrowShare(lastingArea.width));
-      }
-      const was = rig.insets();
-      rig.setInsets(insets, ms, lastingArea);
-      // The free area changed while the camera holds marked parts: the rig frames them again for it, from the same side.
-      // Where it then stands is not where frameParts sent it, so how the marked pieces are seen is looked at where the camera really is.
-      if ((was.left !== insets.left || was.top !== insets.top || was.right !== insets.right || was.bottom !== insets.bottom) && rig.framedSubject() === MARKED_SUBJECT) markFlyTo = null;
-      // The free area changed while the camera holds the selected part: is a second part still in the picture?
-      if (was.left !== insets.left || was.top !== insets.top || was.right !== insets.right || was.bottom !== insets.bottom) keepLandmark();
-      // The corner a step is seen from suits the shape of the free area. When that shape changes
-      // while the step's own view still stands, the step is framed again for it.
-      if (holdingStep && lastingArea && (!before || before.width !== lastingArea.width || before.height !== lastingArea.height)) frameStep(ms);
+      setInsetsNow(insets, ms, lastingArea);
     },
 
     viewInsets: () => rig.insets(),
@@ -4401,14 +4536,17 @@ export function createEngine(canvas: HTMLCanvasElement, options: EngineOptions =
     setLook(name) {
       const next = lookNamed(name);
       if (!next || next === look) return;
-      look = next;
-      stage.wake();
-      stage.setLook(look);
-      labels.setStyle(look.floorLabel);
-      redress();
-      followPose(); // the floor words are wider or narrower in another lettering, and they are part of what is framed
-      emit('look', { look });
-      stage.invalidate();
+      switchLook(next, true);
+    },
+
+    stepPicture(step, size) {
+      const asked = pictureSize(size?.width, size?.height);
+      return asked ? pictureQueue(() => takeStepPicture(step, asked), null) : Promise.resolve(null);
+    },
+
+    partPicture(ids, size) {
+      const asked = pictureSize(size?.width, size?.height);
+      return asked && Array.isArray(ids) ? pictureQueue(() => takePartPicture(ids, asked), null) : Promise.resolve(null);
     },
 
     look: () => look,
@@ -4467,6 +4605,8 @@ export function createEngine(canvas: HTMLCanvasElement, options: EngineOptions =
       removeRunTicker();
       removeGhostTicker();
       removeLabelTicker();
+      partPainter?.dispose();
+      partPainter = null;
       steps.dispose();
       labels.dispose();
       rig.dispose();
